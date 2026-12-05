@@ -1,3 +1,4 @@
+// Guard regression coverage: malformed snapshots must fail closed.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState, canDrinkPotion} from '../src/engine.js';
