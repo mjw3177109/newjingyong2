@@ -60,3 +60,12 @@ test('casting revalidates the complete progression and returns a frozen canonica
   assert.equal(Object.isFrozen(cast.progression), true);
   assert.equal(Object.isFrozen(cast.progression.learned), true);
 });
+
+test('sparse learned arrays are rejected instead of skipping missing slots', () => {
+  const sparse = new Array(1);
+  assert.equal(createDemoTechniqueProgression(sparse), null);
+  assert.equal(
+    castLearnedDemoTechnique({learned:[, 'bamboo_thrust']}, snapshot(), 'bamboo_thrust'),
+    null
+  );
+});
