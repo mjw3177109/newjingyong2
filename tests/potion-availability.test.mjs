@@ -1,0 +1,26 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {initialState, canDrinkPotion} from '../src/engine.js';
+
+test('shared potion availability guard only enables a valid combat heal', () => {
+  const base = initialState();
+  const fighting = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
+    player:{...base.player, hp:70}, inventory:['回春散']};
+
+  assert.equal(canDrinkPotion(null), false);
+  assert.equal(canDrinkPotion(undefined), false);
+  assert.equal(canDrinkPotion(base), false, 'no active combat');
+  assert.equal(canDrinkPotion({...fighting, inventory:[]}), false, 'no potion');
+  assert.equal(canDrinkPotion({...fighting, player:{...fighting.player, hp:100}}), false,
+    'full health');
+  assert.equal(canDrinkPotion(fighting), true, 'combat, missing health and stock');
+});
+
+test('shared potion availability guard does not mutate the supplied state', () => {
+  const base = initialState();
+  const fighting = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
+    player:{...base.player, hp:70}, inventory:['回春散']};
+  const before = structuredClone(fighting);
+  assert.equal(canDrinkPotion(fighting), true);
+  assert.deepEqual(fighting, before);
+});
