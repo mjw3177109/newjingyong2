@@ -70,7 +70,7 @@ export function interact(state) {
 }
 // Optional original-demo sparring, not a recovered SWF event. No new save keys.
 export function canRematch(s){
-  return s.quest==='completed' && s.flags.banditBeaten &&
+  return !!s && s.quest==='completed' && s.flags.banditBeaten &&
     !s.combat && !s.dialog && dist(s.player,ACTORS.elder)<=1;
 }
 export function startRematch(state){
