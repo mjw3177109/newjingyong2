@@ -4,10 +4,13 @@ import { DEMO_TECHNIQUES, resolveDemoTechnique } from './demo-technique-rules.js
 const ids = Object.freeze(Object.keys(DEMO_TECHNIQUES));
 
 export function createDemoTechniqueProgression(learned = []) {
-  if (!Array.isArray(learned) ||
-      learned.some(id => typeof id !== 'string' || !Object.hasOwn(DEMO_TECHNIQUES, id)) ||
-      new Set(learned).size !== learned.length) return null;
-  return Object.freeze({ learned: Object.freeze([...learned]) });
+  if (!Array.isArray(learned)) return null;
+  // Array#some skips sparse slots. Normalize first so holes become explicit
+  // undefined values and cannot survive validation or enter a cast snapshot.
+  const normalized = Array.from(learned);
+  if (normalized.some(id => typeof id !== 'string' || !Object.hasOwn(DEMO_TECHNIQUES, id)) ||
+      new Set(normalized).size !== normalized.length) return null;
+  return Object.freeze({ learned: Object.freeze(normalized) });
 }
 
 export function learnDemoTechnique(progression, techniqueId) {
