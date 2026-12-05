@@ -22,6 +22,19 @@ test('shared potion availability guard only enables a valid combat heal', () => 
   assert.equal(canDrinkPotion(fighting), true, 'combat, missing health and stock');
 });
 
+test('shared potion availability guard rejects malformed combat snapshots', () => {
+  const base = initialState();
+  const fighting = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
+    player:{...base.player, hp:70}, inventory:['回春散']};
+  for (const combat of [
+    {}, {enemyHp:0, enemyMaxHp:28, guard:false},
+    {enemyHp:29, enemyMaxHp:28, guard:false},
+    {enemyHp:10, enemyMaxHp:27, guard:false},
+    {enemyHp:10, enemyMaxHp:28, guard:0},
+    null,
+  ]) assert.equal(canDrinkPotion({...fighting, combat}), false, JSON.stringify(combat));
+});
+
 test('shared potion availability guard does not mutate the supplied state', () => {
   const base = initialState();
   const fighting = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
