@@ -142,3 +142,7 @@
 - JSON schema `avm1-if-structure-v1`；`source_swf_sha256=d762a8f95d22b87916ae375968d425b4d4d34390bbc5d234338bfb58f85d4a30`；`action_sha256=d1004ec542e6a47d89f882b6bc5e4bbfca5156d4ce03fa9d65646c61f45f5760`。根时间轴帧 55 / 全局 DoAction 9 / IF 6607 / 顺序后继 6612 / 跳转目标 6623 / 相对位移 11 均直接来自解包内容。
 - 包含 IF 本身的 13 个 opcode 窗口（前 12 条指令 + 末尾 IF `9d`；仅指令类型，**未读取操作数/字符串**）：`96,1c,1d,96,1c,1d,96,1c,1d,96,48,12,9d`；其中 `96` 为 Push、`1c` 为 GetVariable、`1d` 为 SetVariable、`48` 为 Less、`12` 为 Not。这只证明该窗口存在变量访问和布尔运算的**结构线索**，不能判定实际变量名、条件含义或真假分支副作用；且窗口仅为有限截取，不代表完整栈溯源。
 - JSON 原值 `condition_stack_origin=unknown`、`true_path_effects=unknown`、`false_path_effects=unknown`、`verified_story_events=0`。**仍不得创建原作事件映射；ready_for_html5_mapping=0。** 下一步在授权隔离环境中按该双哈希锚点分析操作数与双路径运行状态，并独立复核。
+
+## 最新仓库与工件复核
+
+- [2026-12-04 仓库状态与 IF 6607 工件独立复核](REVIEW_CHECKPOINT_20261204.md)：记录本轮 main/开发分支/PR/Actions 状态、三个最新脱敏工件的 SHA-256，以及仍未证实的条件栈与双分支效果。该记录不增加已核实原作剧情事件数量。
