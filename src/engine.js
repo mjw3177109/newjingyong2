@@ -11,7 +11,10 @@ export const attackDamage = s => 12 + (s.equipment?.weapon === DEMO_SWORD ? 4 : 
 export const attackName = s => s.equipment?.weapon === DEMO_SWORD ? '青竹剑' : '拳脚';
 // Shared demo rule for the combat potion button and keyboard shortcut.
 // Invalid potion attempts must not consume a combat turn or an item.
-export const canDrinkPotion = s => !!s?.combat && s.player.hp < s.player.maxHp && s.inventory.includes('回春散');
+export const canDrinkPotion = s => !!s?.combat &&
+  Number.isInteger(s.player?.hp) && Number.isInteger(s.player?.maxHp) &&
+  s.player.hp >= 0 && s.player.hp < s.player.maxHp &&
+  Array.isArray(s.inventory) && s.inventory.includes('回春散');
 export function initialState() {
   return {version:SAVE_VERSION, player:{x:5,y:8,hp:100,maxHp:100,silver:10},
     quest:'unstarted',inventory:[],flags:{herbTaken:false,banditBeaten:false},
