@@ -15,7 +15,7 @@ function exercise(storage, raw='{"version":2}', session=null){
  const context={
   bambooSession:session,
   state:{},eventHistory:{},
-  encodeCheckpoint:()=>raw,
+  encodeDemoProgressCheckpoint:()=>raw,techniqueProgression:{learned:[]},
   MAX_SAVE_FILE_BYTES:65536,
   TextEncoder,
   localStorage:storage,
