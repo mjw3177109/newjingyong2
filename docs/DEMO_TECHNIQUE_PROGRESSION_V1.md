@@ -7,6 +7,7 @@ This module adds a small, independently testable learning/casting progression la
 - Duplicate and malformed IDs are rejected.
 - Casting requires the technique to be learned and delegates damage/resource validation to `demo-technique-rules.js`.
 - A successful cast returns a new snapshot with MP and enemy HP updated; inputs are not mutated.
+- The cast boundary revalidates the complete progression payload and returns a frozen canonical copy; forged extra IDs and duplicates are rejected.
 
 ## Scope and limitations
 
