@@ -20,12 +20,14 @@ export function learnDemoTechnique(progression, techniqueId) {
 }
 
 export function castLearnedDemoTechnique(progression, snapshot, techniqueId) {
-  if (!progression || !Array.isArray(progression.learned) ||
-      !progression.learned.includes(techniqueId)) return null;
+  // Re-validate the complete state at the cast boundary; callers can forge or
+  // mutate plain objects even when normal constructors return frozen values.
+  const validatedProgression = createDemoTechniqueProgression(progression?.learned);
+  if (!validatedProgression || !validatedProgression.learned.includes(techniqueId)) return null;
   const result = resolveDemoTechnique(snapshot, techniqueId);
   if (!result) return null;
   return Object.freeze({
-    progression,
+    progression: validatedProgression,
     result,
     nextSnapshot: Object.freeze({
       ...snapshot,
