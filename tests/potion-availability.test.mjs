@@ -9,6 +9,12 @@ test('shared potion availability guard only enables a valid combat heal', () => 
 
   assert.equal(canDrinkPotion(null), false);
   assert.equal(canDrinkPotion(undefined), false);
+  assert.equal(canDrinkPotion({combat:{}, player:null, inventory:['回春散']}), false,
+    'missing player');
+  assert.equal(canDrinkPotion({combat:{}, player:{hp:70,maxHp:100}, inventory:null}), false,
+    'invalid inventory');
+  assert.equal(canDrinkPotion({combat:{}, player:{hp:100,maxHp:100}, inventory:['回春散']}), false,
+    'full health with minimal state');
   assert.equal(canDrinkPotion(base), false, 'no active combat');
   assert.equal(canDrinkPotion({...fighting, inventory:[]}), false, 'no potion');
   assert.equal(canDrinkPotion({...fighting, player:{...fighting.player, hp:100}}), false,
