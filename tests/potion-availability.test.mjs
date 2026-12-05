@@ -44,3 +44,30 @@ test('shared potion availability guard does not mutate the supplied state', () =
   assert.equal(canDrinkPotion(fighting), true);
   assert.deepEqual(fighting, before);
 });
+
+
+test('battle drink rejects malformed combat without consuming a turn, item, or log entry', async () => {
+  const {battle} = await import('../src/engine.js');
+  const base = initialState();
+  const state = {...base, combat:{enemyHp:0, enemyMaxHp:28, guard:false},
+    player:{...base.player, hp:70}, inventory:['回春散']};
+  const before = structuredClone(state);
+  assert.deepEqual(battle(state, 'drink'), before);
+  assert.equal(state.inventory.length, 1);
+  assert.equal(state.player.hp, 70);
+  assert.equal(state.combat.enemyHp, 0);
+  assert.deepEqual(state.journal, before.journal);
+});
+
+test('battle drink applies the shared guard before changing a valid combat state', async () => {
+  const {battle} = await import('../src/engine.js');
+  const base = initialState();
+  const state = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
+    player:{...base.player, hp:70}, inventory:['回春散']};
+  const next = battle(state, 'drink');
+  assert.equal(next.inventory.length, 0);
+  assert.equal(next.player.hp, 94);
+  assert.equal(next.combat.enemyHp, 28);
+  assert.equal(next.player.hp, 94, 'heal is capped by available missing HP');
+  assert.equal(state.inventory.length, 1, 'input snapshot remains unchanged');
+});
