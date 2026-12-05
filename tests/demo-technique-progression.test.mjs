@@ -51,3 +51,12 @@ test('casting fails closed for insufficient MP or invalid progression', () => {
   assert.equal(castLearnedDemoTechnique(progression, {...snapshot(),playerMp:11}, 'returning_wind'), null);
   assert.equal(castLearnedDemoTechnique({learned:['constructor']}, snapshot(), 'bamboo_thrust'), null);
 });
+
+test('casting revalidates the complete progression and returns a frozen canonical copy', () => {
+  const forged = {learned:['bamboo_thrust','constructor']};
+  assert.equal(castLearnedDemoTechnique(forged, snapshot(), 'bamboo_thrust'), null);
+  assert.equal(castLearnedDemoTechnique({learned:['bamboo_thrust','bamboo_thrust']}, snapshot(), 'bamboo_thrust'), null);
+  const cast = castLearnedDemoTechnique({learned:['bamboo_thrust']}, snapshot(), 'bamboo_thrust');
+  assert.equal(Object.isFrozen(cast.progression), true);
+  assert.equal(Object.isFrozen(cast.progression.learned), true);
+});
