@@ -14,7 +14,7 @@ function exercise({session=null,raw='{"version":2}',fail=false,clickFail=false,r
  const messages=[],links=[],urls=[],revoked=[];
  const context={
   bambooSession:session,state:{},eventHistory:{},MAX_SAVE_FILE_BYTES:65536,
-  encodeCheckpoint:()=>raw,TextEncoder,Blob,
+  encodeDemoProgressCheckpoint:()=>raw,techniqueProgression:{learned:[]},TextEncoder,Blob,
   URL:{createObjectURL:()=>{if(fail)throw Error('blocked');urls.push('blob:test');return 'blob:test';},revokeObjectURL:url=>revoked.push(url)},
   document:{
    createElement:()=>{const link={click(){link.clicked=true;if(clickFail)throw Error('download blocked')},remove(){link.removed=true;if(removeFail)throw Error('remove blocked')}};links.push(link);return link},
