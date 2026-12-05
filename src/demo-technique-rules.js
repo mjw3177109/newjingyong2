@@ -27,9 +27,11 @@ function validSnapshot(snapshot) {
 }
 
 export function canUseDemoTechnique(snapshot, techniqueId) {
-  if (!validSnapshot(snapshot)) return false;
+  if (!validSnapshot(snapshot) ||
+      typeof techniqueId !== 'string' ||
+      !Object.hasOwn(DEMO_TECHNIQUES, techniqueId)) return false;
   const technique = DEMO_TECHNIQUES[techniqueId];
-  return !!technique && snapshot.playerMp >= technique.mpCost;
+  return snapshot.playerMp >= technique.mpCost;
 }
 
 // Pure calculation: callers decide when to commit the returned resource changes.

@@ -61,3 +61,10 @@ test('invalid snapshots fail closed and never produce a partial result', () => {
     assert.equal(resolveDemoTechnique(snapshot, 'bamboo_thrust'), null);
   }
 });
+
+test('prototype property names are not accepted as technique identifiers', () => {
+  for (const id of ['constructor', 'toString', '__proto__', 'valueOf', '', null, 7]) {
+    assert.equal(canUseDemoTechnique(valid(), id), false);
+    assert.equal(resolveDemoTechnique(valid(), id), null);
+  }
+});

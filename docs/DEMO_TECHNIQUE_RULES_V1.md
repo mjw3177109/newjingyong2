@@ -18,3 +18,9 @@
 ## 验收
 
 运行 `npm run check`。Node 测试由 `tests/*.test.mjs` 自动发现；静态检查增加新模块。
+
+## 2026-12-05：招式标识符白名单修复
+
+- `canUseDemoTechnique` 现在要求招式 ID 是字符串，并通过 `Object.hasOwn` 确认它属于明确声明的演示招式表；不再依赖普通对象原型链查找。
+- 新增回归测试覆盖 `constructor`、`toString`、`__proto__`、`valueOf`、空值及非字符串 ID。
+- 该修复只加固规则模块的输入边界，不代表武功已接入玩家 UI、存档或实际战斗流程。
