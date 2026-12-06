@@ -23,6 +23,13 @@ test('learned technique spends MP, damages enemy and allows one retaliation', ()
   assert.equal(before.player.mp, 20, 'input state remains immutable');
 });
 
+test('equipped demo weapon bonus is included exactly once in technique damage', () => {
+  const before = combatState({ equipment: { weapon: '竹纹短剑' } });
+  const result = applyDemoTechniqueTurn(before, learned, 'bamboo_thrust');
+  assert.equal(result.state.combat.enemyHp, 8, '16 attack + 4 technique power = 20 damage');
+  assert.match(result.state.journal[0], /造成 20 点伤害/);
+});
+
 test('insufficient MP or unlearned technique is a no-op', () => {
   const lowMp = combatState({ player: { ...combatState().player, mp: 7 } });
   assert.equal(applyDemoTechniqueTurn(lowMp, learned, 'bamboo_thrust'), null);
