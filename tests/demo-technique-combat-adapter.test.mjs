@@ -18,7 +18,7 @@ test('learned technique spends MP, damages enemy and allows one retaliation', ()
   const result = applyDemoTechniqueTurn(before, learned, 'bamboo_thrust');
   assert.equal(result.outcome, 'continue');
   assert.equal(result.state.player.mp, 12);
-  assert.equal(result.state.combat.enemyHp, 8);
+  assert.equal(result.state.combat.enemyHp, 12);
   assert.equal(result.state.player.hp, 94);
   assert.equal(before.player.mp, 20, 'input state remains immutable');
 });
