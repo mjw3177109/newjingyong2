@@ -27,7 +27,7 @@ test('equipped demo weapon bonus is included exactly once in technique damage', 
   const before = combatState({ equipment: { weapon: '竹纹短剑' } });
   const result = applyDemoTechniqueTurn(before, learned, 'bamboo_thrust');
   assert.equal(result.state.combat.enemyHp, 8, '16 attack + 4 technique power = 20 damage');
-  assert.match(result.state.journal[0], /造成 20 点伤害/);
+  assert.ok(result.state.journal.some(entry => /造成 20 点伤害/.test(entry)), 'damage entry remains in the bounded journal after retaliation is prepended');
 });
 
 test('insufficient MP or unlearned technique is a no-op', () => {
