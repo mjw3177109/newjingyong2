@@ -13,6 +13,10 @@ test('round-trips game state, event history, and technique progress together', (
   assert.deepEqual(decoded.game, game);
   assert.deepEqual(decoded.eventHistory, history);
   assert.deepEqual(decoded.techniqueProgression.learned, ['bamboo_thrust']);
+  const visible = JSON.parse(raw);
+  assert.equal(visible.format, 'demo-event-envelope');
+  assert.equal(visible.game.version, 2);
+  assert.deepEqual(visible.eventHistory, history);
 });
 
 test('rejects malformed wrappers, unknown versions, and extra keys', () => {
@@ -24,17 +28,13 @@ test('rejects malformed wrappers, unknown versions, and extra keys', () => {
 });
 
 test('rejects invalid checkpoints and forged technique progression', () => {
-  const base = {
-    format: 'jianghu-q-demo-progress-checkpoint',
-    version: 1,
-    checkpoint: 'not-a-checkpoint',
-    techniqueProgression: { learned: [] }
-  };
-  assert.equal(decodeDemoProgressCheckpoint(JSON.stringify(base)), null);
   const raw = encodeDemoProgressCheckpoint(initialState(), {}, createDemoTechniqueProgression());
   const forged = JSON.parse(raw);
-  forged.techniqueProgression.learned = ['constructor'];
+  forged.game.version = 999;
   assert.equal(decodeDemoProgressCheckpoint(JSON.stringify(forged)), null);
+  const forgedTechnique = JSON.parse(raw);
+  forgedTechnique.techniqueProgression.learned = ['constructor'];
+  assert.equal(decodeDemoProgressCheckpoint(JSON.stringify(forgedTechnique)), null);
 });
 
 test('rejects sparse technique progress and oversized wrapper input', () => {
