@@ -227,7 +227,7 @@ function exportSave() {
   let link;
   try {
    link = document.createElement('a');
-   link.href = url; link.download = 'zhuying-jianghu-save-v2.json';
+   link.href = url; link.download = 'zhuying-jianghu-save-v3.json';
    document.body.appendChild(link); link.click();
   } finally {
    try { link?.remove(); }
@@ -393,7 +393,7 @@ function paint(){
  $('use-potion').disabled=!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp||!!state.combat||!!state.dialog;
  const equip=$('equip-weapon');equip.disabled=!state.inventory.includes(DEMO_SWORD)||!!state.combat||!!state.dialog;
  equip.textContent=state.equipment.weapon===DEMO_SWORD?'卸下竹纹短剑':'装备竹纹短剑（攻击 +4）';
- $('hp-num').textContent=`${state.player.hp} / 100`;$('hp-bar').style.width=state.player.hp+'%';$('silver').textContent=state.player.silver;
+ $('hp-num').textContent=`${state.player.hp} / ${state.player.maxHp}`;$('hp-bar').style.width=(state.player.hp/state.player.maxHp*100)+'%';$('mp-num').textContent=`${state.player.mp} / ${state.player.maxMp}`;$('mp-bar').style.width=(state.player.mp/state.player.maxMp*100)+'%';$('silver').textContent=state.player.silver;
  const q=questStatus(state);
  $('step-route').disabled=!!state.dialog||!!state.combat||!route?.length;
  $('rematch').disabled=!canRematch(state);
