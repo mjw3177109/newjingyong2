@@ -179,13 +179,14 @@ export function parseSave(raw){
     if(s.quest==='completed' && s.inventory.length<65)s.inventory.push(DEMO_SWORD);
   }
   if(s.version===2){
+    // V2 predates MP. Validate its exact legacy shape before adding V3 defaults.
     if(!exactKeys(s,['version','player','quest','inventory','flags','equipment','combat','dialog','journal']) ||
-       !exactKeys(s.player,['x','y','hp','maxHp','mp','maxMp','silver']))return null;
+       !exactKeys(s.player,['x','y','hp','maxHp','silver']))return null;
     s={...s,version:SAVE_VERSION,player:{...s.player,mp:INITIAL_MP,maxMp:MAX_MP}};
   }
   if(s.version!==SAVE_VERSION ||
      !exactKeys(s,['version','player','quest','inventory','flags','equipment','combat','dialog','journal']) ||
-     !exactKeys(s.player,['x','y','hp','maxHp','silver']) ||
+     !exactKeys(s.player,['x','y','hp','maxHp','mp','maxMp','silver']) ||
      !exactKeys(s.flags,['herbTaken','banditBeaten']))return null;
   const p=s.player;
   if(!Number.isInteger(p.x)||!Number.isInteger(p.y)||p.x<0||p.x>=WIDTH||p.y<0||p.y>=HEIGHT||BLOCKS.has(`${p.x},${p.y}`))return null;
