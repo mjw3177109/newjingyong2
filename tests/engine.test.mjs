@@ -82,7 +82,7 @@ test('equipped sword changes combat damage but cannot toggle during battle',()=>
  s=battle(s,'attack');assert.equal(s.combat.enemyHp,12);
 });
 test('version 1 save migrates without losing quest and receives demo reward if completed',()=>{
- const s=initialState();s.version=1;delete s.equipment;
+ const s=initialState();s.version=1;delete s.equipment;delete s.player.mp;delete s.player.maxMp;
  const old=parseSave(JSON.stringify(s));assert.equal(old.version,3);assert.deepEqual(old.equipment,{weapon:null});
  assert.equal(old.inventory.length,0);
  s.quest='completed';s.flags.herbTaken=true;s.flags.banditBeaten=true;s.inventory=['清心草'];
@@ -273,7 +273,7 @@ test('save parser rejects unknown fields at every state nesting level',()=>{
  assert.deepEqual(parseSave(JSON.stringify(s)),s);
 });
 test('legacy v1 saves still migrate but reject unexpected properties',()=>{
- const old=initialState();old.version=1;delete old.equipment;
+ const old=initialState();old.version=1;delete old.equipment;delete old.player.mp;delete old.player.maxMp;
  assert.ok(parseSave(JSON.stringify(old)));
  old.unknownField='untrusted';
  assert.equal(parseSave(JSON.stringify(old)),null);
