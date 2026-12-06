@@ -6,6 +6,8 @@ import {initialState, parseSave, DEMO_SWORD, MAX_POTIONS, MAX_INVENTORY} from '.
 function legacyState() {
   const s = initialState();
   delete s.equipment;
+  delete s.player.mp;
+  delete s.player.maxMp;
   s.version = 1;
   return s;
 }
@@ -19,7 +21,7 @@ test('completed V1 save at 64 slots migrates with sword into slot 65', () => {
   assert.equal(s.inventory.length, 64);
   const migrated = parseSave(JSON.stringify(s));
   assert.ok(migrated, 'valid legacy save must remain loadable');
-  assert.equal(migrated.version, 2);
+  assert.equal(migrated.version, 3);
   assert.equal(migrated.inventory.length, MAX_INVENTORY);
   assert.equal(migrated.inventory.at(-1), DEMO_SWORD);
   assert.equal(migrated.inventory.filter(i => i === '回春散').length, MAX_POTIONS);
