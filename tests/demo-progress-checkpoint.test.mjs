@@ -15,7 +15,7 @@ test('round-trips game state, event history, and technique progress together', (
   assert.deepEqual(decoded.techniqueProgression.learned, ['bamboo_thrust']);
   const visible = JSON.parse(raw);
   assert.equal(visible.format, 'demo-event-envelope');
-  assert.equal(visible.game.version, 2);
+  assert.equal(visible.game.version, 3);
   assert.deepEqual(visible.eventHistory, history);
 });
 
