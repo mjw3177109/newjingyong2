@@ -42,7 +42,7 @@ test('export creates and revokes JSON download for valid checkpoint',()=>{
  const r=exercise();
  assert.deepEqual(r.messages,['已导出原创试玩存档 JSON']);
  assert.equal(r.links.length,1);
- assert.equal(r.links[0].download,'zhuying-jianghu-save-v2.json');
+ assert.equal(r.links[0].download,'zhuying-jianghu-save-v3.json');
  assert.equal(r.links[0].clicked,true);
  assert.equal(r.links[0].removed,true);
  assert.deepEqual(r.revoked,['blob:test']);
