@@ -25,7 +25,7 @@ test('merchant sells potion; battle healing caps HP; missing potion is non-consu
 });
 test('save parsing rejects invalid / incompatible structures',()=>{
  const s=initialState();assert.ok(parseSave(JSON.stringify(s)));
- assert.equal(parseSave('{'),null);assert.equal(parseSave(JSON.stringify({...s,version:3})),null);
+ assert.equal(parseSave('{'),null);assert.equal(parseSave(JSON.stringify({...s,version:4})),null);
  assert.equal(parseSave(JSON.stringify({...s,player:{x:100,y:0,hp:100}})),null);
 });
 test('quest status phases',()=>{
@@ -83,7 +83,7 @@ test('equipped sword changes combat damage but cannot toggle during battle',()=>
 });
 test('version 1 save migrates without losing quest and receives demo reward if completed',()=>{
  const s=initialState();s.version=1;delete s.equipment;
- const old=parseSave(JSON.stringify(s));assert.equal(old.version,2);assert.deepEqual(old.equipment,{weapon:null});
+ const old=parseSave(JSON.stringify(s));assert.equal(old.version,3);assert.deepEqual(old.equipment,{weapon:null});
  assert.equal(old.inventory.length,0);
  s.quest='completed';s.flags.herbTaken=true;s.flags.banditBeaten=true;s.inventory=['清心草'];
  const migrated=parseSave(JSON.stringify(s));assert.ok(migrated.inventory.includes(DEMO_SWORD));
@@ -277,4 +277,22 @@ test('legacy v1 saves still migrate but reject unexpected properties',()=>{
  assert.ok(parseSave(JSON.stringify(old)));
  old.unknownField='untrusted';
  assert.equal(parseSave(JSON.stringify(old)),null);
+});
+
+
+test('V3 MP state is bounded and V2 saves migrate without losing progress',()=>{
+ const fresh=initialState();
+ assert.equal(fresh.version,3);
+ assert.equal(fresh.player.mp,40);
+ assert.equal(fresh.player.maxMp,40);
+ for(const mp of [-1,41,1.5,NaN,'40'])
+  assert.equal(parseSave(JSON.stringify({...fresh,player:{...fresh.player,mp}})),null);
+ const v2={...fresh,version:2,player:{x:5,y:8,hp:73,maxHp:100,silver:25}};
+ const migrated=parseSave(JSON.stringify(v2));
+ assert.equal(migrated.version,3);
+ assert.equal(migrated.player.hp,73);
+ assert.equal(migrated.player.silver,25);
+ assert.equal(migrated.player.mp,40);
+ assert.equal(migrated.player.maxMp,40);
+ assert.deepEqual(parseSave(JSON.stringify(migrated)),migrated);
 });
