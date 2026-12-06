@@ -71,6 +71,9 @@ def main():
             legacy_game = page.evaluate(
                 "JSON.parse(localStorage.getItem('jianghu-q-save-v1')).game"
             )
+            legacy_game['version'] = 2
+            legacy_game['player'].pop('mp')
+            legacy_game['player'].pop('maxMp')
             page.evaluate(
                 """game => localStorage.setItem(
                     'jianghu-q-save-v1', JSON.stringify(game)
@@ -722,7 +725,7 @@ def main():
             download = download_info.value
             exported = json.loads(Path(download.path()).read_text(encoding='utf-8'))
             assert exported['format'] == 'demo-event-envelope' and exported['version'] == 1
-            assert exported['game']['version'] == 2 and exported['game']['quest'] == 'completed'
+            assert exported['game']['version'] == 3 and exported['game']['quest'] == 'completed'
             assert exported['eventHistory'] == {'demo_quest_accepted': True, 'demo_first_bandit_victory': True, 'demo_quest_completed': True}, 'quest milestones must survive save/export'
 
             fresh = browser.new_context(accept_downloads=True)
