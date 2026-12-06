@@ -1,14 +1,16 @@
 import { castLearnedDemoTechnique } from './demo-technique-progression.js';
-import { attackDamage } from './engine.js';
+import { attackDamage, SAVE_VERSION } from './engine.js';
 
-// Transitional adapter for the original HTML5 demo. It deliberately accepts the
-// current V2 battle state without mutating it; durable MP belongs to the next
-// versioned engine-save migration. All technique values are demo-only.
+// Transitional adapter for the current V3 original-demo save schema.
+// It remains isolated from battle() and the visible controls until the engine
+// owns the technique transition. All technique values are demo-only.
 export function applyDemoTechniqueTurn(state, progression, techniqueId) {
-  if (!state || !state.combat || !state.player ||
+  if (!state || state.version !== SAVE_VERSION || !state.combat || !state.player ||
       !Number.isSafeInteger(state.player.hp) ||
       !Number.isSafeInteger(state.player.maxHp) ||
       !Number.isSafeInteger(state.player.mp) ||
+      !Number.isSafeInteger(state.player.maxMp) ||
+      state.player.mp < 0 || state.player.mp > state.player.maxMp ||
       !Number.isSafeInteger(state.combat.enemyHp) ||
       typeof state.combat.guard !== 'boolean') return null;
 
