@@ -1,12 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { SAVE_VERSION } from '../src/engine.js';
 import { createDemoTechniqueProgression, learnDemoTechnique } from '../src/demo-technique-progression.js';
 import { applyDemoTechniqueTurn } from '../src/demo-technique-combat-adapter.js';
 
 const learned = learnDemoTechnique(createDemoTechniqueProgression(), 'bamboo_thrust');
 const combatState = (overrides = {}) => ({
-  version: 2,
-  player: { x: 6, y: 8, hp: 100, maxHp: 100, mp: 20, attack: 12, silver: 10 },
+  version: SAVE_VERSION,
+  player: { x: 6, y: 8, hp: 100, maxHp: 100, mp: 20, maxMp: 40, silver: 10 },
   equipment: { weapon: null },
   combat: { enemyHp: 28, enemyMaxHp: 28, guard: false },
   journal: [],
@@ -60,7 +61,13 @@ test('fatal retaliation uses the existing demo recovery location and HP', () => 
   assert.equal(result.state.combat, null);
 });
 
+test('legacy V2 state is rejected; adapter requires the current V3 player schema', () => {
+  const legacy = combatState({ version: 2 });
+  assert.equal(applyDemoTechniqueTurn(legacy, learned, 'bamboo_thrust'), null);
+});
+
 test('malformed state is rejected without throwing', () => {
   assert.equal(applyDemoTechniqueTurn(null, learned, 'bamboo_thrust'), null);
   assert.equal(applyDemoTechniqueTurn(combatState({ player: {} }), learned, 'bamboo_thrust'), null);
+  assert.equal(applyDemoTechniqueTurn(combatState({ player: { ...combatState().player, mp: 41 } }), learned, 'bamboo_thrust'), null);
 });
