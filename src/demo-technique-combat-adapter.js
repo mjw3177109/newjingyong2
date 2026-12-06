@@ -12,9 +12,10 @@ export function applyDemoTechniqueTurn(state, progression, techniqueId) {
       !Number.isSafeInteger(state.combat.enemyHp) ||
       typeof state.combat.guard !== 'boolean') return null;
 
-  const weaponBonus = state.equipment?.weapon === '竹纹短剑' ? 4 : 0;
   const cast = castLearnedDemoTechnique(progression, {
     playerMp: state.player.mp,
+    // attackDamage already includes the equipped demo weapon bonus.
+    // Pass zero separately so the rules layer cannot count it twice.
     attack: attackDamage(state),
     weaponBonus: 0,
     enemyHp: state.combat.enemyHp
