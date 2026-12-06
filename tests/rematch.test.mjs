@@ -54,7 +54,7 @@ test('rematch retreat permits another attempt, never alters reward or save versi
  assert.equal(retreated.player.silver,40);
  assert.equal(canRematch(retreated),true);
  assert.ok(startRematch(retreated).combat);
- assert.equal(retreated.version,2);
+ assert.equal(retreated.version,3);
 });
 
 test('first-time trial and previously valid completed v2 saves remain compatible',()=>{
