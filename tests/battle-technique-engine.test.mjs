@@ -11,6 +11,7 @@ const makeState = (overrides = {}) => ({
   flags: { herbTaken: false, banditBeaten: false },
   equipment: { weapon: null },
   combat: { enemyHp: 1, enemyMaxHp: 28, guard: false },
+  dialog: '',
   journal: [],
   ...overrides
 });
