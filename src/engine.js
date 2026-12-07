@@ -1,12 +1,13 @@
 import {ACTORS, BLOCKS, WIDTH, HEIGHT, QUEST} from './demo-data.js';
-export const SAVE_VERSION = 2;
-export const DEMO_SWORD = '竹纹短剑';
+import { SAVE_VERSION, DEMO_SWORD, attackDamage } from './combat-contract.js';
+export { SAVE_VERSION, DEMO_SWORD, attackDamage };
+export const INITIAL_MP = 40;
+export const MAX_MP = 40;
 export const MAX_INVENTORY = 65;
 export const MAX_POTIONS = 63;
 export const MAX_SILVER = 1_000_000_000;
 const DEMO_ENEMY_MAX_HP = 28;
 const potionCount = s => s.inventory.filter(item => item === '回春散').length;
-export const attackDamage = s => 12 + (s.equipment?.weapon === DEMO_SWORD ? 4 : 0);
 // Original demo-only battle label. Never claim a sword technique before it is equipped.
 export const attackName = s => s.equipment?.weapon === DEMO_SWORD ? '青竹剑' : '拳脚';
 // Shared demo rule for the combat potion button and keyboard shortcut.
@@ -21,7 +22,7 @@ export const canDrinkPotion = s => {
     Array.isArray(s.inventory) && s.inventory.includes('回春散');
 };
 export function initialState() {
-  return {version:SAVE_VERSION, player:{x:5,y:8,hp:100,maxHp:100,silver:10},
+  return {version:SAVE_VERSION, player:{x:5,y:8,hp:100,maxHp:100,mp:INITIAL_MP,maxMp:MAX_MP,silver:10},
     quest:'unstarted',inventory:[],flags:{herbTaken:false,banditBeaten:false},
     equipment:{weapon:null},combat:null,dialog:'',journal:['抵达青竹村，江湖之路由此开始。']};
 }
@@ -172,17 +173,24 @@ export function parseSave(raw){
   if(s.version===1){
     if(Object.hasOwn(s,'equipment') || !Array.isArray(s.inventory) || s.inventory.length>64 ||
        s.inventory.some(item=>!['清心草','回春散'].includes(item)))return null;
-    s={...s,version:SAVE_VERSION,equipment:{weapon:null},inventory:[...s.inventory]};
+    s={...s,version:2,equipment:{weapon:null},inventory:[...s.inventory]};
     // Completed V1 saves get the same demo reward; no original SWF story is inferred.
     if(s.quest==='completed' && s.inventory.length<65)s.inventory.push(DEMO_SWORD);
   }
+  if(s.version===2){
+    // V2 predates MP. Validate its exact legacy shape before adding V3 defaults.
+    if(!exactKeys(s,['version','player','quest','inventory','flags','equipment','combat','dialog','journal']) ||
+       !exactKeys(s.player,['x','y','hp','maxHp','silver']))return null;
+    s={...s,version:SAVE_VERSION,player:{...s.player,mp:INITIAL_MP,maxMp:MAX_MP}};
+  }
   if(s.version!==SAVE_VERSION ||
      !exactKeys(s,['version','player','quest','inventory','flags','equipment','combat','dialog','journal']) ||
-     !exactKeys(s.player,['x','y','hp','maxHp','silver']) ||
+     !exactKeys(s.player,['x','y','hp','maxHp','mp','maxMp','silver']) ||
      !exactKeys(s.flags,['herbTaken','banditBeaten']))return null;
   const p=s.player;
   if(!Number.isInteger(p.x)||!Number.isInteger(p.y)||p.x<0||p.x>=WIDTH||p.y<0||p.y>=HEIGHT||BLOCKS.has(`${p.x},${p.y}`))return null;
   if(p.maxHp!==100||!Number.isInteger(p.hp)||p.hp<1||p.hp>p.maxHp)return null;
+  if(p.maxMp!==MAX_MP||!Number.isSafeInteger(p.mp)||p.mp<0||p.mp>p.maxMp)return null;
   if(!Number.isSafeInteger(p.silver)||p.silver<0||p.silver>MAX_SILVER)return null;
   if(!['unstarted','active','completed'].includes(s.quest))return null;
   if(!s.flags||typeof s.flags.herbTaken!=='boolean'||typeof s.flags.banditBeaten!=='boolean')return null;

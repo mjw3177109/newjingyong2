@@ -26,10 +26,12 @@ test('export refuses invalid states rather than creating broken downloads', () =
   assert.throws(() => exportSaveText({...initialState(), journal: ['x'.repeat(MAX_SAVE_FILE_BYTES)]}));
 });
 
-test('portable import supports validated v1 to v2 migration', () => {
+test('portable import supports validated v1 through v2 to v3 migration', () => {
   const legacy = initialState();
   legacy.version = 1;
   delete legacy.equipment;
+  delete legacy.player.mp;
+  delete legacy.player.maxMp;
   const expected = parseSave(JSON.stringify(legacy));
   assert.ok(expected);
   assert.deepEqual(importSaveText(JSON.stringify(legacy)), expected);

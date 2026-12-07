@@ -14,7 +14,7 @@ function exercise({session=null,raw='{"version":2}',fail=false,clickFail=false,r
  const messages=[],links=[],urls=[],revoked=[];
  const context={
   bambooSession:session,state:{},eventHistory:{},MAX_SAVE_FILE_BYTES:65536,
-  encodeCheckpoint:()=>raw,TextEncoder,Blob,
+  encodeDemoProgressCheckpoint:()=>raw,techniqueProgression:{learned:[]},TextEncoder,Blob,
   URL:{createObjectURL:()=>{if(fail)throw Error('blocked');urls.push('blob:test');return 'blob:test';},revokeObjectURL:url=>revoked.push(url)},
   document:{
    createElement:()=>{const link={click(){link.clicked=true;if(clickFail)throw Error('download blocked')},remove(){link.removed=true;if(removeFail)throw Error('remove blocked')}};links.push(link);return link},
@@ -42,7 +42,7 @@ test('export creates and revokes JSON download for valid checkpoint',()=>{
  const r=exercise();
  assert.deepEqual(r.messages,['已导出原创试玩存档 JSON']);
  assert.equal(r.links.length,1);
- assert.equal(r.links[0].download,'zhuying-jianghu-save-v2.json');
+ assert.equal(r.links[0].download,'zhuying-jianghu-save-v3.json');
  assert.equal(r.links[0].clicked,true);
  assert.equal(r.links[0].removed,true);
  assert.deepEqual(r.revoked,['blob:test']);

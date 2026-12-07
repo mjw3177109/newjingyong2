@@ -11,10 +11,10 @@ function functionBodyUntil(start,next){
 test('local save refuses to silently discard an active bamboo session',()=>{
  const body=functionBodyUntil('function save(){','function load(){');
  assert.match(body,/if\(bambooSession\)\{[^}]*return;/);
- assert.ok(body.indexOf('if(bambooSession)')<body.indexOf('encodeCheckpoint('));
+ assert.ok(body.indexOf('if(bambooSession)')<body.indexOf('encodeDemoProgressCheckpoint('));
 });
 test('portable export refuses to silently discard an active bamboo session',()=>{
  const body=functionBodyUntil('function exportSave() {',"$('interact').onclick");
  assert.match(body,/if\(bambooSession\)\{[^}]*return;/);
- assert.ok(body.indexOf('if(bambooSession)')<body.indexOf('encodeCheckpoint('));
+ assert.ok(body.indexOf('if(bambooSession)')<body.indexOf('encodeDemoProgressCheckpoint('));
 });

@@ -3,6 +3,8 @@ import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
+import {encodeDemoProgressCheckpoint,decodeDemoProgressCheckpoint} from './demo-progress-checkpoint.js';
+import {createDemoTechniqueProgression} from './demo-technique-progression.js';
 import {applySavedEvent} from './event-save-adapter.js';
 import {nextObjective,pathToObjective,stepTowardObjective} from './objectives.js';
 import {pathToTile} from './tile-path.js';
@@ -18,6 +20,8 @@ import {decodeBambooEntry} from './bamboo-entry-validation.js';
 let bambooSession=loadBambooSession(typeof localStorage==='undefined'?null:localStorage);
 let state=initialState();
 let eventHistory={};
+// Original-demo technique progress is now part of the player's manual save flow.
+let techniqueProgression=createDemoTechniqueProgression();
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
@@ -59,11 +63,14 @@ if(bambooSession){
 }
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
 function update(next){state=next;paint();}
-function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeCheckpoint(state,eventHistory);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
+function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
  // Apply the same UTF-8 byte cap as portable JSON imports before parsing local data.
  if(raw && new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES){toast('本机存档超过 64 KB，已拒绝读取');return;}
- const checkpoint=raw&&decodeCheckpoint(raw);if(!checkpoint){toast('没有有效的存档');return;}
+ const envelope=raw&&decodeDemoProgressCheckpoint(raw);
+ const legacy=raw&&!envelope&&decodeCheckpoint(raw);
+ const checkpoint=envelope||legacy;
+ if(!checkpoint){toast('没有有效的存档');return;}
  const parsed=checkpoint.game;
  // Loading a checkpoint must not silently destroy unsaved progress.
  const questLabel={unstarted:'未开始',active:'进行中',completed:'已完成'}[parsed.quest];
@@ -71,7 +78,7 @@ function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏�
  if(!window.confirm(preview)){toast('已取消读取，当前进度未变');return;}
  if(!clearBambooEntry()){toast('无法清除山径入口快照，未读取存档');return;}
  if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未读取存档');return;}
- bambooSession=null;eventHistory=checkpoint.eventHistory;update(parsed);toast('进度读取成功');}
+ bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(parsed);toast('进度读取成功');}
 // Reset both in-memory progress and this browser's saved checkpoint only after consent.
 // If storage is blocked, keep the current run rather than leaving a stale save.
 function newGame(){
@@ -213,14 +220,14 @@ document.addEventListener('keydown',e=>{
 function exportSave() {
  if(bambooSession){toast('请先返回青竹村再导出；山径探索暂不支持存档');return;}
  try {
-  const raw=encodeCheckpoint(state,eventHistory);
+  const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);
   if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');
   const blob = new Blob([raw], {type:'application/json;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   let link;
   try {
    link = document.createElement('a');
-   link.href = url; link.download = 'zhuying-jianghu-save-v2.json';
+   link.href = url; link.download = 'zhuying-jianghu-save-v3.json';
    document.body.appendChild(link); link.click();
   } finally {
    try { link?.remove(); }
@@ -241,7 +248,10 @@ $('import-save-file').onchange=async e=>{
  if(!file)return;
  if(file.size>MAX_SAVE_FILE_BYTES){toast('存档文件超过 64 KB');return;}
  try {
-  const checkpoint=decodeCheckpoint(await file.text());
+  const text=await file.text();
+  const envelope=decodeDemoProgressCheckpoint(text);
+  const legacy=!envelope&&decodeCheckpoint(text);
+  const checkpoint=envelope||legacy;
   if(!checkpoint){toast('存档文件无效或版本不兼容');return;}
   const imported=checkpoint.game;
   const questLabel={unstarted:'未开始',active:'进行中',completed:'已完成'}[imported.quest];
@@ -249,7 +259,7 @@ $('import-save-file').onchange=async e=>{
   if(!window.confirm(preview)){toast('已取消导入，当前进度未变');return;}
   if(!clearBambooEntry()){toast('无法清除山径入口快照，未导入存档');return;}
   if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未导入存档');return;}
-  bambooSession=null;eventHistory=checkpoint.eventHistory;update(imported);
+  bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(imported);
   toast('已导入当前游戏，请点击保存进度以持久化');
  } catch { toast('读取存档文件失败'); }
 };
@@ -383,7 +393,7 @@ function paint(){
  $('use-potion').disabled=!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp||!!state.combat||!!state.dialog;
  const equip=$('equip-weapon');equip.disabled=!state.inventory.includes(DEMO_SWORD)||!!state.combat||!!state.dialog;
  equip.textContent=state.equipment.weapon===DEMO_SWORD?'卸下竹纹短剑':'装备竹纹短剑（攻击 +4）';
- $('hp-num').textContent=`${state.player.hp} / 100`;$('hp-bar').style.width=state.player.hp+'%';$('silver').textContent=state.player.silver;
+ $('hp-num').textContent=`${state.player.hp} / ${state.player.maxHp}`;$('hp-bar').style.width=(state.player.hp/state.player.maxHp*100)+'%';$('mp-num').textContent=`${state.player.mp} / ${state.player.maxMp}`;$('mp-bar').style.width=(state.player.mp/state.player.maxMp*100)+'%';$('silver').textContent=state.player.silver;
  const q=questStatus(state);
  $('step-route').disabled=!!state.dialog||!!state.combat||!route?.length;
  $('rematch').disabled=!canRematch(state);
