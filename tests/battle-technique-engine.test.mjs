@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SAVE_VERSION, battleTechnique } from '../src/engine.js';
+import { SAVE_VERSION, battle, battleTechnique } from '../src/engine.js';
 import { createDemoTechniqueProgression, learnDemoTechnique } from '../src/demo-technique-progression.js';
 
 const learned = learnDemoTechnique(createDemoTechniqueProgression(), 'bamboo_thrust');
@@ -106,4 +106,21 @@ test('technique settlement rejects invalid player vitals and impossible combat l
   assert.equal(battleTechnique(makeState({
     player: { ...makeState().player, debug: true }
   }), learned, 'bamboo_thrust'), null);
+});
+
+
+test('ordinary battle rejects malformed combat snapshots without consuming a turn', () => {
+  const malformedEnemy = makeState({
+    combat: { enemyHp: 29, enemyMaxHp: 28, guard: false }
+  });
+  const malformedPlayer = makeState({
+    player: { ...makeState().player, hp: 0 }
+  });
+  const malformedDialog = makeState({ dialog: '对话仍在进行' });
+  for (const state of [malformedEnemy, malformedPlayer, malformedDialog]) {
+    const before = structuredClone(state);
+    const result = battle(state, 'attack');
+    assert.deepEqual(result, before);
+    assert.deepEqual(state, before, 'rejected state is not mutated');
+  }
 });
