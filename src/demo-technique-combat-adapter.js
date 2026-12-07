@@ -1,5 +1,5 @@
 import { castLearnedDemoTechnique } from './demo-technique-progression.js';
-import { attackDamage, SAVE_VERSION } from './engine.js';
+import { attackDamage, SAVE_VERSION } from './combat-contract.js';
 
 // Transitional adapter for the current V3 original-demo save schema.
 // It remains isolated from battle() and the visible controls until the engine
