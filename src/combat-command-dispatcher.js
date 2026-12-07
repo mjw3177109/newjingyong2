@@ -1,4 +1,4 @@
-import { battle, battleTechnique } from './engine.js';
+import { battleTurn, battleTechnique } from './engine.js';
 
 // One UI-facing command boundary for the original HTML5 demo combat loop.
 // The underlying transitions remain engine-owned; this module normalizes their result.
@@ -12,23 +12,15 @@ export function dispatchCombatCommand(state, command, progression) {
         !Object.hasOwn(command, 'action') ||
         !ACTIONS.has(command.action)) return null;
 
-    const next = battle(state, command.action);
+    const transition = battleTurn(state, command.action);
+    if (transition.outcome === 'rejected') return null;
+    const next = transition.state;
     if (next === state || next.combat && next.player.hp === state.player.hp &&
         next.combat.enemyHp === state.combat.enemyHp &&
         next.combat.guard === state.combat.guard &&
         next.inventory.length === state.inventory.length) return null;
 
-    let outcome = 'continue';
-    if (!next.combat) {
-      if (command.action === 'flee') outcome = 'fled';
-      // A completed quest keeps banditBeaten=true during optional rematches.
-      // Detect the defeat checkpoint before consulting that persistent quest flag.
-      else if (next.player?.hp === 50 && state.player?.hp > 0 &&
-               next.player?.x === 5 && next.player?.y === 8) outcome = 'defeat';
-      else if (next.flags?.banditBeaten && next.combat === null) outcome = 'victory';
-      else outcome = 'ended';
-    }
-    return Object.freeze({ state: next, progression, outcome });
+    return Object.freeze({ state: next, progression, outcome: transition.outcome });
   }
 
   if (command.type === 'technique') {
