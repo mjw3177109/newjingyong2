@@ -1,5 +1,6 @@
 import {ACTORS, BLOCKS, WIDTH, HEIGHT, QUEST} from './demo-data.js';
 import { SAVE_VERSION, DEMO_SWORD, attackDamage } from './combat-contract.js';
+import { applyDemoTechniqueTurn } from './demo-technique-combat-adapter.js';
 export { SAVE_VERSION, DEMO_SWORD, attackDamage };
 export const INITIAL_MP = 40;
 export const MAX_MP = 40;
@@ -223,4 +224,36 @@ export function parseSave(raw){
        typeof c.guard!=='boolean'||!( (s.quest==='active' && !s.flags.banditBeaten && dist(p,ACTORS.bandit)===1) || (s.quest==='completed' && s.flags.banditBeaten && dist(p,ACTORS.elder)===1) ))return null;
   }
   return s;
+}
+
+
+// Engine-owned transition for the original HTML5 demo technique system.
+// UI callers must use this boundary instead of applying adapter snapshots directly.
+// This remains demo-only and does not encode any jin.swf event or combat data.
+export function battleTechnique(state, progression, techniqueId) {
+  if (!state || state.version !== SAVE_VERSION ||
+      !state.player || !state.flags ||
+      typeof state.flags.banditBeaten !== 'boolean' ||
+      !['unstarted', 'active', 'completed'].includes(state.quest) ||
+      !state.combat ||
+      state.combat.enemyMaxHp !== DEMO_ENEMY_MAX_HP ||
+      !Number.isInteger(state.combat.enemyHp) ||
+      state.combat.enemyHp < 1 || state.combat.enemyHp > DEMO_ENEMY_MAX_HP) return null;
+
+  const turn = applyDemoTechniqueTurn(state, progression, techniqueId);
+  if (!turn) return null;
+
+  const next = turn.state;
+  if (turn.outcome === 'victory') {
+    const firstVictory = !next.flags.banditBeaten;
+    next.flags.banditBeaten = true;
+    addLog(next, firstVictory
+      ? '试炼胜利！返回竹隐老人处复命。'
+      : '再试胜利！不重复发放任务奖励。');
+  }
+  return Object.freeze({
+    state: next,
+    progression: turn.progression,
+    outcome: turn.outcome
+  });
 }
