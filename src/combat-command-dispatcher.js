@@ -21,8 +21,11 @@ export function dispatchCombatCommand(state, command, progression) {
     let outcome = 'continue';
     if (!next.combat) {
       if (command.action === 'flee') outcome = 'fled';
-      else if (next.flags?.banditBeaten) outcome = 'victory';
-      else if (next.player?.hp === 50 && state.player?.hp > 0) outcome = 'defeat';
+      // A completed quest keeps banditBeaten=true during optional rematches.
+      // Detect the defeat checkpoint before consulting that persistent quest flag.
+      else if (next.player?.hp === 50 && state.player?.hp > 0 &&
+               next.player?.x === 5 && next.player?.y === 8) outcome = 'defeat';
+      else if (next.flags?.banditBeaten && next.combat === null) outcome = 'victory';
       else outcome = 'ended';
     }
     return Object.freeze({ state: next, progression, outcome });
