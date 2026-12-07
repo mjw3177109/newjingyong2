@@ -20,6 +20,7 @@
 - UI 接线提交：`cf70d60373dcf7dafba1fe759d6450c9f78ad5cf`
 - 静态检查配置提交：`5ecf5d7391c2daaa2e3fc9c2867e572a7ab95de1`
 - 移除 UI 对底层战斗函数的直接导入：`e284c7d5cbcc68eb32991f6ad5bdf39d4fe7c345`
+- 修正防御回合测试：防御在对手反击后会被消耗，测试现断言敌方伤害为 3 且 guard 回到 false：`f31e9a2dbfb5adb5d417128ce5dabcbe01c29e83`
 - 上述提交已位于 `fix/technique-settlement-state-gates-v1`；PR #6 head 已更新到最后一个 SHA，仍为 Open / Draft。
 - 本次对最终 SHA 查询 Push 与 pull_request Actions，两个查询当前均返回空运行列表。因此本次新增 Node/Chromium/FFDec 结果均为**待线上验收**，不报告本地通过（本轮未在本地执行 npm）。
 - 历史的 405/405 Node、Chromium、SWF Inventory、FFDec Java 8 成功记录仅属于之前提交，不替代本次验收。
