@@ -1,14 +1,13 @@
 import {ACTORS, BLOCKS, WIDTH, HEIGHT, QUEST} from './demo-data.js';
-export const SAVE_VERSION = 3;
+import { SAVE_VERSION, DEMO_SWORD, attackDamage } from './combat-contract.js';
+export { SAVE_VERSION, DEMO_SWORD, attackDamage };
 export const INITIAL_MP = 40;
 export const MAX_MP = 40;
-export const DEMO_SWORD = '竹纹短剑';
 export const MAX_INVENTORY = 65;
 export const MAX_POTIONS = 63;
 export const MAX_SILVER = 1_000_000_000;
 const DEMO_ENEMY_MAX_HP = 28;
 const potionCount = s => s.inventory.filter(item => item === '回春散').length;
-export const attackDamage = s => 12 + (s.equipment?.weapon === DEMO_SWORD ? 4 : 0);
 // Original demo-only battle label. Never claim a sword technique before it is equipped.
 export const attackName = s => s.equipment?.weapon === DEMO_SWORD ? '青竹剑' : '拳脚';
 // Shared demo rule for the combat potion button and keyboard shortcut.
