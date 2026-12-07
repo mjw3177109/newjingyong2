@@ -6,7 +6,7 @@ import { createDemoTechniqueProgression, learnDemoTechnique } from '../src/demo-
 const learned = learnDemoTechnique(createDemoTechniqueProgression(), 'bamboo_thrust');
 const makeState = (overrides = {}) => ({
   version: SAVE_VERSION,
-  player: { x: 6, y: 8, hp: 100, maxHp: 100, mp: 20, maxMp: 40, silver: 10 },
+  player: { x: 18, y: 7, hp: 100, maxHp: 100, mp: 20, maxMp: 40, silver: 10 },
   quest: 'active',
   flags: { herbTaken: false, banditBeaten: false },
   equipment: { weapon: null },
@@ -30,6 +30,7 @@ test('engine owns lethal technique victory flag and does not retaliate', () => {
 test('repeat technique victory preserves the existing completion flag without first-clear messaging', () => {
   const result = battleTechnique(makeState({
     quest: 'completed',
+    player: { ...makeState().player, x: 7, y: 7 },
     flags: { herbTaken: true, banditBeaten: true }
   }), learned, 'bamboo_thrust');
   assert.equal(result.outcome, 'victory');
@@ -86,5 +87,23 @@ test('technique settlement rejects malformed dialog types and noncanonical flags
   assert.equal(battleTechnique(makeState({ dialog: 7 }), learned, 'bamboo_thrust'), null);
   assert.equal(battleTechnique(makeState({
     flags: { herbTaken: false, banditBeaten: false, debug: true }
+  }), learned, 'bamboo_thrust'), null);
+});
+
+test('technique settlement rejects invalid player vitals and impossible combat locations', () => {
+  assert.equal(battleTechnique(makeState({
+    player: { ...makeState().player, hp: 0 }
+  }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    player: { ...makeState().player, hp: 101 }
+  }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    player: { ...makeState().player, mp: 41 }
+  }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    player: { ...makeState().player, x: 5, y: 8 }
+  }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    player: { ...makeState().player, debug: true }
   }), learned, 'bamboo_thrust'), null);
 });
