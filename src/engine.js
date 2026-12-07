@@ -92,6 +92,21 @@ export function startRematch(state){
 }
 export function battle(state,action){
   const s=copy(state); if(!s.combat) return s;
+  // A combat command is a state transition boundary, not a trusted UI callback.
+  // Reject malformed imported/direct-call snapshots before consuming a turn.
+  if(!exactKeys(s.combat,['enemyHp','enemyMaxHp','guard']) ||
+     s.combat.enemyMaxHp!==DEMO_ENEMY_MAX_HP ||
+     !Number.isInteger(s.combat.enemyHp) || s.combat.enemyHp<1 ||
+     s.combat.enemyHp>DEMO_ENEMY_MAX_HP || typeof s.combat.guard!=='boolean' ||
+     !exactKeys(s.player,['x','y','hp','maxHp','mp','maxMp','silver']) ||
+     !Number.isInteger(s.player.hp) || s.player.maxHp!==100 ||
+     s.player.hp<1 || s.player.hp>s.player.maxHp ||
+     !Number.isInteger(s.player.mp) || s.player.maxMp!==MAX_MP ||
+     s.player.mp<0 || s.player.mp>s.player.maxMp ||
+     typeof s.dialog!=='string' || s.dialog.length>0 ||
+     !['active','completed'].includes(s.quest) ||
+     (s.quest==='active' && (s.flags?.banditBeaten!==false || dist(s.player,ACTORS.bandit)!==1)) ||
+     (s.quest==='completed' && (s.flags?.banditBeaten!==true || dist(s.player,ACTORS.elder)!==1))) return state;
   if(!['attack','guard','drink','flee'].includes(action))return s;
   if(action==='flee'){s.combat=null;addLog(s,'退出试炼，随时可以再次挑战。');return s;}
   if(action==='drink'){
