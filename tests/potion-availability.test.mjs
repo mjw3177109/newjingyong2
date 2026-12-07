@@ -7,7 +7,7 @@ const legalCombatState = (state) => {
   const ready = structuredClone(state);
   ready.quest = 'active';
   ready.player.x = 18;
-  ready.player.y = 8;
+  ready.player.y = 7;
   return interact(ready);
 };
 
@@ -32,8 +32,7 @@ test('shared potion availability guard only enables a valid combat heal', () => 
 
 test('shared potion availability guard rejects malformed combat snapshots', () => {
   const base = initialState();
-  const fighting = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
-    player:{...base.player, hp:70}, inventory:['回春散']};
+  const fighting = legalCombatState({...base, player:{...base.player, hp:70}, inventory:['回春散']});
   for (const combat of [
     {}, {enemyHp:0, enemyMaxHp:28, guard:false},
     {enemyHp:29, enemyMaxHp:28, guard:false},
@@ -69,8 +68,7 @@ test('battle drink rejects malformed combat without consuming a turn, item, or l
 test('battle drink applies the shared guard before changing a valid combat state', async () => {
   const {battle} = await import('../src/engine.js');
   const base = initialState();
-  const state = {...base, combat:{enemyHp:28, enemyMaxHp:28, guard:false},
-    player:{...base.player, hp:70}, inventory:['回春散']};
+  const state = legalCombatState({...base, player:{...base.player, hp:70}, inventory:['回春散']});
   const next = battle(state, 'drink');
   assert.equal(next.inventory.length, 0);
   assert.equal(next.player.hp, 94);
