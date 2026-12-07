@@ -1,5 +1,6 @@
 import {initialState,move,interact,battle,battleTechnique,questStatus,equipWeapon,attackDamage,attackName,DEMO_SWORD,discardPotion,sellPotion,usePotion,canRematch,startRematch,canDrinkPotion,canRestAtVillage,restAtVillage} from './engine.js';
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
+import {dispatchCombatCommand} from './combat-command-dispatcher.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
@@ -167,10 +168,8 @@ function learnTechnique(){
  const next=structuredClone(state);next.player.silver-=5;next.journal.unshift('向竹隐老人学习原创演示招式「竹影点穴」，花费 5 两银子。');next.journal=next.journal.slice(0,6);
  update(next);toast('已学会竹影点穴；可在试炼战斗中施展');
 }
-function techniqueAction(){
- if(bambooSession||!state.combat)return;
- const result=battleTechnique(state,techniqueProgression,'bamboo_thrust');
- if(!result){toast('招式未学会或内力不足');return;}
+function commitCombatResult(result){
+ if(!result){toast('当前战斗状态不允许此操作');return;}
  techniqueProgression=result.progression;
  const previous=state;const next=result.state;
  if(previous.combat&&!previous.flags.banditBeaten&&next.flags.banditBeaten&&!next.combat){
@@ -179,15 +178,13 @@ function techniqueAction(){
  }
  update(next);
 }
+function techniqueAction(){
+ if(bambooSession)return;
+ commitCombatResult(dispatchCombatCommand(state,{type:'technique',techniqueId:'bamboo_thrust'},techniqueProgression));
+}
 function combatAction(command){
  if(bambooSession)return;
- const previous=state;
- const next=battle(previous,command);
- if(previous.combat && !previous.flags.banditBeaten && next.flags.banditBeaten && !next.combat){
-  const result=applySavedEvent(DEMO_FIRST_VICTORY_MARKER,next,eventHistory);
-  if(result.applied){eventHistory=result.eventHistory;update(result.game);return;}
- }
- update(next);
+ commitCombatResult(dispatchCombatCommand(state,{type:'action',action:command},techniqueProgression));
 }
 // Mouse and touch taps move only one legal tile; they never auto-trigger dialogue or combat.
 canvas.addEventListener('click', event => {
