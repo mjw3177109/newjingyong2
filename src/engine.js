@@ -232,12 +232,24 @@ export function parseSave(raw){
 // This remains demo-only and does not encode any jin.swf event or combat data.
 export function battleTechnique(state, progression, techniqueId) {
   if (!state || state.version !== SAVE_VERSION ||
-      !state.player || !exactKeys(state.flags, ['herbTaken', 'banditBeaten']) ||
+      !exactKeys(state.player, ['x','y','hp','maxHp','mp','maxMp','silver']) ||
+      !Number.isInteger(state.player.x) || !Number.isInteger(state.player.y) ||
+      state.player.x < 0 || state.player.x >= WIDTH ||
+      state.player.y < 0 || state.player.y >= HEIGHT ||
+      !Number.isSafeInteger(state.player.hp) || !Number.isSafeInteger(state.player.maxHp) ||
+      state.player.maxHp !== 100 || state.player.hp < 1 || state.player.hp > state.player.maxHp ||
+      !Number.isSafeInteger(state.player.mp) || state.player.maxMp !== MAX_MP ||
+      state.player.mp < 0 || state.player.mp > state.player.maxMp ||
+      !Number.isSafeInteger(state.player.silver) || state.player.silver < 0 ||
+      state.player.silver > MAX_SILVER ||
+      !exactKeys(state.flags, ['herbTaken', 'banditBeaten']) ||
       typeof state.flags.herbTaken !== 'boolean' ||
       typeof state.flags.banditBeaten !== 'boolean' ||
       !['active', 'completed'].includes(state.quest) ||
       (state.quest === 'active' && state.flags.banditBeaten) ||
       (state.quest === 'completed' && !state.flags.banditBeaten) ||
+      (state.quest === 'active' && dist(state.player, ACTORS.bandit) !== 1) ||
+      (state.quest === 'completed' && dist(state.player, ACTORS.elder) !== 1) ||
       typeof state.dialog !== 'string' || state.dialog.length > 0 ||
       !state.combat ||
       Object.keys(state.combat).length !== 3 ||
