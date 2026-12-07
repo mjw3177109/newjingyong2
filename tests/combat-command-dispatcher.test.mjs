@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SAVE_VERSION, initialState, interact, battle } from '../src/engine.js';
+import { initialState } from '../src/engine.js';
 import { createDemoTechniqueProgression, learnDemoTechnique } from '../src/demo-technique-progression.js';
 import { dispatchCombatCommand } from '../src/combat-command-dispatcher.js';
 
@@ -16,7 +16,8 @@ const activeCombat = (overrides = {}) => ({
 test('ordinary action and technique share one normalized result contract', () => {
   const ordinary = dispatchCombatCommand(activeCombat(), { type: 'action', action: 'guard' }, learned);
   assert.equal(ordinary.outcome, 'continue');
-  assert.equal(ordinary.state.combat.guard, true);
+  assert.equal(ordinary.state.combat.guard, false, 'guard is consumed by the opponent response');
+  assert.equal(ordinary.state.player.hp, 97);
   assert.equal(ordinary.progression, learned);
 
   const technique = dispatchCombatCommand(activeCombat({ combat: { enemyHp: 1, enemyMaxHp: 28, guard: false } }),
