@@ -59,3 +59,24 @@ test('unlearned, insufficient-MP and malformed encounters are rejected without m
   assert.equal(before.player.mp, 20);
   assert.equal(before.flags.banditBeaten, false);
 });
+
+test('technique settlement rejects unaccepted quests, active dialogs and inconsistent quest flags', () => {
+  assert.equal(battleTechnique(makeState({ quest: 'unstarted' }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({ dialog: '对话尚未结束' }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    quest: 'active',
+    flags: { herbTaken: false, banditBeaten: true }
+  }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    quest: 'completed',
+    flags: { herbTaken: true, banditBeaten: false }
+  }), learned, 'bamboo_thrust'), null);
+});
+
+test('technique settlement rejects combat objects with unrecognized fields', () => {
+  const state = makeState({
+    combat: { enemyHp: 1, enemyMaxHp: 28, guard: false, rewardGranted: true }
+  });
+  assert.equal(battleTechnique(state, learned, 'bamboo_thrust'), null);
+  assert.equal(state.combat.rewardGranted, true, 'rejected input remains untouched');
+});
