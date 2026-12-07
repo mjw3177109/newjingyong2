@@ -1,10 +1,10 @@
-import {initialState,move,interact,battle,questStatus,equipWeapon,attackDamage,attackName,DEMO_SWORD,discardPotion,sellPotion,usePotion,canRematch,startRematch,canDrinkPotion,canRestAtVillage,restAtVillage} from './engine.js';
+import {initialState,move,interact,battle,battleTechnique,questStatus,equipWeapon,attackDamage,attackName,DEMO_SWORD,discardPotion,sellPotion,usePotion,canRematch,startRematch,canDrinkPotion,canRestAtVillage,restAtVillage} from './engine.js';
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
 import {encodeDemoProgressCheckpoint,decodeDemoProgressCheckpoint} from './demo-progress-checkpoint.js';
-import {createDemoTechniqueProgression} from './demo-technique-progression.js';
+import {createDemoTechniqueProgression,learnDemoTechnique} from './demo-technique-progression.js';
 import {applySavedEvent} from './event-save-adapter.js';
 import {nextObjective,pathToObjective,stepTowardObjective} from './objectives.js';
 import {pathToTile} from './tile-path.js';
@@ -154,6 +154,31 @@ const DEMO_FIRST_VICTORY_MARKER={
  condition:{path:['flags','banditBeaten'],op:'eq',value:true},
  effects:[{path:['flags','banditBeaten'],value:true}]
 };
+function learnTechnique(){
+ if(bambooSession||state.combat||state.dialog||state.quest==='unstarted'||
+    Math.abs(state.player.x-ACTORS.elder.x)+Math.abs(state.player.y-ACTORS.elder.y)>1){
+  toast('请先接取试炼，并在竹隐老人身边、非战斗状态下学习');return;
+ }
+ if(techniqueProgression.learned.includes('bamboo_thrust')){toast('已掌握竹影点穴');return;}
+ if(state.player.silver<5){toast('学习需要 5 两银子');return;}
+ const learned=learnDemoTechnique(techniqueProgression,'bamboo_thrust');
+ if(!learned){toast('当前无法学习该招式');return;}
+ techniqueProgression=learned;
+ const next=structuredClone(state);next.player.silver-=5;next.journal.unshift('向竹隐老人学习原创演示招式「竹影点穴」，花费 5 两银子。');next.journal=next.journal.slice(0,6);
+ update(next);toast('已学会竹影点穴；可在试炼战斗中施展');
+}
+function techniqueAction(){
+ if(bambooSession||!state.combat)return;
+ const result=battleTechnique(state,techniqueProgression,'bamboo_thrust');
+ if(!result){toast('招式未学会或内力不足');return;}
+ techniqueProgression=result.progression;
+ const previous=state;const next=result.state;
+ if(previous.combat&&!previous.flags.banditBeaten&&next.flags.banditBeaten&&!next.combat){
+  const event=applySavedEvent(DEMO_FIRST_VICTORY_MARKER,next,eventHistory);
+  if(event.applied){eventHistory=event.eventHistory;update(event.game);return;}
+ }
+ update(next);
+}
 function combatAction(command){
  if(bambooSession)return;
  const previous=state;
@@ -281,6 +306,8 @@ function stepRoute(){
 $('step-route').onclick=stepRoute;
 $('step-npc').onclick=stepTowardKeeper;
 $('rematch').onclick=()=>{if(!bambooSession)update(startRematch(state));};
+$('learn-technique').onclick=learnTechnique;
+$('technique').onclick=techniqueAction;
 $('rest-village').onclick=()=>{if(!bambooSession)update(restAtVillage(state));};
 $('equip-weapon').onclick=()=>{if(!bambooSession)update(equipWeapon(state));};
 $('discard-potion').onclick=()=>{if(!bambooSession)update(discardPotion(state));};
@@ -385,6 +412,13 @@ function paint(){
  $('attack').textContent=`${attackName(state)}（1） · ${attackDamage(state)} 伤害`;
  // Combat consumable availability and the 3 shortcut share one rule.
  const combatPotion=$('drink');
+ const learnButton=$('learn-technique');
+ const canLearn=!bambooSession&&!state.combat&&!state.dialog&&state.quest!=='unstarted'&&Math.abs(state.player.x-ACTORS.elder.x)+Math.abs(state.player.y-ACTORS.elder.y)<=1&&!techniqueProgression.learned.includes('bamboo_thrust')&&state.player.silver>=5;
+ learnButton.disabled=!canLearn;
+ learnButton.textContent=techniqueProgression.learned.includes('bamboo_thrust')?'已学会：竹影点穴':'向竹隐老人学习竹影点穴（5 两）';
+ const techniqueButton=$('technique');
+ techniqueButton.disabled=!state.combat||!techniqueProgression.learned.includes('bamboo_thrust')||state.player.mp<8;
+ techniqueButton.textContent=techniqueProgression.learned.includes('bamboo_thrust')?'竹影点穴（8 内力）':'竹影点穴（未学习）';
  const combatPotionCount=state.inventory.filter(item=>item==='回春散').length;
  combatPotion.disabled=!canDrinkPotion(state);
  combatPotion.textContent=`服药（3） · ${combatPotionCount} 包`;
