@@ -80,3 +80,10 @@ test('technique settlement rejects combat objects with unrecognized fields', () 
   assert.equal(battleTechnique(state, learned, 'bamboo_thrust'), null);
   assert.equal(state.combat.rewardGranted, true, 'rejected input remains untouched');
 });
+
+test('technique settlement rejects malformed dialog types and noncanonical flags', () => {
+  assert.equal(battleTechnique(makeState({ dialog: 7 }), learned, 'bamboo_thrust'), null);
+  assert.equal(battleTechnique(makeState({
+    flags: { herbTaken: false, banditBeaten: false, debug: true }
+  }), learned, 'bamboo_thrust'), null);
+});
