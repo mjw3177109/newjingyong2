@@ -29,7 +29,7 @@ test('equipped demo sword updates attack name and damage without changing unarme
   assert.equal(attackName(armed),'青竹剑');
   assert.equal(attackDamage(armed),16);
   // Synthetic combat-only state: rematches are not yet available in the demo.
-  const simulated={...armed,combat:{enemyHp:28,enemyMaxHp:28,guard:false}};
+  const simulated={...armed,quest:'active',flags:{...armed.flags,banditBeaten:false},player:{...armed.player,x:18,y:8},combat:{enemyHp:28,enemyMaxHp:28,guard:false}};
   const result=battle(simulated,'attack');
   assert.equal(result.combat.enemyHp,12);
   assert.match(result.journal.find(line=>line.includes('造成')),/青竹剑，造成 16 点伤害/);
