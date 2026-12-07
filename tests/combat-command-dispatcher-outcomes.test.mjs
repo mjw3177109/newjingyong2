@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { initialState } from '../src/engine.js';
+import { initialState, startRematch } from '../src/engine.js';
 import { createDemoTechniqueProgression } from '../src/demo-technique-progression.js';
 import { dispatchCombatCommand } from '../src/combat-command-dispatcher.js';
 
@@ -48,4 +48,24 @@ test('an unusable potion is rejected without consuming an enemy turn or an item'
   );
   assert.equal(before.player.hp, 1);
   assert.deepEqual(before.inventory, []);
+});
+
+
+test('a defeated post-quest rematch is not misreported as victory by its persistent quest flag', () => {
+  const ready = initialState();
+  ready.quest = 'completed';
+  ready.flags.herbTaken = true;
+  ready.flags.banditBeaten = true;
+  ready.inventory = ['清心草', '竹纹短剑'];
+  ready.player.x = 7;
+  ready.player.y = 5;
+  ready.player.hp = 3;
+  const active = startRematch(ready);
+  const result = dispatchCombatCommand(active, { type: 'action', action: 'guard' }, progression);
+
+  assert.equal(result.outcome, 'defeat');
+  assert.equal(result.state.combat, null);
+  assert.equal(result.state.quest, 'completed');
+  assert.equal(result.state.flags.banditBeaten, true);
+  assert.equal(result.state.player.hp, 50);
 });
