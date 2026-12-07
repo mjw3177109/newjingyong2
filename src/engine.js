@@ -232,12 +232,13 @@ export function parseSave(raw){
 // This remains demo-only and does not encode any jin.swf event or combat data.
 export function battleTechnique(state, progression, techniqueId) {
   if (!state || state.version !== SAVE_VERSION ||
-      !state.player || !state.flags ||
+      !state.player || !exactKeys(state.flags, ['herbTaken', 'banditBeaten']) ||
+      typeof state.flags.herbTaken !== 'boolean' ||
       typeof state.flags.banditBeaten !== 'boolean' ||
       !['active', 'completed'].includes(state.quest) ||
       (state.quest === 'active' && state.flags.banditBeaten) ||
       (state.quest === 'completed' && !state.flags.banditBeaten) ||
-      (typeof state.dialog === 'string' && state.dialog.length > 0) ||
+      typeof state.dialog !== 'string' || state.dialog.length > 0 ||
       !state.combat ||
       Object.keys(state.combat).length !== 3 ||
       !Object.hasOwn(state.combat, 'enemyHp') ||
