@@ -77,6 +77,7 @@ test('equipped sword changes combat damage but cannot toggle during battle',()=>
  let s=initialState();s.quest='completed';s.flags.herbTaken=true;s.flags.banditBeaten=true;s.inventory=['清心草',DEMO_SWORD];
  s=equipWeapon(s);s.flags.banditBeaten=false;s.quest='active';s.inventory=['清心草',DEMO_SWORD];
  // Battle mechanics test with a synthetic state, independent of story mapping.
+ s.player.x=18;s.player.y=8;
  s.combat={enemyHp:28,enemyMaxHp:28,guard:false};
  const locked=equipWeapon(s);assert.equal(locked.equipment.weapon,DEMO_SWORD);
  s=battle(s,'attack');assert.equal(s.combat.enemyHp,12);
