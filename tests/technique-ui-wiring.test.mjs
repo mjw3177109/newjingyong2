@@ -7,10 +7,10 @@ const [main, html] = await Promise.all([
   readFile(new URL('../index.html', import.meta.url), 'utf8')
 ]);
 
-test('player UI imports the engine-owned technique transition', () => {
-  assert.match(main, /battleTechnique/);
+test('player UI routes technique commands through the shared combat dispatcher', () => {
+  assert.match(main, /import \{dispatchCombatCommand\} from '\.\/combat-command-dispatcher\.js'/);
   assert.match(main, /function techniqueAction\(\)/);
-  assert.match(main, /battleTechnique\(state,techniqueProgression,'bamboo_thrust'\)/);
+  assert.match(main, /dispatchCombatCommand\(state,\{type:'technique',techniqueId:'bamboo_thrust'\},techniqueProgression\)/);
 });
 
 test('learning control is gated by quest, location, dialogue and silver', () => {
