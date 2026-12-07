@@ -234,11 +234,19 @@ export function battleTechnique(state, progression, techniqueId) {
   if (!state || state.version !== SAVE_VERSION ||
       !state.player || !state.flags ||
       typeof state.flags.banditBeaten !== 'boolean' ||
-      !['unstarted', 'active', 'completed'].includes(state.quest) ||
+      !['active', 'completed'].includes(state.quest) ||
+      (state.quest === 'active' && state.flags.banditBeaten) ||
+      (state.quest === 'completed' && !state.flags.banditBeaten) ||
+      (typeof state.dialog === 'string' && state.dialog.length > 0) ||
       !state.combat ||
+      Object.keys(state.combat).length !== 3 ||
+      !Object.hasOwn(state.combat, 'enemyHp') ||
+      !Object.hasOwn(state.combat, 'enemyMaxHp') ||
+      !Object.hasOwn(state.combat, 'guard') ||
       state.combat.enemyMaxHp !== DEMO_ENEMY_MAX_HP ||
       !Number.isInteger(state.combat.enemyHp) ||
-      state.combat.enemyHp < 1 || state.combat.enemyHp > DEMO_ENEMY_MAX_HP) return null;
+      state.combat.enemyHp < 1 || state.combat.enemyHp > DEMO_ENEMY_MAX_HP ||
+      typeof state.combat.guard !== 'boolean') return null;
 
   const turn = applyDemoTechniqueTurn(state, progression, techniqueId);
   if (!turn) return null;
