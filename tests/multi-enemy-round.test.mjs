@@ -35,7 +35,11 @@ test('round transition returns an independent snapshot', () => {
 });
 
 test('victory, malformed snapshots, and unsafe round counters are rejected', () => {
-  const victory = resolveMultiEnemyHit(sample(), 'raider_a', 999);
+  let victory = sample();
+  victory = resolveMultiEnemyHit(victory, 'raider_a', 999);
+  victory = resolveMultiEnemyHit(victory, 'raider_b', 999);
+  victory = resolveMultiEnemyHit(victory, 'scout', 999);
+  assert.equal(victory.status, 'victory');
   assert.equal(beginNextMultiEnemyRound(victory), null);
   assert.equal(beginNextMultiEnemyRound({ ...sample(), round: Number.MAX_SAFE_INTEGER }), null);
   assert.equal(beginNextMultiEnemyRound({ ...sample(), turnQueue: ['missing'] }), null);
