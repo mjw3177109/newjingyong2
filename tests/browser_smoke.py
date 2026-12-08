@@ -886,6 +886,58 @@ def main():
             assert '本机存档超过 64 KB' in page.locator('#toast').inner_text()
             assert page.locator('#silver').inner_text() == '10'
             assert page.evaluate("localStorage.getItem('jianghu-q-save-v1').length") == 22000
+            # End-to-end original-demo technique flow: use only visible controls and route steps.
+            # This deliberately verifies the UI boundary, not source-SWF combat fidelity.
+            technique_context = browser.new_context(viewport={'width': 1440, 'height': 960})
+            technique_page = technique_context.new_page()
+            technique_page.on('pageerror', lambda error: errors.append(str(error)))
+            technique_page.goto(url, wait_until='networkidle')
+            walk_to_objective(technique_page)
+            technique_page.locator('#interact').click()
+            assert '竹影试炼' in technique_page.locator('#quest-progress').inner_text()
+            technique_page.locator('#interact').click()  # close the elder dialogue
+            assert technique_page.locator('#learn-technique').is_enabled()
+            assert technique_page.locator('#silver').inner_text() == '10'
+            technique_page.locator('#learn-technique').click()
+            assert technique_page.locator('#silver').inner_text() == '5'
+            assert technique_page.locator('#learn-technique').inner_text() == '已学会：竹影点穴'
+            walk_to_objective(technique_page)  # collect the herb through the normal objective route
+            technique_page.locator('#interact').click()
+            assert '清心草' in technique_page.locator('#inventory').inner_text()
+            technique_page.locator('#interact').click()
+            walk_to_objective(technique_page)  # approach the trial opponent
+            technique_page.locator('#interact').click()
+            assert not technique_page.locator('#combat').is_hidden()
+            assert technique_page.locator('#technique').is_enabled()
+            assert '40 / 40' == technique_page.locator('#mp-num').inner_text()
+            technique_page.locator('#technique').click()
+            assert technique_page.locator('#mp-num').inner_text() == '32 / 40'
+            assert '12/28' in technique_page.locator('#combat-info').inner_text()
+            technique_page.locator('#attack').click()
+            assert technique_page.locator('#combat').is_hidden()
+            assert '试炼 ✓' in technique_page.locator('#quest-progress').inner_text()
+            walk_to_objective(technique_page)  # return to the elder; save is forbidden in the pass
+            technique_page.locator('#interact').click()
+            assert '已完成' in technique_page.locator('#quest-progress').inner_text()
+            technique_page.locator('#interact').click()  # dismiss completion dialogue
+            technique_page.locator('#save').click()
+            saved_technique = technique_page.evaluate(
+                "JSON.parse(localStorage.getItem('jianghu-q-save-v1'))"
+            )
+            assert saved_technique['format'] == 'demo-event-envelope'
+            assert saved_technique['techniqueProgression']['learned'] == ['bamboo_thrust']
+            technique_page.reload(wait_until='networkidle')
+            technique_page.once('dialog', lambda dialog: dialog.accept())
+            technique_page.locator('#load').click()
+            assert technique_page.locator('#learn-technique').inner_text() == '已学会：竹影点穴'
+            assert technique_page.locator('#silver').inner_text() == '5'
+            assert technique_page.locator('#rematch').is_enabled()
+            technique_page.locator('#rematch').click()
+            assert technique_page.locator('#technique').is_enabled()
+            technique_page.locator('#technique').click()
+            assert technique_page.locator('#mp-num').inner_text() == '24 / 40'
+            assert '12/28' in technique_page.locator('#combat-info').inner_text()
+            technique_context.close()
             print('PASS: Chromium canvas, complete original-demo playthrough, equipment, local save, JSON export/import, and import persistence boundary')
             fresh.close()
             context.close()
