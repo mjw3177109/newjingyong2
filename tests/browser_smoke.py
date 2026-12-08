@@ -899,7 +899,22 @@ def main():
             assert technique_page.locator('#learn-technique').is_enabled()
             assert technique_page.locator('#silver').inner_text() == '10'
             technique_page.locator('#learn-technique').click()
-            assert technique_page.locator('#silver').inner_text() == '5'
+            silver_after_learning = technique_page.locator('#silver').inner_text()
+            learning_diagnostics = technique_page.evaluate("""() => ({
+                silver: document.querySelector('#silver')?.textContent,
+                buttonText: document.querySelector('#learn-technique')?.textContent,
+                buttonDisabled: document.querySelector('#learn-technique')?.disabled,
+                toast: document.querySelector('#toast')?.textContent,
+                questProgress: document.querySelector('#quest-progress')?.textContent,
+                dialog: document.querySelector('#dialog')?.textContent,
+                dialogHidden: document.querySelector('#dialog')?.classList.contains('hidden'),
+                hp: document.querySelector('#hp-num')?.textContent,
+                mp: document.querySelector('#mp-num')?.textContent
+            })""")
+            assert silver_after_learning == '5', (
+                f"learning click did not settle expected silver 10→5; "
+                f"observed={learning_diagnostics}"
+            )
             assert technique_page.locator('#learn-technique').inner_text() == '已学会：竹影点穴'
             walk_to_objective(technique_page)  # collect the herb through the normal objective route
             technique_page.locator('#interact').click()
