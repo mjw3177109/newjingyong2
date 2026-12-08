@@ -945,7 +945,9 @@ def main():
             technique_page.once('dialog', lambda dialog: dialog.accept())
             technique_page.locator('#load').click()
             assert technique_page.locator('#learn-technique').inner_text() == '已学会：竹影点穴'
-            assert technique_page.locator('#silver').inner_text() == '5'
+            # The completed demo quest grants 30 silver after the 5-silver lesson.
+            # The saved checkpoint must therefore restore 35, not the pre-reward balance 5.
+            assert technique_page.locator('#silver').inner_text() == '35'
             assert technique_page.locator('#rematch').is_enabled()
             technique_page.locator('#rematch').click()
             assert technique_page.locator('#technique').is_enabled()
