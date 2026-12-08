@@ -37,3 +37,17 @@ test('returns no enemy phase for invalid or victorious encounters', () => {
   encounter = resolveMultiEnemyHit(encounter, 'scout', 9);
   assert.equal(planMultiEnemyEnemyPhase(encounter), null);
 });
+
+test('freezes every emitted intent so callers cannot rewrite planned damage', () => {
+  const plan = planMultiEnemyEnemyPhase(createMultiEnemyEncounter(enemies()));
+  assert.ok(plan.every(Object.isFrozen));
+  assert.throws(() => { plan[0].damage = 999; }, TypeError);
+});
+
+test('preserves a legitimate zero-attack enemy as a no-damage intent', () => {
+  const roster = enemies();
+  roster[1].attack = 0;
+  const plan = planMultiEnemyEnemyPhase(createMultiEnemyEncounter(roster));
+  assert.equal(plan[1].enemyId, 'raider_b');
+  assert.equal(plan[1].damage, 0);
+});
