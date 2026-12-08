@@ -894,7 +894,7 @@ def main():
             technique_page.goto(url, wait_until='networkidle')
             walk_to_objective(technique_page)
             technique_page.locator('#interact').click()
-            assert '竹影试炼' in technique_page.locator('#quest-progress').inner_text()
+            assert '清心草' in technique_page.locator('#quest-progress').inner_text() and '未接受' not in technique_page.locator('#quest-progress').inner_text()
             technique_page.locator('#interact').click()  # close the elder dialogue
             assert technique_page.locator('#learn-technique').is_enabled()
             assert technique_page.locator('#silver').inner_text() == '10'
