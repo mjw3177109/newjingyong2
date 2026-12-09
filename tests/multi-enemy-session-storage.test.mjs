@@ -38,3 +38,40 @@ test('multi-enemy session clear is verified and unavailable storage fails closed
   assert.equal(loadMultiEnemySession(null), null);
   assert.equal(clearMultiEnemySession(null), false);
 });
+
+
+test('failed read-back restores the previous valid session instead of losing it', () => {
+  const base = memoryStorage();
+  const encounter = createApprovedDemoEncounter();
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(100, encounter));
+  assert.equal(saveMultiEnemySession(base, '{"checkpoint":1}', combatSave), true);
+  const previous = base.getItem(MULTI_ENEMY_SESSION_KEY);
+  let corruptNextWrite = true;
+  const flaky = {
+    getItem: key => base.getItem(key),
+    setItem: (key, value) => {
+      if (corruptNextWrite) {
+        corruptNextWrite = false;
+        base.setItem(key, 'corrupted-write');
+      } else base.setItem(key, value);
+    },
+    removeItem: key => base.removeItem(key)
+  };
+  assert.equal(saveMultiEnemySession(flaky, '{"checkpoint":2}', combatSave), false);
+  assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), previous);
+  assert.equal(loadMultiEnemySession(base).checkpoint, '{"checkpoint":1}');
+});
+
+test('storage snapshot failure does not delete an existing session', () => {
+  const base = memoryStorage();
+  base.setItem(MULTI_ENEMY_SESSION_KEY, 'keep-me');
+  const blocked = {
+    getItem() { throw new Error('storage unavailable'); },
+    setItem: base.setItem,
+    removeItem: base.removeItem
+  };
+  const encounter = createApprovedDemoEncounter();
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(100, encounter));
+  assert.equal(saveMultiEnemySession(blocked, '{"checkpoint":3}', combatSave), false);
+  assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), 'keep-me');
+});
