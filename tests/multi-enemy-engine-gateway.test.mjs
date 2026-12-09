@@ -1,0 +1,66 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initialState } from '../src/engine.js';
+import { createMultiEnemyEncounter } from '../src/multi-enemy-battle.js';
+import { resolveMultiEnemyEngineAttack } from '../src/multi-enemy-engine-gateway.js';
+
+function state() {
+  const value = initialState();
+  value.quest = 'active';
+  return value;
+}
+function encounter(hp = 100) {
+  return createMultiEnemyEncounter([
+    { id: 'raider_a', name: '竹林试炼甲', hp, maxHp: hp, attack: 2 },
+    { id: 'scout', name: '山道斥候', hp: 20, maxHp: 20, attack: 3 }
+  ]);
+}
+
+test('gateway derives damage from engine state and returns a versioned encounter save', () => {
+  const current = state();
+  const result = resolveMultiEnemyEngineAttack(current, encounter(), 'raider_a');
+  assert.ok(result);
+  assert.equal(result.outcome, 'continue');
+  assert.equal(result.state.player.hp, 95);
+  assert.equal(result.damageTaken, 5);
+  assert.ok(result.save);
+  assert.equal(result.save.version, 1);
+  assert.equal(current.player.hp, 100);
+});
+
+test('gateway rejects invalid targets, dialogue and an existing legacy combat', () => {
+  const current = state();
+  assert.equal(resolveMultiEnemyEngineAttack(current, encounter(), 'missing'), null);
+  assert.equal(resolveMultiEnemyEngineAttack({ ...current, dialog: 'busy' }, encounter(), 'raider_a'), null);
+  assert.equal(resolveMultiEnemyEngineAttack({ ...current, combat: {} }, encounter(), 'raider_a'), null);
+});
+
+test('victory sets the engine quest flag and skips enemy retaliation', () => {
+  const current = state();
+  const result = resolveMultiEnemyEngineAttack(current, encounter(1), 'raider_a');
+  assert.ok(result);
+  assert.equal(result.outcome, 'continue');
+  assert.equal(result.damageTaken, 3);
+  const final = resolveMultiEnemyEngineAttack(result.state, result.encounter, 'scout');
+  assert.ok(final);
+  assert.equal(final.outcome, 'victory');
+  assert.equal(final.damageTaken, 0);
+  assert.equal(final.state.flags.banditBeaten, true);
+  assert.equal(final.state.player.hp, result.state.player.hp);
+  assert.equal(final.save.encounter.status, 'victory');
+});
+
+test('defeat follows the demo recovery rule and omits an active-combat save', () => {
+  const current = state();
+  current.player.hp = 1;
+  const dangerous = createMultiEnemyEncounter([
+    { id: 'raider_a', name: '竹林试炼甲', hp: 100, maxHp: 100, attack: 3 }
+  ]);
+  const result = resolveMultiEnemyEngineAttack(current, dangerous, 'raider_a');
+  assert.ok(result);
+  assert.equal(result.outcome, 'defeat');
+  assert.equal(result.state.player.hp, 50);
+  assert.equal(result.state.player.x, 5);
+  assert.equal(result.state.player.y, 8);
+  assert.equal(result.save, null);
+});
