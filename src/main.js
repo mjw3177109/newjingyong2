@@ -1,6 +1,7 @@
 import {initialState,move,interact,questStatus,equipWeapon,attackDamage,attackName,DEMO_SWORD,discardPotion,sellPotion,usePotion,canRematch,startRematch,canDrinkPotion,canRestAtVillage,restAtVillage} from './engine.js';
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {dispatchCombatCommand} from './combat-command-dispatcher.js';
+import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
@@ -20,6 +21,8 @@ import {decodeBambooEntry} from './bamboo-entry-validation.js';
 // Optional original-demo region recovery; never changes the V2 save schema.
 let bambooSession=loadBambooSession(typeof localStorage==='undefined'?null:localStorage);
 let state=initialState();
+// Volatile browser presentation state; enemy identities/stats are engine-approved.
+let multiEnemyEncounter=null;
 let eventHistory={};
 // Original-demo technique progress is now part of the player's manual save flow.
 let techniqueProgression=createDemoTechniqueProgression();
@@ -178,6 +181,19 @@ function commitCombatResult(result){
  }
  update(next);
 }
+function startMultiEnemyTrial(){
+ if(bambooSession||multiEnemyEncounter||state.combat||state.dialog){toast('当前状态不能进入群战试炼');return;}
+ const encounter=createMultiEnemyEncounterForState(state);
+ if(!encounter){toast('请先接取竹影试炼，并靠近试炼入口');return;}
+ multiEnemyEncounter=encounter;paint();toast('群战试炼开始：点击画面中的敌人选择目标');
+}
+function multiEnemyAttack(targetId){
+ if(!multiEnemyEncounter)return;
+ const result=dispatchCombatCommand(state,{type:'multi-enemy-attack',encounter:multiEnemyEncounter,targetId},techniqueProgression);
+ if(!result){toast('目标无效或当前状态不允许攻击');return;}
+ state=result.state;multiEnemyEncounter=result.outcome==='victory'||result.outcome==='defeat'?null:result.encounter;paint();
+ if(result.outcome==='victory')toast('试炼胜利！');else if(result.outcome==='defeat')toast('试炼失败，已返回村口');else toast(`攻击命中；受到反击 ${result.damageTaken} 点`);
+}
 function techniqueAction(){
  if(bambooSession)return;
  commitCombatResult(dispatchCombatCommand(state,{type:'technique',techniqueId:'bamboo_thrust'},techniqueProgression));
@@ -189,6 +205,13 @@ function combatAction(command){
 // Mouse and touch taps move only one legal tile; they never auto-trigger dialogue or combat.
 canvas.addEventListener('click', event => {
  if(state.dialog || state.combat)return;
+ if(multiEnemyEncounter){
+  const rect=canvas.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
+  const x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
+  const targets=[{id:'raider_a',x:650,y:118},{id:'scout',x:760,y:118}];
+  const target=targets.find(t=>Math.hypot(x-t.x,y-t.y)<=43);
+  if(target)multiEnemyAttack(target.id);else toast('请点击右侧敌人进行目标选择');return;
+ }
  if(bambooSession){
   const rect=canvas.getBoundingClientRect();
   if(rect.width<=0||rect.height<=0)return;
@@ -311,6 +334,7 @@ $('discard-potion').onclick=()=>{if(!bambooSession)update(discardPotion(state));
 $('sell-potion').onclick=()=>{if(!bambooSession)update(sellPotion(state));};
 $('use-potion').onclick=()=>{if(!bambooSession)update(usePotion(state));};
 for(const a of ['attack','guard','drink','flee'])$(a).onclick=()=>combatAction(a);
+$('start-multi-enemy').onclick=startMultiEnemyTrial;
 for(const b of document.querySelectorAll('[data-direction]')) b.onclick=()=>{const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.direction];doMove(...d);};
 function poly(points,fill){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
 function tile(x,y){
@@ -400,6 +424,16 @@ function paint(){
   }
  }
  actor('hero',state.player.x,state.player.y,59);
+ if(multiEnemyEncounter){
+  ctx.fillStyle='#fff8e8';ctx.fillRect(590,35,285,170);ctx.strokeStyle='#9c7443';ctx.lineWidth=3;ctx.strokeRect(590,35,285,170);
+  ctx.fillStyle='#4b3928';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText('竹林群战 · 点击敌人',732,58);
+  const targets=[{id:'raider_a',x:650,y:118,name:'竹甲试炼者'},{id:'scout',x:760,y:118,name:'山道斥候'}];
+  for(const t of targets){const enemy=multiEnemyEncounter.enemies.find(e=>e.id===t.id);if(!enemy)continue;
+   ctx.fillStyle='#d9a66b';ctx.beginPath();ctx.arc(t.x,t.y,25,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2f493d';ctx.beginPath();ctx.arc(t.x,t.y-9,14,0,Math.PI*2);ctx.fill();
+   ctx.fillStyle='#fff';ctx.fillRect(t.x-30,t.y+29,60,7);ctx.fillStyle='#b84d3d';ctx.fillRect(t.x-30,t.y+29,60*enemy.hp/enemy.maxHp,7);
+   ctx.fillStyle='#3a3025';ctx.font='12px system-ui';ctx.fillText(t.name,t.x,t.y+52);ctx.fillText(`${enemy.hp}/${enemy.maxHp}`,t.x,t.y+66);
+  }
+ }
  ctx.textAlign='left';ctx.fillStyle='#17362b';ctx.font='bold 14px system-ui';ctx.fillText('青 竹 村',18,27);
  const d=$('dialog');d.textContent=state.dialog?state.dialog+'　[按 E 或 Esc 关闭]':'';d.classList.toggle('hidden',!state.dialog);
  const c=$('combat');c.classList.toggle('hidden',!state.combat);
