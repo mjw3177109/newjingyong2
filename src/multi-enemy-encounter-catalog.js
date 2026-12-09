@@ -1,20 +1,22 @@
-import { isValidMultiEnemyEncounter } from './multi-enemy-battle.js';
+import { createMultiEnemyEncounter, isValidMultiEnemyEncounter } from './multi-enemy-battle.js';
 
-// Server/engine-owned roster for the original HTML5 demo.
-// UI and save payloads may carry current HP, but cannot invent enemy identity,
-// base HP, attack power, or display name.
+// Engine-owned roster for the original HTML5 demo. These are not SWF-derived values.
 const APPROVED_ENEMIES = Object.freeze({
   raider_a: Object.freeze({ name: '竹林试炼甲', maxHp: 100, attack: 2 }),
   scout: Object.freeze({ name: '山道斥候', maxHp: 20, attack: 3 })
 });
 
+export function createApprovedDemoEncounter() {
+  return createMultiEnemyEncounter(Object.entries(APPROVED_ENEMIES).map(([id, enemy]) => ({
+    id, name: enemy.name, hp: enemy.maxHp, maxHp: enemy.maxHp, attack: enemy.attack
+  })));
+}
+
 export function isApprovedMultiEnemyEncounter(encounter) {
   if (!isValidMultiEnemyEncounter(encounter)) return false;
   return encounter.enemies.every(enemy => {
     const approved = APPROVED_ENEMIES[enemy.id];
-    return Boolean(approved &&
-      enemy.name === approved.name &&
-      enemy.maxHp === approved.maxHp &&
-      enemy.attack === approved.attack);
+    return Boolean(approved && enemy.name === approved.name &&
+      enemy.maxHp === approved.maxHp && enemy.attack === approved.attack);
   });
 }
