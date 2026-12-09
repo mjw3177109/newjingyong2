@@ -2,7 +2,7 @@ import { attackDamage, parseSave } from './engine.js';
 import { ACTORS } from './demo-data.js';
 import { resolveMultiEnemyPlayerTurn } from './multi-enemy-combat-controller.js';
 import { createMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
-import { isApprovedMultiEnemyEncounter } from './multi-enemy-encounter-catalog.js';
+import { createApprovedDemoEncounter, isApprovedMultiEnemyEncounter } from './multi-enemy-encounter-catalog.js';
 
 // UI supplies only a target ID. Encounter identities and base stats must match
 // the engine-owned demo roster; damage is derived from the validated player state.
@@ -45,4 +45,18 @@ export function resolveMultiEnemyEngineAttack(state, encounter, targetId) {
     state: next, encounter: turn.encounter, save,
     damageTaken: turn.damageTaken, outcome: turn.outcome
   });
+}
+
+
+// Create the encounter inside the engine from a validated game checkpoint.
+// The browser requests entry; it never supplies enemy identities or base stats.
+export function createMultiEnemyEncounterForState(state) {
+  if (!state || typeof state !== 'object' || state.combat !== null ||
+      state.dialog !== '' || !['active', 'completed'].includes(state.quest)) return null;
+  const gate = state.quest === 'active' ? ACTORS.bandit : ACTORS.elder;
+  const distance = Math.abs(state.player?.x - gate.x) + Math.abs(state.player?.y - gate.y);
+  if (distance !== 1) return null;
+  const validated = parseSave(JSON.stringify(state));
+  if (!validated || validated.combat !== null || validated.dialog !== '') return null;
+  return createApprovedDemoEncounter();
 }
