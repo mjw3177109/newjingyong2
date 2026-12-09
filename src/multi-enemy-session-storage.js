@@ -3,14 +3,28 @@ import { parseMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
 export const MULTI_ENEMY_SESSION_KEY = 'newjingyong2:multi-enemy-session:v1';
 const MAX_SESSION_BYTES = 131072;
 
+function restorePreviousValue(storage, previous) {
+  try {
+    if (previous === null) storage.removeItem(MULTI_ENEMY_SESSION_KEY);
+    else storage.setItem(MULTI_ENEMY_SESSION_KEY, previous);
+    return storage.getItem(MULTI_ENEMY_SESSION_KEY) === previous;
+  } catch { return false; }
+}
+
 export function saveMultiEnemySession(storage, checkpoint, combatSave) {
   if (!storage || typeof checkpoint !== 'string' || !parseMultiEnemyCombatSave(combatSave)) return false;
   const raw = JSON.stringify({ version: 1, checkpoint, combatSave });
   if (new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return false;
+  let previous;
   try {
+    previous = storage.getItem(MULTI_ENEMY_SESSION_KEY);
     storage.setItem(MULTI_ENEMY_SESSION_KEY, raw);
-    return storage.getItem(MULTI_ENEMY_SESSION_KEY) === raw;
-  } catch { return false; }
+    if (storage.getItem(MULTI_ENEMY_SESSION_KEY) === raw) return true;
+  } catch {
+    // Fall through to rollback: a quota/security error may occur after a partial write.
+  }
+  restorePreviousValue(storage, previous ?? null);
+  return false;
 }
 
 export function loadMultiEnemySession(storage) {
