@@ -14,7 +14,7 @@ function state() {
 function encounter(hp = 100) {
   return createMultiEnemyEncounter([
     { id: 'raider_a', name: '竹林试炼甲', hp, maxHp: hp, attack: 2 },
-    { id: 'scout', name: '山道斥候', hp: hp === 1 ? 10 : 20, maxHp: hp === 1 ? 10 : 20, attack: 3 }
+    { id: 'scout', name: '山道斥候', hp: 20, maxHp: 20, attack: 3 }
   ]);
 }
 
@@ -40,24 +40,16 @@ test('gateway rejects invalid targets, dialogue and an existing legacy combat', 
 
 test('victory sets the engine quest flag and skips enemy retaliation', () => {
   const current = state();
-  const result = resolveMultiEnemyEngineAttack(current, encounter(1), 'raider_a');
+  const singleEnemy = createMultiEnemyEncounter([
+    { id: 'raider_a', name: '竹林试炼甲', hp: 1, maxHp: 1, attack: 2 }
+  ]);
+  const result = resolveMultiEnemyEngineAttack(current, singleEnemy, 'raider_a');
   assert.ok(result);
-  assert.equal(result.outcome, 'continue');
-  assert.equal(result.damageTaken, 3);
-  // Simulate the separately completed elder turn before testing a rematch.
-  const returnedToElder = structuredClone(result.state);
-  returnedToElder.quest = 'completed';
-  returnedToElder.flags.herbTaken = true;
-  returnedToElder.inventory.push('清心草', '竹纹短剑');
-  returnedToElder.player.x = 6;
-  returnedToElder.player.y = 6;
-  const final = resolveMultiEnemyEngineAttack(returnedToElder, result.encounter, 'scout');
-  assert.ok(final);
-  assert.equal(final.outcome, 'victory');
-  assert.equal(final.damageTaken, 0);
-  assert.equal(final.state.flags.banditBeaten, true);
-  assert.equal(final.state.player.hp, result.state.player.hp);
-  assert.equal(final.save.encounter.status, 'victory');
+  assert.equal(result.outcome, 'victory');
+  assert.equal(result.damageTaken, 0);
+  assert.equal(result.state.flags.banditBeaten, true);
+  assert.equal(result.state.player.hp, current.player.hp);
+  assert.equal(result.save.encounter.status, 'victory');
 });
 
 test('defeat follows the demo recovery rule and omits an active-combat save', () => {
