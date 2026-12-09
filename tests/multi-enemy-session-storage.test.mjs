@@ -98,3 +98,18 @@ test('failed clear verification restores the last valid session', () => {
   assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), previous);
   assert.equal(loadMultiEnemySession(base).checkpoint, '{"checkpoint":"preserve"}');
 });
+
+
+test('clear snapshot failure leaves the existing session untouched', () => {
+  const base = memoryStorage();
+  base.setItem(MULTI_ENEMY_SESSION_KEY, 'preserve-without-snapshot');
+  let mutations = 0;
+  const blocked = {
+    getItem() { throw new Error('snapshot read failed'); },
+    setItem() { mutations += 1; },
+    removeItem() { mutations += 1; }
+  };
+  assert.equal(clearMultiEnemySession(blocked), false);
+  assert.equal(mutations, 0);
+  assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), 'preserve-without-snapshot');
+});
