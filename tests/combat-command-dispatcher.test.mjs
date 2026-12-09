@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/engine.js';
+import { createMultiEnemyEncounter } from '../src/multi-enemy-battle.js';
 import { createDemoTechniqueProgression, learnDemoTechnique } from '../src/demo-technique-progression.js';
 import { dispatchCombatCommand } from '../src/combat-command-dispatcher.js';
 
@@ -12,6 +13,10 @@ const activeCombat = (overrides = {}) => ({
   combat: { enemyHp: 28, enemyMaxHp: 28, guard: false },
   ...overrides
 });
+const approvedEncounter = () => createMultiEnemyEncounter([
+  { id: 'raider_a', name: '竹林试炼甲', hp: 100, maxHp: 100, attack: 2 },
+  { id: 'scout', name: '山道斥候', hp: 20, maxHp: 20, attack: 3 }
+]);
 
 test('ordinary action and technique share one normalized result contract', () => {
   const ordinary = dispatchCombatCommand(activeCombat(), { type: 'action', action: 'guard' }, learned);
@@ -37,6 +42,36 @@ test('flee and lethal ordinary attack report terminal outcomes consistently', ()
   const beaten = dispatchCombatCommand(state, { type: 'action', action: 'attack' }, learned);
   assert.equal(beaten.outcome, 'victory');
   assert.equal(beaten.state.flags.banditBeaten, true);
+});
+
+test('dispatcher routes an ID-only target to the engine-owned multi-enemy gateway', () => {
+  const state = activeCombat({ combat: null });
+  const encounter = approvedEncounter();
+  const result = dispatchCombatCommand(state,
+    { type: 'multi-enemy-attack', encounter, targetId: 'raider_a' }, learned);
+  assert.ok(result);
+  assert.equal(result.mode, 'multi-enemy');
+  assert.equal(result.outcome, 'continue');
+  assert.equal(result.state.player.hp, 95);
+  assert.equal(result.encounter.enemies[0].hp, 90);
+  assert.equal(result.progression, learned);
+  assert.equal(state.player.hp, 100, 'input snapshot remains immutable');
+});
+
+test('dispatcher rejects forged roster data and malformed multi-enemy commands', () => {
+  const state = activeCombat({ combat: null });
+  const forged = createMultiEnemyEncounter([
+    { id: 'raider_a', name: '伪造名称', hp: 100, maxHp: 100, attack: 2 }
+  ]);
+  assert.equal(dispatchCombatCommand(state,
+    { type: 'multi-enemy-attack', encounter: forged, targetId: 'raider_a' }, learned), null);
+  assert.equal(dispatchCombatCommand(state,
+    { type: 'multi-enemy-attack', encounter: approvedEncounter(), targetId: 'raider_a', debug: true }, learned), null);
+  assert.equal(dispatchCombatCommand(state,
+    { type: 'multi-enemy-attack', encounter: approvedEncounter(), targetId: 3 }, learned), null);
+  assert.equal(dispatchCombatCommand(activeCombat(),
+    { type: 'multi-enemy-attack', encounter: approvedEncounter(), targetId: 'raider_a' }, learned), null,
+    'multi-enemy entry cannot overlap legacy combat');
 });
 
 test('malformed or unknown commands are rejected without mutating the input', () => {
