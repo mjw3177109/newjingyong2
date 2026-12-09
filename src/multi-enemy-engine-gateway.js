@@ -2,13 +2,14 @@ import { attackDamage, parseSave } from './engine.js';
 import { ACTORS } from './demo-data.js';
 import { resolveMultiEnemyPlayerTurn } from './multi-enemy-combat-controller.js';
 import { createMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
+import { isApprovedMultiEnemyEncounter } from './multi-enemy-encounter-catalog.js';
 
-// UI supplies only a target ID. Damage is derived from the validated engine state.
+// UI supplies only a target ID. Encounter identities and base stats must match
+// the engine-owned demo roster; damage is derived from the validated player state.
 export function resolveMultiEnemyEngineAttack(state, encounter, targetId) {
   if (!state || typeof state !== 'object' || state.combat !== null ||
-      state.dialog !== '' || !['active', 'completed'].includes(state.quest)) return null;
-  // Match the legacy engine's encounter-entry location gate. An active trial
-  // starts beside the trial actor; a completed-quest rematch starts beside the elder.
+      state.dialog !== '' || !['active', 'completed'].includes(state.quest) ||
+      !isApprovedMultiEnemyEncounter(encounter)) return null;
   const gate = state.quest === 'active' ? ACTORS.bandit : ACTORS.elder;
   const distance = Math.abs(state.player?.x - gate.x) + Math.abs(state.player?.y - gate.y);
   if (distance !== 1) return null;
