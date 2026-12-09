@@ -2,6 +2,9 @@ import {initialState,move,interact,questStatus,equipWeapon,attackDamage,attackNa
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {dispatchCombatCommand} from './combat-command-dispatcher.js';
 import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
+import {createMultiEnemyCombatSave,serializeMultiEnemyCombatSave,parseMultiEnemyCombatSave} from './multi-enemy-combat-save.js';
+import {isApprovedMultiEnemyEncounter} from './multi-enemy-encounter-catalog.js';
+import {saveMultiEnemySession,loadMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
@@ -26,6 +29,30 @@ let multiEnemyEncounter=null;
 let eventHistory={};
 // Original-demo technique progress is now part of the player's manual save flow.
 let techniqueProgression=createDemoTechniqueProgression();
+const multiEnemyStorage=()=>typeof localStorage==='undefined'?null:localStorage;
+function persistMultiEnemySession(){
+ if(!multiEnemyEncounter)return clearMultiEnemySession(multiEnemyStorage());
+ const checkpoint=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);
+ const combatSave=createMultiEnemyCombatSave(state.player.hp,multiEnemyEncounter);
+ const serialized=serializeMultiEnemyCombatSave(combatSave);
+ return Boolean(checkpoint&&serialized&&saveMultiEnemySession(multiEnemyStorage(),checkpoint,serialized));
+}
+function restoreMultiEnemySession(){
+ const stored=loadMultiEnemySession(multiEnemyStorage());if(!stored)return;
+ const checkpoint=decodeDemoProgressCheckpoint(stored.checkpoint);
+ const combatSave=parseMultiEnemyCombatSave(stored.combatSave);
+ if(!checkpoint||!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)||
+    checkpoint.game.player.hp!==combatSave.playerHp||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
+    !['active','completed'].includes(checkpoint.game.quest)){
+  clearMultiEnemySession(multiEnemyStorage());return;
+ }
+ const gate=checkpoint.game.quest==='active'?ACTORS.bandit:ACTORS.elder;
+ const distance=Math.abs(checkpoint.game.player.x-gate.x)+Math.abs(checkpoint.game.player.y-gate.y);
+ if(distance!==1){clearMultiEnemySession(multiEnemyStorage());return;}
+ state=checkpoint.game;eventHistory=checkpoint.eventHistory;
+ techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
+}
+restoreMultiEnemySession();
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
@@ -67,7 +94,7 @@ if(bambooSession){
 }
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
 function update(next){state=next;paint();}
-function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
+function save(){if(multiEnemyEncounter){toast('群战进行中请勿覆盖普通存档；退出试炼后再保存');return;}if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
  // Apply the same UTF-8 byte cap as portable JSON imports before parsing local data.
  if(raw && new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES){toast('本机存档超过 64 KB，已拒绝读取');return;}
@@ -82,7 +109,7 @@ function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏�
  if(!window.confirm(preview)){toast('已取消读取，当前进度未变');return;}
  if(!clearBambooEntry()){toast('无法清除山径入口快照，未读取存档');return;}
  if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未读取存档');return;}
- bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(parsed);toast('进度读取成功');}
+ if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未读取存档');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(parsed);toast('进度读取成功');}
 // Reset both in-memory progress and this browser's saved checkpoint only after consent.
 // If storage is blocked, keep the current run rather than leaving a stale save.
 function newGame(){
@@ -100,7 +127,7 @@ function newGame(){
   localStorage.removeItem(keyName);
   if(localStorage.getItem(keyName)!==null){toast('本机存档未能清除，未重新开始');return;}
  }catch{toast('无法清除本机存档，未重新开始');return;}
- bambooSession=null;eventHistory={};update(initialState());toast('已重新开始原创试玩');
+ if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未重新开始');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory={};update(initialState());toast('已重新开始原创试玩');
 }
 function doMove(dx,dy){
  if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!saveBambooSession(localStorage,next)){toast('山径位置保存失败，移动已取消');return;}bambooSession=next;paint();}return;}
@@ -185,13 +212,17 @@ function startMultiEnemyTrial(){
  if(bambooSession||multiEnemyEncounter||state.combat||state.dialog){toast('当前状态不能进入群战试炼');return;}
  const encounter=createMultiEnemyEncounterForState(state);
  if(!encounter){toast('请先接取竹影试炼，并靠近试炼入口');return;}
- multiEnemyEncounter=encounter;paint();toast('群战试炼开始：点击画面中的敌人选择目标');
+ multiEnemyEncounter=encounter;if(!persistMultiEnemySession()){multiEnemyEncounter=null;toast('群战存档写入失败，未进入试炼');return;}paint();toast('群战试炼开始：点击画面中的敌人选择目标');
 }
 function multiEnemyAttack(targetId){
  if(!multiEnemyEncounter)return;
  const result=dispatchCombatCommand(state,{type:'multi-enemy-attack',encounter:multiEnemyEncounter,targetId},techniqueProgression);
  if(!result){toast('目标无效或当前状态不允许攻击');return;}
- state=result.state;multiEnemyEncounter=result.outcome==='victory'||result.outcome==='defeat'?null:result.encounter;paint();
+ const previousState=state,previousEncounter=multiEnemyEncounter;
+ state=result.state;multiEnemyEncounter=result.outcome==='victory'||result.outcome==='defeat'?null:result.encounter;
+ const saved=persistMultiEnemySession();
+ if(!saved){state=previousState;multiEnemyEncounter=previousEncounter;toast('群战状态未能安全保存，本次攻击已取消');return;}
+ paint();
  if(result.outcome==='victory')toast('试炼胜利！');else if(result.outcome==='defeat')toast('试炼失败，已返回村口');else toast(`攻击命中；受到反击 ${result.damageTaken} 点`);
 }
 function techniqueAction(){
