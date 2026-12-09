@@ -52,8 +52,8 @@ test('dispatcher routes an ID-only target to the engine-owned multi-enemy gatewa
   assert.ok(result);
   assert.equal(result.mode, 'multi-enemy');
   assert.equal(result.outcome, 'continue');
-  assert.equal(result.state.player.hp, 88, 'both living enemies retaliate for 2 + 3 damage');
-  assert.equal(result.damageTaken, 12);
+  assert.equal(result.state.player.hp, 95, 'both living enemies retaliate for 2 + 3 damage');
+  assert.equal(result.damageTaken, 5);
   assert.equal(result.encounter.enemies[0].hp, 90);
   assert.equal(result.progression, learned);
   assert.equal(state.player.hp, 100, 'input snapshot remains immutable');
