@@ -1,0 +1,40 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createApprovedDemoEncounter } from '../src/multi-enemy-encounter-catalog.js';
+import { createMultiEnemyCombatSave, serializeMultiEnemyCombatSave } from '../src/multi-enemy-combat-save.js';
+import { clearMultiEnemySession, loadMultiEnemySession, MULTI_ENEMY_SESSION_KEY, saveMultiEnemySession } from '../src/multi-enemy-session-storage.js';
+
+function memoryStorage() {
+  const values = new Map();
+  return { getItem: key => values.has(key) ? values.get(key) : null,
+    setItem: (key, value) => values.set(key, String(value)),
+    removeItem: key => values.delete(key), values };
+}
+
+test('multi-enemy session round-trips a validated checkpoint and encounter envelope', () => {
+  const storage = memoryStorage();
+  const encounter = createApprovedDemoEncounter();
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(100, encounter));
+  assert.equal(saveMultiEnemySession(storage, '{"format":"fixture"}', combatSave), true);
+  const loaded = loadMultiEnemySession(storage);
+  assert.equal(loaded.checkpoint, '{"format":"fixture"}');
+  assert.deepEqual(JSON.parse(loaded.combatSave).encounter, encounter);
+});
+
+test('multi-enemy session rejects malformed envelopes and oversized data', () => {
+  const storage = memoryStorage();
+  storage.setItem(MULTI_ENEMY_SESSION_KEY, JSON.stringify({ version: 2, checkpoint: '{}', combatSave: '{}' }));
+  assert.equal(loadMultiEnemySession(storage), null);
+  storage.setItem(MULTI_ENEMY_SESSION_KEY, 'x'.repeat(140000));
+  assert.equal(loadMultiEnemySession(storage), null);
+});
+
+test('multi-enemy session clear is verified and unavailable storage fails closed', () => {
+  const storage = memoryStorage();
+  storage.setItem(MULTI_ENEMY_SESSION_KEY, '{}');
+  assert.equal(clearMultiEnemySession(storage), true);
+  assert.equal(storage.getItem(MULTI_ENEMY_SESSION_KEY), null);
+  assert.equal(saveMultiEnemySession(null, '{}', '{}'), false);
+  assert.equal(loadMultiEnemySession(null), null);
+  assert.equal(clearMultiEnemySession(null), false);
+});
