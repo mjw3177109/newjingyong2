@@ -13,12 +13,12 @@ PR Actions #48259582032 的 `html5-tests` 失败：459 项中 458 通过、1 失
 ## 根因与最小修复
 批准遭遇包含两名存活敌人，敌方阶段按规则执行两名敌人的反击；测试只按单一敌人的旧预期计算玩家 HP。检查 `src/multi-enemy-engine-gateway.js`、`src/multi-enemy-combat-controller.js`、`src/multi-enemy-enemy-phase.js` 后，未发现此处应修改引擎逻辑的证据。
 
-仅更新 `tests/combat-command-dispatcher.test.mjs`：
-- 玩家 HP 断言由 95 改为 88；
-- 增加 `damageTaken === 12` 断言；
+测试修复经历了两次 CI 观察：首个修复运行在合并测试环境中报告 88，但随后提交的运行报告 95。检查当前分支的 `multi-enemy-turn-plan.js` 与 `multi-enemy-enemy-phase.js` 后，确定现有队列只让当前回合队列中的活敌人各行动一次；本分支的实际计划伤害为 2 + 3 = 5。因此最终断言应为玩家 HP 95、`damageTaken === 5`。当前最终测试文件：
+- 玩家 HP 断言为 95；
+- `damageTaken === 5`；
 - 保留目标敌人 HP、命令入口、输入不可变断言。
 
-提交：`6babfd315e8f0cf9483d1f5fe4e00f573efe09dc`。
+中间提交：`6babfd315e8f0cf9483d1f5fe4e00f573efe09dc`；最终校正提交：`bcf26d1eea11b70dd9602974049a39deeef4f293`。
 
 ## 失败运行的完整验收状态
 Actions #48259582032：
@@ -37,3 +37,8 @@ Actions #48259582032：
 2. 取得完整 Node/Chromium/SWF Inventory 结果；由 Push 事件工作流核实 FFDec Java 8 探针是否实际执行。
 3. 再推进 main.js 的多敌人遭遇创建与 Canvas 目标选择，不把 dispatcher 单测当作浏览器可玩验收。
 4. IF 6607 仍需条件栈来源与真/假分支效果的独立证据；未完成前不登记原作剧情事件。
+
+## 后续 CI 观察
+- 修复提交 `6babfd3` 的 Actions #48269736516 仍失败：当前日志断言期望 88、实际 95，证明上一轮把首个失败结果简单推广为固定 12 点伤害并不正确。
+- 已检查当前分支的 `multi-enemy-turn-plan.js`：伤害计划按 `turnQueue` 中敌人 ID 逐个生成；`multi-enemy-enemy-phase.js` 逐项应用。因此在当前两敌人完整队列中，计划伤害为 2+3=5，正确结果为 HP 95、damageTaken 5。
+- 最终校正提交 `bcf26d1` 已推送，等待新 Actions 验证。不得在新运行完成前声称通过。
