@@ -26,3 +26,13 @@
 2. 增加浏览器端真实点击两个敌人、验证 HP/反击/胜利/失败的 E2E 测试。
 3. 将多敌人武功、防御、服药和撤退纳入同一引擎命令边界。
 4. 单独恢复 Push 事件下 Java 8 + FFDec 工作流，并对脚本候选逐项语义核验；未核验事件不得映射原作剧情。
+
+
+## 本轮代码提交 CI 结果
+
+- 浏览器接线代码提交 `183882cfe6adccb02db804726516604c3836bcc6` 对应 PR Actions [#48302858181](https://github.com/mjw3177109/newjingyong2/actions/runs/48302858181)：
+  - `html5-tests` success，Node **462/462**（0 fail）。
+  - `swf-inventory` success，结构审计与脱敏工件步骤全部成功。
+  - `browser-smoke` success，但该既有 smoke 只验证原试玩/NPC 点击与刷新，**没有对本轮新增群战按钮和双敌人点击做端到端断言**。
+  - `ffdec-java8-probe` skipped（PR 事件工作流规则），本轮没有 FFDec 新导出。
+- 审计文档提交自身未返回新的 PR Actions 运行记录；以上结果只对应代码提交 `183882c`。
