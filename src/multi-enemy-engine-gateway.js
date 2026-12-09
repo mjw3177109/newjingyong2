@@ -1,4 +1,5 @@
 import { attackDamage, parseSave } from './engine.js';
+import { ACTORS } from './demo-data.js';
 import { resolveMultiEnemyPlayerTurn } from './multi-enemy-combat-controller.js';
 import { createMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
 
@@ -6,6 +7,11 @@ import { createMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
 export function resolveMultiEnemyEngineAttack(state, encounter, targetId) {
   if (!state || typeof state !== 'object' || state.combat !== null ||
       state.dialog !== '' || !['active', 'completed'].includes(state.quest)) return null;
+  // Match the legacy engine's encounter-entry location gate. An active trial
+  // starts beside the trial actor; a completed-quest rematch starts beside the elder.
+  const gate = state.quest === 'active' ? ACTORS.bandit : ACTORS.elder;
+  const distance = Math.abs(state.player?.x - gate.x) + Math.abs(state.player?.y - gate.y);
+  if (distance !== 1) return null;
   const validated = parseSave(JSON.stringify(state));
   if (!validated || validated.combat !== null || validated.dialog !== '') return null;
   const turn = resolveMultiEnemyPlayerTurn(
