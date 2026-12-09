@@ -49,6 +49,11 @@ export function clearMultiEnemySession(storage) {
   let previous;
   try {
     previous = storage.getItem(MULTI_ENEMY_SESSION_KEY);
+  } catch {
+    // Without a trustworthy snapshot, do not mutate storage.
+    return false;
+  }
+  try {
     storage.removeItem(MULTI_ENEMY_SESSION_KEY);
     if (storage.getItem(MULTI_ENEMY_SESSION_KEY) === null) return true;
   } catch {
