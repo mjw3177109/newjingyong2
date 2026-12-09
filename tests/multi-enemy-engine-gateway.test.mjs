@@ -7,6 +7,8 @@ import { resolveMultiEnemyEngineAttack } from '../src/multi-enemy-engine-gateway
 function state() {
   const value = initialState();
   value.quest = 'active';
+  value.player.x = 18;
+  value.player.y = 7;
   return value;
 }
 function encounter(hp = 100) {
@@ -30,6 +32,7 @@ test('gateway derives damage from engine state and returns a versioned encounter
 
 test('gateway rejects invalid targets, dialogue and an existing legacy combat', () => {
   const current = state();
+  assert.equal(resolveMultiEnemyEngineAttack({ ...current, player: { ...current.player, x: 5, y: 8 } }, encounter(), 'raider_a'), null);
   assert.equal(resolveMultiEnemyEngineAttack(current, encounter(), 'missing'), null);
   assert.equal(resolveMultiEnemyEngineAttack({ ...current, dialog: 'busy' }, encounter(), 'raider_a'), null);
   assert.equal(resolveMultiEnemyEngineAttack({ ...current, combat: {} }, encounter(), 'raider_a'), null);
@@ -41,7 +44,10 @@ test('victory sets the engine quest flag and skips enemy retaliation', () => {
   assert.ok(result);
   assert.equal(result.outcome, 'continue');
   assert.equal(result.damageTaken, 3);
-  const final = resolveMultiEnemyEngineAttack(result.state, result.encounter, 'scout');
+  const returnedToElder = structuredClone(result.state);
+  returnedToElder.player.x = 6;
+  returnedToElder.player.y = 6;
+  const final = resolveMultiEnemyEngineAttack(returnedToElder, result.encounter, 'scout');
   assert.ok(final);
   assert.equal(final.outcome, 'victory');
   assert.equal(final.damageTaken, 0);
@@ -63,4 +69,14 @@ test('defeat follows the demo recovery rule and omits an active-combat save', ()
   assert.equal(result.state.player.x, 5);
   assert.equal(result.state.player.y, 8);
   assert.equal(result.save, null);
+});
+
+test('completed-quest rematch requires returning beside the elder', () => {
+  const current = state();
+  current.quest = 'completed';
+  current.flags.banditBeaten = true;
+  assert.equal(resolveMultiEnemyEngineAttack(current, encounter(), 'raider_a'), null);
+  current.player.x = 6;
+  current.player.y = 6;
+  assert.ok(resolveMultiEnemyEngineAttack(current, encounter(), 'raider_a'));
 });
