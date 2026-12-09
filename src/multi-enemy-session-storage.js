@@ -16,14 +16,16 @@ export function saveMultiEnemySession(storage, checkpoint, combatSave) {
   const raw = JSON.stringify({ version: 1, checkpoint, combatSave });
   if (new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return false;
   let previous;
+  let captured = false;
   try {
     previous = storage.getItem(MULTI_ENEMY_SESSION_KEY);
+    captured = true;
     storage.setItem(MULTI_ENEMY_SESSION_KEY, raw);
     if (storage.getItem(MULTI_ENEMY_SESSION_KEY) === raw) return true;
   } catch {
     // Fall through to rollback: a quota/security error may occur after a partial write.
   }
-  restorePreviousValue(storage, previous ?? null);
+  if (captured) restorePreviousValue(storage, previous);
   return false;
 }
 
