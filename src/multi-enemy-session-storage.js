@@ -1,0 +1,35 @@
+import { parseMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
+
+export const MULTI_ENEMY_SESSION_KEY = 'newjingyong2:multi-enemy-session:v1';
+const MAX_SESSION_BYTES = 131072;
+
+export function saveMultiEnemySession(storage, checkpoint, combatSave) {
+  if (!storage || typeof checkpoint !== 'string' || !parseMultiEnemyCombatSave(combatSave)) return false;
+  const raw = JSON.stringify({ version: 1, checkpoint, combatSave });
+  if (new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return false;
+  try {
+    storage.setItem(MULTI_ENEMY_SESSION_KEY, raw);
+    return storage.getItem(MULTI_ENEMY_SESSION_KEY) === raw;
+  } catch { return false; }
+}
+
+export function loadMultiEnemySession(storage) {
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(MULTI_ENEMY_SESSION_KEY);
+    if (typeof raw !== 'string' || new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return null;
+    const value = JSON.parse(raw);
+    if (!value || typeof value !== 'object' || Array.isArray(value) ||
+        Object.keys(value).length !== 3 || !Object.hasOwn(value, 'version') ||
+        !Object.hasOwn(value, 'checkpoint') || !Object.hasOwn(value, 'combatSave') ||
+        value.version !== 1 || typeof value.checkpoint !== 'string' ||
+        !parseMultiEnemyCombatSave(value.combatSave)) return null;
+    return { checkpoint: value.checkpoint, combatSave: value.combatSave };
+  } catch { return null; }
+}
+
+export function clearMultiEnemySession(storage) {
+  if (!storage) return false;
+  try { storage.removeItem(MULTI_ENEMY_SESSION_KEY); return storage.getItem(MULTI_ENEMY_SESSION_KEY) === null; }
+  catch { return false; }
+}
