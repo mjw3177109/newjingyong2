@@ -44,7 +44,11 @@ test('victory sets the engine quest flag and skips enemy retaliation', () => {
   assert.ok(result);
   assert.equal(result.outcome, 'continue');
   assert.equal(result.damageTaken, 3);
+  // Simulate the separately completed elder turn before testing a rematch.
   const returnedToElder = structuredClone(result.state);
+  returnedToElder.quest = 'completed';
+  returnedToElder.flags.herbTaken = true;
+  returnedToElder.inventory.push('清心草', '竹纹短剑');
   returnedToElder.player.x = 6;
   returnedToElder.player.y = 6;
   const final = resolveMultiEnemyEngineAttack(returnedToElder, result.encounter, 'scout');
@@ -75,6 +79,8 @@ test('completed-quest rematch requires returning beside the elder', () => {
   const current = state();
   current.quest = 'completed';
   current.flags.banditBeaten = true;
+  current.flags.herbTaken = true;
+  current.inventory.push('清心草', '竹纹短剑');
   assert.equal(resolveMultiEnemyEngineAttack(current, encounter(), 'raider_a'), null);
   current.player.x = 6;
   current.player.y = 6;
