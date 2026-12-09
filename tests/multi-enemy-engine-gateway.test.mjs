@@ -12,7 +12,7 @@ function state() {
 function encounter(hp = 100) {
   return createMultiEnemyEncounter([
     { id: 'raider_a', name: '竹林试炼甲', hp, maxHp: hp, attack: 2 },
-    { id: 'scout', name: '山道斥候', hp: 20, maxHp: 20, attack: 3 }
+    { id: 'scout', name: '山道斥候', hp: hp === 1 ? 10 : 20, maxHp: hp === 1 ? 10 : 20, attack: 3 }
   ]);
 }
 
