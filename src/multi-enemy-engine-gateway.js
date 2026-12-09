@@ -1,0 +1,41 @@
+import { attackDamage, parseSave } from './engine.js';
+import { resolveMultiEnemyPlayerTurn } from './multi-enemy-combat-controller.js';
+import { createMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
+
+// UI supplies only a target ID. Damage is derived from the validated engine state.
+export function resolveMultiEnemyEngineAttack(state, encounter, targetId) {
+  if (!state || typeof state !== 'object' || state.combat !== null ||
+      state.dialog !== '' || !['active', 'completed'].includes(state.quest)) return null;
+  const validated = parseSave(JSON.stringify(state));
+  if (!validated || validated.combat !== null || validated.dialog !== '') return null;
+  const turn = resolveMultiEnemyPlayerTurn(
+    { encounter, playerHp: validated.player.hp },
+    { targetId, damage: attackDamage(validated) }
+  );
+  if (!turn) return null;
+
+  const next = structuredClone(validated);
+  next.player.hp = turn.playerHp;
+  if (turn.outcome === 'victory') {
+    const firstVictory = !next.flags.banditBeaten;
+    next.flags.banditBeaten = true;
+    next.journal.unshift(firstVictory
+      ? '多敌人试炼胜利！返回竹隐老人处复命。'
+      : '再次试炼胜利，不重复发放任务奖励。');
+    next.journal = next.journal.slice(0, 6);
+  } else if (turn.outcome === 'defeat') {
+    next.player.hp = 50;
+    next.player.x = 5;
+    next.player.y = 8;
+    next.journal.unshift('多敌人试炼失败，返回村口并恢复至 50 点气血。');
+    next.journal = next.journal.slice(0, 6);
+  }
+  const save = turn.outcome === 'defeat'
+    ? null
+    : createMultiEnemyCombatSave(next.player.hp, turn.encounter);
+  if (turn.outcome !== 'defeat' && !save) return null;
+  return Object.freeze({
+    state: next, encounter: turn.encounter, save,
+    damageTaken: turn.damageTaken, outcome: turn.outcome
+  });
+}
