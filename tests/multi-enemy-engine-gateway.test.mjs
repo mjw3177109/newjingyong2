@@ -13,7 +13,7 @@ function state() {
 }
 function encounter(hp = 100) {
   return createMultiEnemyEncounter([
-    { id: 'raider_a', name: '竹林试炼甲', hp, maxHp: hp, attack: 2 },
+    { id: 'raider_a', name: '竹林试炼甲', hp, maxHp: 100, attack: 2 },
     { id: 'scout', name: '山道斥候', hp: 20, maxHp: 20, attack: 3 }
   ]);
 }
@@ -30,6 +30,19 @@ test('gateway derives damage from engine state and returns a versioned encounter
   assert.equal(current.player.hp, 100);
 });
 
+test('gateway rejects forged enemy identities and combat stats', () => {
+  const current = state();
+  const forged = [
+    createMultiEnemyEncounter([{ id: 'raider_a', name: '自定义敌人', hp: 100, maxHp: 100, attack: 2 }]),
+    createMultiEnemyEncounter([{ id: 'raider_a', name: '竹林试炼甲', hp: 100, maxHp: 100, attack: 999 }]),
+    createMultiEnemyEncounter([{ id: 'raider_a', name: '竹林试炼甲', hp: 100, maxHp: 9999, attack: 2 }]),
+    createMultiEnemyEncounter([{ id: 'unknown', name: '未知敌人', hp: 10, maxHp: 10, attack: 1 }])
+  ];
+  for (const candidate of forged) {
+    assert.equal(resolveMultiEnemyEngineAttack(current, candidate, 'raider_a'), null);
+  }
+});
+
 test('gateway rejects invalid targets, dialogue and an existing legacy combat', () => {
   const current = state();
   assert.equal(resolveMultiEnemyEngineAttack({ ...current, player: { ...current.player, x: 5, y: 8 } }, encounter(), 'raider_a'), null);
@@ -41,7 +54,7 @@ test('gateway rejects invalid targets, dialogue and an existing legacy combat', 
 test('victory sets the engine quest flag and skips enemy retaliation', () => {
   const current = state();
   const singleEnemy = createMultiEnemyEncounter([
-    { id: 'raider_a', name: '竹林试炼甲', hp: 1, maxHp: 1, attack: 2 }
+    { id: 'raider_a', name: '竹林试炼甲', hp: 1, maxHp: 100, attack: 2 }
   ]);
   const result = resolveMultiEnemyEngineAttack(current, singleEnemy, 'raider_a');
   assert.ok(result);
@@ -56,7 +69,7 @@ test('defeat follows the demo recovery rule and omits an active-combat save', ()
   const current = state();
   current.player.hp = 1;
   const dangerous = createMultiEnemyEncounter([
-    { id: 'raider_a', name: '竹林试炼甲', hp: 100, maxHp: 100, attack: 3 }
+    { id: 'raider_a', name: '竹林试炼甲', hp: 100, maxHp: 100, attack: 2 }
   ]);
   const result = resolveMultiEnemyEngineAttack(current, dangerous, 'raider_a');
   assert.ok(result);
