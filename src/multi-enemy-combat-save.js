@@ -1,4 +1,4 @@
-import { isValidMultiEnemyEncounter } from './multi-enemy-battle.js';
+import { isApprovedMultiEnemyEncounter } from './multi-enemy-encounter-catalog.js';
 
 const SAVE_VERSION = 1;
 const MAX_SAVE_BYTES = 65536;
@@ -11,7 +11,7 @@ function validPayload(value) {
     value.version === SAVE_VERSION &&
     Number.isSafeInteger(value.playerHp) &&
     value.playerHp >= 1 && value.playerHp <= 9999 &&
-    isValidMultiEnemyEncounter(value.encounter);
+    isApprovedMultiEnemyEncounter(value.encounter);
 }
 
 // Separate versioned envelope: never widen the legacy single-enemy combat schema.
