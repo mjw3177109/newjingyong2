@@ -5,8 +5,8 @@ import { createMultiEnemyCombatSave, serializeMultiEnemyCombatSave, parseMultiEn
 
 function fixture() {
   return createMultiEnemyEncounter([
-    { id: 'raider_a', name: '竹林试炼甲', hp: 12, maxHp: 12, attack: 3 },
-    { id: 'scout', name: '山道斥候', hp: 9, maxHp: 9, attack: 2 }
+    { id: 'raider_a', name: '竹林试炼甲', hp: 12, maxHp: 100, attack: 2 },
+    { id: 'scout', name: '山道斥候', hp: 9, maxHp: 20, attack: 3 }
   ]);
 }
 
@@ -40,4 +40,28 @@ test('save creation and parsing return detached snapshots', () => {
   const parsed = parseMultiEnemyCombatSave(encoded);
   parsed.encounter.enemies[0].hp = 2;
   assert.equal(fixture().enemies[0].hp, 12);
+});
+
+test('save parser rejects forged roster identity and immutable base stats', () => {
+  const valid = createMultiEnemyCombatSave(80, fixture());
+  const forgedName = structuredClone(valid);
+  forgedName.encounter.enemies[0].name = '伪造角色';
+  assert.equal(parseMultiEnemyCombatSave(JSON.stringify(forgedName)), null);
+  const forgedAttack = structuredClone(valid);
+  forgedAttack.encounter.enemies[0].attack = 999;
+  assert.equal(parseMultiEnemyCombatSave(JSON.stringify(forgedAttack)), null);
+  const forgedMaxHp = structuredClone(valid);
+  forgedMaxHp.encounter.enemies[0].maxHp = 9999;
+  assert.equal(parseMultiEnemyCombatSave(JSON.stringify(forgedMaxHp)), null);
+  const unknown = structuredClone(valid);
+  unknown.encounter.enemies[0].id = 'unknown';
+  assert.equal(parseMultiEnemyCombatSave(JSON.stringify(unknown)), null);
+});
+
+test('save parser permits legitimate current HP damage while preserving roster stats', () => {
+  const valid = createMultiEnemyCombatSave(80, fixture());
+  valid.encounter.enemies[0].hp = 1;
+  const parsed = parseMultiEnemyCombatSave(JSON.stringify(valid));
+  assert.equal(parsed.encounter.enemies[0].hp, 1);
+  assert.equal(parsed.encounter.enemies[0].maxHp, 100);
 });
