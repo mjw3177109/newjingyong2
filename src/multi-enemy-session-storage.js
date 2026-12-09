@@ -46,6 +46,15 @@ export function loadMultiEnemySession(storage) {
 
 export function clearMultiEnemySession(storage) {
   if (!storage) return false;
-  try { storage.removeItem(MULTI_ENEMY_SESSION_KEY); return storage.getItem(MULTI_ENEMY_SESSION_KEY) === null; }
-  catch { return false; }
+  let previous;
+  try {
+    previous = storage.getItem(MULTI_ENEMY_SESSION_KEY);
+    storage.removeItem(MULTI_ENEMY_SESSION_KEY);
+    if (storage.getItem(MULTI_ENEMY_SESSION_KEY) === null) return true;
+  } catch {
+    // Removal can succeed before a read-back/security error is raised.
+  }
+  // A failed clear must not silently discard the last recoverable encounter.
+  restorePreviousValue(storage, previous);
+  return false;
 }
