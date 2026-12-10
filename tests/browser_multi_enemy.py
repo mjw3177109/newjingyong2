@@ -112,17 +112,21 @@ def main():
             # Continue through the real canvas UI until the encounter resolves.
             # Victory must clear the independent session so refresh cannot revive
             # a completed fight or duplicate its completion state.
+            # Finish the scout first; otherwise its surviving turn keeps the
+            # encounter active even after the raider is defeated.
+            click_target(page, 760, 118)
+            raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+            assert raw is not None, "session cleared before all enemies were defeated"
+            current = json.loads(raw)
+            remaining = {item["id"]: item for item in json.loads(current["combatSave"])["encounter"]["enemies"]}
+            assert remaining["scout"]["hp"] == 0, "scout was not independently defeated"
+
             outcome = None
             for _ in range(20):
                 click_target(page, 650, 118)
                 raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
                 if raw is None:
                     outcome = "session-cleared"
-                    break
-                current = json.loads(raw)
-                combat = json.loads(current["combatSave"])
-                if combat["encounter"]["status"] == "completed":
-                    outcome = "completed"
                     break
             assert outcome == "session-cleared", (
                 f"victory did not clear the multi-enemy session (outcome={outcome})"
