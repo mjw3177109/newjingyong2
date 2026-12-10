@@ -113,3 +113,26 @@ test('clear snapshot failure leaves the existing session untouched', () => {
   assert.equal(mutations, 0);
   assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), 'preserve-without-snapshot');
 });
+
+test('clear that throws after deleting restores the exact previous session', () => {
+  const base = memoryStorage();
+  const encounter = createApprovedDemoEncounter();
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(100, encounter));
+  assert.equal(saveMultiEnemySession(base, '{"checkpoint":"preserve-after-throw"}', combatSave), true);
+  const previous = base.getItem(MULTI_ENEMY_SESSION_KEY);
+  let throwAfterDelete = true;
+  const flaky = {
+    getItem: key => base.getItem(key),
+    setItem: base.setItem,
+    removeItem(key) {
+      base.removeItem(key);
+      if (throwAfterDelete) {
+        throwAfterDelete = false;
+        throw new Error('remove reported failure after deleting');
+      }
+    }
+  };
+  assert.equal(clearMultiEnemySession(flaky), false);
+  assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), previous);
+  assert.equal(loadMultiEnemySession(base).checkpoint, '{"checkpoint":"preserve-after-throw"}');
+});
