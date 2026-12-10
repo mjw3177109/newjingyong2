@@ -95,6 +95,7 @@ def main():
               const raw = localStorage.getItem(key);
               if (!raw) throw new Error('missing live multi-enemy session');
               const saved = JSON.parse(raw);
+              const existingCombat = JSON.parse(saved.combatSave);
               const checkpoint = decodeDemoProgressCheckpoint(saved.checkpoint);
               if (!checkpoint) throw new Error('production checkpoint decoder rejected session');
               const game = structuredClone(checkpoint.game);
@@ -102,7 +103,7 @@ def main():
               const encoded = encodeDemoProgressCheckpoint(
                 game, checkpoint.eventHistory, checkpoint.techniqueProgression
               );
-              const combat = createMultiEnemyCombatSave(1, saved.combatSave.encounter);
+              const combat = createMultiEnemyCombatSave(1, existingCombat.encounter);
               const serialized = serializeMultiEnemyCombatSave(combat);
               if (!encoded || !serialized ||
                   !saveMultiEnemySession(localStorage, encoded, serialized)) {
