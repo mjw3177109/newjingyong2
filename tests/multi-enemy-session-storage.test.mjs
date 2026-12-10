@@ -136,3 +136,26 @@ test('clear that throws after deleting restores the exact previous session', () 
   assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), previous);
   assert.equal(loadMultiEnemySession(base).checkpoint, '{"checkpoint":"preserve-after-throw"}');
 });
+
+
+test('clear reports failure when rollback itself is unavailable after a destructive error', () => {
+  const base = memoryStorage();
+  const encounter = createApprovedDemoEncounter();
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(100, encounter));
+  assert.equal(saveMultiEnemySession(base, '{"checkpoint":"rollback-unavailable"}', combatSave), true);
+  let removalAttempted = false;
+  const flaky = {
+    getItem: key => base.getItem(key),
+    removeItem(key) {
+      base.removeItem(key);
+      if (!removalAttempted) {
+        removalAttempted = true;
+        throw new Error('remove failed after deleting');
+      }
+    },
+    setItem() { throw new Error('rollback write unavailable'); }
+  };
+  assert.equal(clearMultiEnemySession(flaky), false);
+  assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), null);
+  assert.equal(loadMultiEnemySession(base), null);
+});
