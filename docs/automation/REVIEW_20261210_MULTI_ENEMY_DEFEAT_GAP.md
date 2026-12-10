@@ -54,3 +54,18 @@
 ## 权利与素材边界
 
 当前群战、敌人、坐标、名称和数值均为原创演示内容，不是从 `jin.swf` 恢复的数据。所有人物、场景、道具和 UI 继续使用原创 Q 版国风素材；未经必要改编及商业发行权利确认，不发布包含第三方受保护剧情的商业成品。
+
+
+## 2026-12-10 03:25 PST：自动化复核补充（源码边界与最新 CI）
+
+- 当前 main SHA：`f960b9a7405faca04ca313606ab1b236d85ed4bf`；开发分支 SHA：`3eac25a80dc2fad6d1253b5213b2daad101da947`；分支列表共 8 条。PR #7 仍为 Open / Draft，未合并。
+- 最新 Push run [#48514093400](https://github.com/mjw3177109/newjingyong2/actions/runs/48514093400) 与 PR run [#48514103161](https://github.com/mjw3177109/newjingyong2/actions/runs/48514103161) 均为 completed / success。历史失败 #48478654152、#48478660441 保留为失败记录，不覆盖。
+- 重新读取 `tests/browser_multi_enemy.py`：当前脚本完整走任务前置、双敌人独立 HP、敌方反击、刷新恢复、胜利清理；未包含玩家战败场景。故 browser-smoke 通过不等于战败浏览器验收通过。
+- 重新读取 `src/main.js`：`multiEnemyAttack()` 对 victory/defeat 均先将内存遭遇置空，再调用 `persistMultiEnemySession()`；若清理失败，恢复攻击前的 state 与 encounter 并取消本次操作。该回滚路径尚无真实浏览器故障注入验证。
+- 重新读取 `src/multi-enemy-engine-gateway.js` 与 `tests/multi-enemy-engine-gateway.test.mjs`：战败单测以玩家 HP=1、单个批准敌人攻击力 2 构造，断言 outcome=defeat、HP=50、坐标=(5,8)、save=null。此为引擎单测，不是 Chromium 生命周期测试。
+- `docs/story-audit/README.md` 仍明确：DoAction 2468、FrameLabel 243、DefineSprite 372；已语义核实原作剧情事件 0、可映射事件 0。IF 6607 条件栈来源及真/假分支副作用未知。上述数量仅为结构事实。
+- 本次连接可读取 GitHub 文本源码与 CI 元数据，但不能在此执行仓库的 Chromium/FFDec 本地 runner，也未下载/解包本轮 FFDec 工件；因此没有新增反编译语义证据，也没有声称本轮重新运行 FFDec。
+
+### 下一项最小代码变更
+
+为战败 E2E 建立专用、受限的测试夹具：只允许在 Playwright 测试环境中生成经 schema 验证的低 HP 检查点；不暴露生产 UI 调试入口、不允许自定义敌人身份/攻击力。随后通过真实 UI 敌方回合触发 defeat，断言提示、HP、坐标、会话清除与刷新不复活。再单独注入 `removeItem`/读回失败，验证 UI 与内存回滚保持一致。完成前继续保持 Draft。
