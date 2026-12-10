@@ -81,6 +81,10 @@ def main():
                 "demo encounter prerequisites did not reach the approved entry gate"
             )
             page.locator("#start-multi-enemy").click()
+            # Fail at the UI boundary with the actual user-visible reason if the
+            # engine rejected entry or the independent session could not persist.
+            toast = page.locator("#toast").inner_text()
+            assert "群战试炼开始" in toast, f"群战入口未完成：{toast!r}"
             before, before_checkpoint = snapshot(page)
             assert before["encounter"]["status"] == "active"
             enemies = {item["id"]: item for item in before["encounter"]["enemies"]}
