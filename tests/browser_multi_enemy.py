@@ -1,0 +1,120 @@
+#!/usr/bin/env python3
+"""Real Chromium regression for the original-demo multi-enemy encounter.
+
+This verifies only the newly authored demo combat, not jin.swf fidelity.
+"""
+import os
+import threading
+from functools import partial
+from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+
+from playwright.sync_api import sync_playwright
+
+ROOT = Path(__file__).resolve().parents[1]
+SESSION_KEY = "newjingyong2:multi-enemy-session:v1"
+
+
+class QuietHandler(SimpleHTTPRequestHandler):
+    def log_message(self, *_args):
+        pass
+
+
+def advance_to_objective(page):
+    route = page.locator("#step-route")
+    for _ in range(400):
+        if route.is_disabled():
+            return
+        route.click()
+    raise AssertionError("objective route did not terminate")
+
+
+def session(page):
+    raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+    assert raw, "multi-enemy session was not persisted"
+    return page.evaluate("(raw) => JSON.parse(raw)", raw)
+
+
+def snapshot(page):
+    saved = session(page)
+    combat = __import__("json").loads(saved["combatSave"])
+    checkpoint = __import__("json").loads(saved["checkpoint"])
+    return combat, checkpoint
+
+
+def click_target(page, x, y):
+    canvas = page.locator("#game")
+    rect = canvas.bounding_box()
+    canvas.click(position={
+        "x": x * rect["width"] / 900,
+        "y": y * rect["height"] / 540,
+    })
+
+
+def main():
+    server = ThreadingHTTPServer(
+        ("127.0.0.1", 0), partial(QuietHandler, directory=str(ROOT))
+    )
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    url = f"http://127.0.0.1:{server.server_port}/index.html"
+    try:
+        with sync_playwright() as playwright:
+            browser = playwright.chromium.launch(
+                headless=True,
+                executable_path=os.environ.get("BROWSER_EXECUTABLE") or None,
+            )
+            context = browser.new_context(viewport={"width": 1440, "height": 960})
+            page = context.new_page()
+            errors = []
+            page.on("pageerror", lambda error: errors.append(str(error)))
+            page.goto(url, wait_until="networkidle")
+
+            # Complete only the prerequisite interactions needed to unlock the
+            # original-demo trial; no SWF-derived plot or values are asserted.
+            for _ in range(4):
+                advance_to_objective(page)
+                page.keyboard.press("e")
+                if not page.locator("#start-multi-enemy").is_disabled():
+                    break
+            assert not page.locator("#start-multi-enemy").is_disabled(), (
+                "demo encounter prerequisites did not reach the approved entry gate"
+            )
+            page.locator("#start-multi-enemy").click()
+            before, before_checkpoint = snapshot(page)
+            assert before["encounter"]["status"] == "active"
+            enemies = {item["id"]: item for item in before["encounter"]["enemies"]}
+            assert set(enemies) == {"raider_a", "scout"}
+
+            # Hit the weaker scout first and prove the other enemy is unchanged.
+            click_target(page, 760, 118)
+            after_scout, checkpoint = snapshot(page)
+            scout = {item["id"]: item for item in after_scout["encounter"]["enemies"]}
+            assert scout["scout"]["hp"] < enemies["scout"]["hp"]
+            assert scout["raider_a"]["hp"] == enemies["raider_a"]["hp"]
+            assert checkpoint["game"]["player"]["hp"] < before_checkpoint["game"]["player"]["hp"]
+
+            # Hit the raider independently; then reload and verify both HP values.
+            click_target(page, 650, 118)
+            after_raider, checkpoint_after = snapshot(page)
+            raider = {item["id"]: item for item in after_raider["encounter"]["enemies"]}
+            assert raider["raider_a"]["hp"] < scout["raider_a"]["hp"]
+            assert raider["scout"]["hp"] == scout["scout"]["hp"]
+            expected = {key: value["hp"] for key, value in raider.items()}
+            expected_player_hp = checkpoint_after["game"]["player"]["hp"]
+            page.reload(wait_until="networkidle")
+            restored, restored_checkpoint = snapshot(page)
+            actual = {item["id"]: item["hp"] for item in restored["encounter"]["enemies"]}
+            assert actual == expected, "refresh did not restore each enemy's independent HP"
+            assert restored_checkpoint["game"]["player"]["hp"] == expected_player_hp
+            assert page.locator("#start-multi-enemy").is_enabled() is False
+
+            assert not errors, f"browser JavaScript errors: {errors}"
+            context.close()
+            browser.close()
+    finally:
+        server.shutdown()
+        server.server_close()
+
+
+if __name__ == "__main__":
+    main()
