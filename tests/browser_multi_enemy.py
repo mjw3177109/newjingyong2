@@ -5,6 +5,7 @@ This verifies only the newly authored demo combat, not jin.swf fidelity.
 """
 import os
 import threading
+import json
 from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,13 +33,13 @@ def advance_to_objective(page):
 def session(page):
     raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
     assert raw, "multi-enemy session was not persisted"
-    return page.evaluate("(raw) => JSON.parse(raw)", raw)
+    return json.loads(raw)
 
 
 def snapshot(page):
     saved = session(page)
-    combat = __import__("json").loads(saved["combatSave"])
-    checkpoint = __import__("json").loads(saved["checkpoint"])
+    combat = json.loads(saved["combatSave"])
+    checkpoint = json.loads(saved["checkpoint"])
     return combat, checkpoint
 
 
@@ -108,6 +109,26 @@ def main():
             assert restored_checkpoint["game"]["player"]["hp"] == expected_player_hp
             assert page.locator("#start-multi-enemy").is_enabled() is False
 
+            # Continue through the real canvas UI until the encounter resolves.
+            # Victory must clear the independent session so refresh cannot revive
+            # a completed fight or duplicate its completion state.
+            outcome = None
+            for _ in range(20):
+                click_target(page, 650, 118)
+                raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+                if raw is None:
+                    outcome = "session-cleared"
+                    break
+                current = json.loads(raw)
+                combat = json.loads(current["combatSave"])
+                if combat["encounter"]["status"] == "completed":
+                    outcome = "completed"
+                    break
+            assert outcome == "session-cleared", (
+                f"victory did not clear the multi-enemy session (outcome={outcome})"
+            )
+            page.reload(wait_until="networkidle")
+            assert page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY) is None
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
             browser.close()
