@@ -21,13 +21,25 @@ class QuietHandler(SimpleHTTPRequestHandler):
         pass
 
 
+def close_dialog(page):
+    dialog = page.locator("#dialog")
+    if not dialog.is_hidden():
+        page.keyboard.press("Escape")
+    assert dialog.is_hidden(), "prerequisite dialogue did not close"
+
+
 def advance_to_objective(page):
+    # A modal dialogue disables the route button. Close it before attempting
+    # navigation; otherwise the old helper returned immediately without moving.
+    close_dialog(page)
     route = page.locator("#step-route")
     for _ in range(400):
         if route.is_disabled():
+            hint = page.locator("#quest-desc").inner_text()
+            assert "已靠近" in hint, f"route stopped before reaching objective: {hint!r}"
             return
         route.click()
-    raise AssertionError("objective route did not terminate")
+    raise AssertionError("objective route did not terminate within 400 steps")
 
 
 def session(page):
@@ -70,24 +82,30 @@ def main():
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url, wait_until="networkidle")
 
-            # Complete only the prerequisite interactions needed to unlock the
-            # original-demo trial; no SWF-derived plot or values are asserted.
-            for _ in range(4):
-                advance_to_objective(page)
-                page.keyboard.press("e")
-                if not page.locator("#start-multi-enemy").is_disabled():
-                    break
-            # The final E interaction can leave a modal dialogue open. The engine
-            # intentionally forbids entering combat while dialogue is active.
-            if not page.locator("#dialog").is_hidden():
-                page.keyboard.press("Escape")
-            assert page.locator("#dialog").is_hidden(), "prerequisite dialogue did not close"
+            # Explicitly complete the original-demo prerequisites in order:
+            # accept the quest, collect the herb, then navigate adjacent to the
+            # trial NPC. Do not press E at the NPC: that would start legacy
+            # single-enemy combat instead of the dedicated multi-enemy UI.
+            advance_to_objective(page)
+            page.keyboard.press("e")
+            assert "接受原创演示任务" in page.locator("#quest-desc").inner_text() or \
+                "清心草" in page.locator("#quest-desc").inner_text()
+
+            advance_to_objective(page)
+            page.keyboard.press("e")
+            close_dialog(page)
+
+            advance_to_objective(page)
+            hint = page.locator("#quest-desc").inner_text()
+            assert "试炼者" in hint, f"expected trial NPC as next objective: {hint!r}"
             assert not page.locator("#start-multi-enemy").is_disabled(), (
                 "demo encounter prerequisites did not reach the approved entry gate"
             )
+            assert page.locator("#dialog").is_hidden()
+
+            # The engine independently enforces quest state, dialogue state,
+            # and Manhattan distance == 1; this click must enter and persist.
             page.locator("#start-multi-enemy").click()
-            # Fail at the UI boundary with the actual user-visible reason if the
-            # engine rejected entry or the independent session could not persist.
             toast = page.locator("#toast").inner_text()
             assert "群战试炼开始" in toast, f"群战入口未完成：{toast!r}"
             before, before_checkpoint = snapshot(page)
@@ -118,16 +136,16 @@ def main():
             assert restored_checkpoint["game"]["player"]["hp"] == expected_player_hp
             assert page.locator("#start-multi-enemy").is_enabled() is False
 
-            # Continue through the real canvas UI until the encounter resolves.
-            # Victory must clear the independent session so refresh cannot revive
-            # a completed fight or duplicate its completion state.
-            # Finish the scout first; otherwise its surviving turn keeps the
-            # encounter active even after the raider is defeated.
+            # Finish the scout first; the remaining enemy must keep the
+            # encounter active until it too is defeated.
             click_target(page, 760, 118)
             raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
             assert raw is not None, "session cleared before all enemies were defeated"
             current = json.loads(raw)
-            remaining = {item["id"]: item for item in json.loads(current["combatSave"])["encounter"]["enemies"]}
+            remaining = {
+                item["id"]: item
+                for item in json.loads(current["combatSave"])["encounter"]["enemies"]
+            }
             assert remaining["scout"]["hp"] == 0, "scout was not independently defeated"
 
             outcome = None
