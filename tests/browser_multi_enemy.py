@@ -77,6 +77,11 @@ def main():
                 page.keyboard.press("e")
                 if not page.locator("#start-multi-enemy").is_disabled():
                     break
+            # The final E interaction can leave a modal dialogue open. The engine
+            # intentionally forbids entering combat while dialogue is active.
+            if not page.locator("#dialog").is_hidden():
+                page.keyboard.press("Escape")
+            assert page.locator("#dialog").is_hidden(), "prerequisite dialogue did not close"
             assert not page.locator("#start-multi-enemy").is_disabled(), (
                 "demo encounter prerequisites did not reach the approved entry gate"
             )
