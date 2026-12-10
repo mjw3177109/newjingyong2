@@ -133,12 +133,48 @@ def main():
                 "(key) => localStorage.getItem(key)", SESSION_KEY
             ) is None, "defeat left an active multi-enemy session"
 
+            # The defeat settlement must also update the ordinary playable state,
+            # not merely clear the encounter session.
+            assert page.locator("#hp-num").inner_text() == "50 / 100", (
+                "defeat did not restore the visible player HP to 50"
+            )
+            page.locator("#save").click()
+            saved_player = page.evaluate("""async (key) => {
+              const {decodeDemoProgressCheckpoint} = await import('/src/demo-progress-checkpoint.js');
+              const raw = localStorage.getItem(key);
+              const checkpoint = raw && decodeDemoProgressCheckpoint(raw);
+              if (!checkpoint) throw new Error('defeat recovery did not produce a valid ordinary save');
+              return checkpoint.game.player;
+            }""", "jianghu-q-save-v1")
+            assert saved_player["hp"] == 50, "ordinary save did not persist defeat HP=50"
+            assert (saved_player["x"], saved_player["y"]) == (5, 8), (
+                "ordinary save did not persist the village return coordinates (5,8)"
+            )
+
             page.reload(wait_until="networkidle")
             assert page.evaluate(
                 "(key) => localStorage.getItem(key)", SESSION_KEY
             ) is None, "defeated encounter reappeared after refresh"
             assert page.locator("#start-multi-enemy").is_enabled(), (
                 "multi-enemy entry remained disabled after defeat and refresh"
+            )
+
+            # Ordinary saves are deliberately manual: reload, then use the real
+            # load control and confirmation dialog to restore the saved state.
+            page.once("dialog", lambda dialog: dialog.accept())
+            page.locator("#load").click()
+            assert page.locator("#hp-num").inner_text() == "50 / 100", (
+                "manual reload did not restore the saved defeat HP"
+            )
+            page.locator("#save").click()
+            reloaded_player = page.evaluate("""async (key) => {
+              const {decodeDemoProgressCheckpoint} = await import('/src/demo-progress-checkpoint.js');
+              const checkpoint = decodeDemoProgressCheckpoint(localStorage.getItem(key));
+              if (!checkpoint) throw new Error('reloaded ordinary save became invalid');
+              return checkpoint.game.player;
+            }""", "jianghu-q-save-v1")
+            assert (reloaded_player["x"], reloaded_player["y"]) == (5, 8), (
+                "manual load did not restore the village coordinates"
             )
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
