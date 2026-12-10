@@ -393,6 +393,9 @@ function actor(id,x,y,size=55){const im=images[id],X=x*TILE+TILE/2,Y=y*TILE+TILE
  else {ctx.fillStyle='#ffedc1';ctx.beginPath();ctx.arc(X,Y-9,13,0,Math.PI*2);ctx.fill();}
 }
 function paint(){
+ // Keep the entry control in sync with the authoritative in-memory encounter.
+ // A restored active session must not offer a second entry action.
+ $('start-multi-enemy').disabled=Boolean(bambooSession||multiEnemyEncounter||state.combat||state.dialog);
  if(bambooSession){
   drawBambooPass(ctx,bambooSession,canvas.width,canvas.height);
   $('dialog').classList.add('hidden');$('combat').classList.add('hidden');
