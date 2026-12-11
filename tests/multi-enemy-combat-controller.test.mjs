@@ -51,3 +51,20 @@ test('the source snapshot remains unchanged', () => {
   assert.equal(before.encounter.round, 1);
   assert.equal(result.encounter.round, 2);
 });
+
+
+test('guard halves each living enemy hit, consumes one round, then expires', () => {
+  const result = resolveMultiEnemyPlayerTurn(snapshot(), { type: 'guard' });
+  assert.equal(result.outcome, 'continue');
+  assert.equal(result.damageTaken, 3); // ceil(2/2) + ceil(3/2)
+  assert.equal(result.playerHp, 17);
+  assert.equal(result.encounter.round, 2);
+});
+
+test('guard rejects extra fields and still stops on defeat', () => {
+  assert.equal(resolveMultiEnemyPlayerTurn(snapshot(), { type: 'guard', damage: 0 }), null);
+  const result = resolveMultiEnemyPlayerTurn(snapshot(2), { type: 'guard' });
+  assert.equal(result.outcome, 'defeat');
+  assert.equal(result.playerHp, 0);
+  assert.equal(result.encounter.round, 1);
+});
