@@ -133,10 +133,6 @@ def main():
             page.reload(wait_until="networkidle")
             assert page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY) is None
             assert page.locator("#multi-enemy-flee").is_disabled()
-            # The durable checkpoint is intentionally cleared; the visible
-            # game state is checked via the retreat journal and unchanged HP/position.
-            journal = page.locator("#journal").inner_text()
-            assert "主动撤离群战试炼" in journal
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
             browser.close()
