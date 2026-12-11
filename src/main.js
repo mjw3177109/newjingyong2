@@ -406,7 +406,8 @@ $('sell-potion').onclick=()=>{if(!bambooSession)update(sellPotion(state));};
 $('use-potion').onclick=()=>{if(!bambooSession)update(usePotion(state));};
 for(const a of ['attack','guard','drink','flee'])$(a).onclick=()=>combatAction(a);
 $('multi-enemy-guard').onclick=multiEnemyGuard;
-$('multi-enemy-drink').onclick=multiEnemyDrink;\n$('multi-enemy-flee').onclick=multiEnemyFlee;
+$('multi-enemy-drink').onclick=multiEnemyDrink;
+$('multi-enemy-flee').onclick=multiEnemyFlee;
 $('start-multi-enemy').onclick=startMultiEnemyTrial;
 for(const b of document.querySelectorAll('[data-direction]')) b.onclick=()=>{const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.direction];doMove(...d);};
 function poly(points,fill){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
