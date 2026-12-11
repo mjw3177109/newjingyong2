@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { initialState } from '../src/engine.js';
 import { createMultiEnemyEncounter } from '../src/multi-enemy-battle.js';
-import { resolveMultiEnemyEngineAttack } from '../src/multi-enemy-engine-gateway.js';
+import { resolveMultiEnemyEngineAttack, resolveMultiEnemyEngineGuard } from '../src/multi-enemy-engine-gateway.js';
 
 function state() {
   const value = initialState();
@@ -90,4 +90,25 @@ test('completed-quest rematch requires returning beside the elder', () => {
   current.player.x = 6;
   current.player.y = 6;
   assert.ok(resolveMultiEnemyEngineAttack(current, encounter(), 'raider_a'));
+});
+
+
+test('guard gateway derives mitigation internally and persists the next encounter', () => {
+  const current = state();
+  const result = resolveMultiEnemyEngineGuard(current, encounter());
+  assert.ok(result);
+  assert.equal(result.outcome, 'continue');
+  assert.equal(result.damageTaken, 3);
+  assert.equal(result.state.player.hp, 97);
+  assert.ok(result.save);
+  assert.equal(current.player.hp, 100);
+});
+
+test('guard gateway rejects forged encounter and invalid player state', () => {
+  const current = state();
+  const forged = createMultiEnemyEncounter([
+    { id: 'raider_a', name: '伪造敌人', hp: 100, maxHp: 100, attack: 2 }
+  ]);
+  assert.equal(resolveMultiEnemyEngineGuard(current, forged), null);
+  assert.equal(resolveMultiEnemyEngineGuard({ ...current, dialog: 'busy' }, encounter()), null);
 });
