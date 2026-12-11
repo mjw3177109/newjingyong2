@@ -410,7 +410,8 @@ function actor(id,x,y,size=55){const im=images[id],X=x*TILE+TILE/2,Y=y*TILE+TILE
 function paint(){
  // Keep the entry control in sync with the authoritative in-memory encounter.
  // A restored active session must not offer a second entry action.
- $('start-multi-enemy').disabled=Boolean(bambooSession||multiEnemyEncounter||state.combat||state.dialog);\n $('multi-enemy-guard').disabled=!multiEnemyEncounter||Boolean(bambooSession);
+ $('start-multi-enemy').disabled=Boolean(bambooSession||multiEnemyEncounter||state.combat||state.dialog);
+ $('multi-enemy-guard').disabled=!multiEnemyEncounter||Boolean(bambooSession);
  if(bambooSession){
   drawBambooPass(ctx,bambooSession,canvas.width,canvas.height);
   $('dialog').classList.add('hidden');$('combat').classList.add('hidden');
