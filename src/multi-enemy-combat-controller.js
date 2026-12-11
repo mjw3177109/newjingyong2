@@ -11,11 +11,12 @@ const exactKeys = (value, keys) => value && typeof value === 'object' &&
 // enemy retaliation, defeat detection, and round advancement.
 export function resolveMultiEnemyPlayerTurn(snapshot, command) {
   const guarding = exactKeys(command, ['type']) && command.type === 'guard';
+  const drinking = exactKeys(command, ['type']) && command.type === 'drink';
   const attacking = exactKeys(command, ['targetId', 'damage']);
   if (!exactKeys(snapshot, ['encounter', 'playerHp']) ||
       !Number.isInteger(snapshot.playerHp) || snapshot.playerHp < 1 ||
       snapshot.playerHp > 9999 ||
-      (!guarding && !attacking) ||
+      (!guarding && !drinking && !attacking) ||
       (attacking && (typeof command.targetId !== 'string' ||
        !Number.isInteger(command.damage) || command.damage < 1 || command.damage > 9999))) return null;
 
