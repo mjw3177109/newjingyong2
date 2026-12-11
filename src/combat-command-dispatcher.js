@@ -1,5 +1,6 @@
 import { battleTurn, battleTechnique } from './engine.js';
 import { resolveMultiEnemyEngineAttack, resolveMultiEnemyEngineGuard, resolveMultiEnemyEngineDrink, resolveMultiEnemyEngineFlee } from './multi-enemy-engine-gateway.js';
+import { resolveMultiEnemyEngineTechnique } from './multi-enemy-technique-gateway.js';
 
 // One UI-facing command boundary for the original HTML5 demo combat loop.
 // The underlying transitions remain engine-owned; this module normalizes their result.
@@ -38,6 +39,19 @@ export function dispatchCombatCommand(state, command, progression) {
         typeof command.targetId !== 'string') return null;
     const result = resolveMultiEnemyEngineAttack(state, command.encounter, command.targetId);
     return result ? Object.freeze({ ...result, progression, mode: 'multi-enemy' }) : null;
+  }
+
+  if (command.type === 'multi-enemy-technique') {
+    if (Object.keys(command).length !== 4 ||
+        !Object.hasOwn(command, 'encounter') ||
+        !Object.hasOwn(command, 'targetId') ||
+        !Object.hasOwn(command, 'techniqueId') ||
+        typeof command.targetId !== 'string' ||
+        typeof command.techniqueId !== 'string') return null;
+    const result = resolveMultiEnemyEngineTechnique(
+      state, command.encounter, command.targetId, command.techniqueId, progression
+    );
+    return result ? Object.freeze({ ...result, mode: 'multi-enemy' }) : null;
   }
 
   if (!state.combat) return null;
