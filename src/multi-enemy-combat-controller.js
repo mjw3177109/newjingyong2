@@ -10,17 +10,22 @@ const exactKeys = (value, keys) => value && typeof value === 'object' &&
 // The caller supplies already-authorized demo damage; this module owns ordering,
 // enemy retaliation, defeat detection, and round advancement.
 export function resolveMultiEnemyPlayerTurn(snapshot, command) {
+  const guarding = exactKeys(command, ['type']) && command.type === 'guard';
+  const attacking = exactKeys(command, ['targetId', 'damage']);
   if (!exactKeys(snapshot, ['encounter', 'playerHp']) ||
       !Number.isInteger(snapshot.playerHp) || snapshot.playerHp < 1 ||
       snapshot.playerHp > 9999 ||
-      !exactKeys(command, ['targetId', 'damage']) ||
-      typeof command.targetId !== 'string' ||
-      !Number.isInteger(command.damage) || command.damage < 1 || command.damage > 9999) return null;
+      (!guarding && !attacking) ||
+      (attacking && (typeof command.targetId !== 'string' ||
+       !Number.isInteger(command.damage) || command.damage < 1 || command.damage > 9999))) return null;
 
-  const targeted = selectMultiEnemyTarget(snapshot.encounter, command.targetId);
-  if (!targeted) return null;
-  const afterHit = resolveMultiEnemyHit(targeted, command.targetId, command.damage);
-  if (!afterHit) return null;
+  let afterHit = snapshot.encounter;
+  if (attacking) {
+    const targeted = selectMultiEnemyTarget(snapshot.encounter, command.targetId);
+    if (!targeted) return null;
+    afterHit = resolveMultiEnemyHit(targeted, command.targetId, command.damage);
+    if (!afterHit) return null;
+  }
 
   if (afterHit.status === 'victory') {
     return Object.freeze({
@@ -29,7 +34,7 @@ export function resolveMultiEnemyPlayerTurn(snapshot, command) {
     });
   }
 
-  const enemyPhase = resolveMultiEnemyEnemyPhase(afterHit, snapshot.playerHp);
+  const enemyPhase = resolveMultiEnemyEnemyPhase(afterHit, snapshot.playerHp, guarding);
   if (!enemyPhase) return null;
   if (enemyPhase.defeated) {
     return Object.freeze({
