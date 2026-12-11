@@ -41,8 +41,21 @@ def enter_trial_with_potion(page):
 
     # Buy one original-demo potion through the real map and NPC interaction.
     canvas = page.locator("#game")
-    for _ in range(40):
-        canvas.click(position={"x": 15 * 36 + 18, "y": 9 * 36 + 18})
+    # Try free tiles adjacent to the merchant; never path to the occupied NPC tile.
+    for target_x, target_y in [(15, 9), (17, 9), (16, 8), (16, 10)]:
+        for _ in range(40):
+            page.locator("#save").click()
+            raw = page.evaluate("(key) => localStorage.getItem(key)", "jianghu-q-save-v1")
+            player = json.loads(raw)["game"]["player"]
+            if abs(player["x"] - 16) + abs(player["y"] - 9) <= 1:
+                break
+            canvas.click(position={"x": target_x * 36 + 18, "y": target_y * 36 + 18})
+        page.locator("#save").click()
+        raw = page.evaluate("(key) => localStorage.getItem(key)", "jianghu-q-save-v1")
+        player = json.loads(raw)["game"]["player"]
+        if abs(player["x"] - 16) + abs(player["y"] - 9) <= 1:
+            break
+    assert abs(player["x"] - 16) + abs(player["y"] - 9) <= 1, f"could not reach merchant: {player}"
     page.keyboard.press("e")
     assert "回春散" in page.locator("#dialog").inner_text(), "merchant did not sell a potion"
     close_dialog(page)
