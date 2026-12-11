@@ -104,3 +104,20 @@ test('dispatcher routes multi-enemy guard through the engine-owned command bound
   assert.equal(dispatchCombatCommand(state,
     { type: 'multi-enemy-guard', encounter, debug: true }, learned), null);
 });
+
+
+test('dispatcher routes multi-enemy drink through the engine-owned command boundary', () => {
+  const state = activeCombat({ combat: null, player: { ...initialState().player, x: 18, y: 7, hp: 70, mp: 20 }, inventory: ['回春散'] });
+  const result = dispatchCombatCommand(state,
+    { type: 'multi-enemy-drink', encounter: approvedEncounter() }, learned);
+  assert.ok(result);
+  assert.equal(result.mode, 'multi-enemy');
+  assert.equal(result.outcome, 'continue');
+  assert.equal(result.healed, 30);
+  assert.equal(result.damageTaken, 5);
+  assert.equal(result.state.player.hp, 95);
+  assert.equal(result.state.inventory.length, 0);
+  assert.equal(state.player.hp, 70);
+  assert.equal(dispatchCombatCommand(state,
+    { type: 'multi-enemy-drink', encounter: approvedEncounter(), debug: true }, learned), null);
+});
