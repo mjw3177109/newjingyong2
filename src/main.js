@@ -1,7 +1,7 @@
 import {initialState,move,interact,questStatus,equipWeapon,attackDamage,attackName,DEMO_SWORD,discardPotion,sellPotion,usePotion,canRematch,startRematch,canDrinkPotion,canRestAtVillage,restAtVillage} from './engine.js';
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {dispatchCombatCommand} from './combat-command-dispatcher.js';
-import {createMultiEnemyEncounterForState,resolveMultiEnemyEngineGuard} from './multi-enemy-engine-gateway.js';
+import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
 import {createMultiEnemyCombatSave,serializeMultiEnemyCombatSave,parseMultiEnemyCombatSave} from './multi-enemy-combat-save.js';
 import {isApprovedMultiEnemyEncounter} from './multi-enemy-encounter-catalog.js';
 import {saveMultiEnemySession,loadMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
@@ -227,7 +227,7 @@ function multiEnemyAttack(targetId){
 }
 function multiEnemyGuard(){
  if(!multiEnemyEncounter)return;
- const result=resolveMultiEnemyEngineGuard(state,multiEnemyEncounter);
+ const result=dispatchCombatCommand(state,{type:'multi-enemy-guard',encounter:multiEnemyEncounter},techniqueProgression);
  if(!result){toast('当前状态不能防御');return;}
  const previousState=state,previousEncounter=multiEnemyEncounter;
  state=result.state;multiEnemyEncounter=result.outcome==='defeat'?null:result.encounter;
