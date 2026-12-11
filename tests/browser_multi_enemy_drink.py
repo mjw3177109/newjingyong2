@@ -42,7 +42,7 @@ def enter_trial_with_potion(page):
     # Buy one original-demo potion through the real map and NPC interaction.
     canvas = page.locator("#game")
     for _ in range(40):
-        canvas.click(position={"x": 16 * 36 + 18, "y": 9 * 36 + 18})
+        canvas.click(position={"x": 15 * 36 + 18, "y": 9 * 36 + 18})
     page.keyboard.press("e")
     assert "回春散" in page.locator("#dialog").inner_text(), "merchant did not sell a potion"
     close_dialog(page)
