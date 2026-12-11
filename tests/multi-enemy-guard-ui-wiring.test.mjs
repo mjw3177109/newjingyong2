@@ -7,7 +7,7 @@ const main = readFileSync(new URL('../src/main.js', import.meta.url), 'utf8');
 
 test('multi-enemy guard has a dedicated visible control wired to the engine gateway', () => {
   assert.match(html, /id="multi-enemy-guard"/);
-  assert.match(main, /resolveMultiEnemyEngineGuard\(state,multiEnemyEncounter\)/);
+  assert.match(main, /dispatchCombatCommand\(state,\{type:'multi-enemy-guard',encounter:multiEnemyEncounter\}/);
   assert.match(main, /\$\('multi-enemy-guard'\)\.onclick=multiEnemyGuard/);
   assert.match(main, /multiEnemyGuard\(\)[\s\S]*?persistMultiEnemySession\(\)/);
   assert.match(main, /multi-enemy-guard'\)\.disabled=!multiEnemyEncounter/);
