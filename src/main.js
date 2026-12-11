@@ -26,6 +26,7 @@ let bambooSession=loadBambooSession(typeof localStorage==='undefined'?null:local
 let state=initialState();
 // Volatile browser presentation state; enemy identities/stats are engine-approved.
 let multiEnemyEncounter=null;
+let multiEnemyTechniqueMode=false;
 let eventHistory={};
 // Original-demo technique progress is now part of the player's manual save flow.
 let techniqueProgression=createDemoTechniqueProgression();
@@ -212,7 +213,29 @@ function startMultiEnemyTrial(){
  if(bambooSession||multiEnemyEncounter||state.combat||state.dialog){toast('当前状态不能进入群战试炼');return;}
  const encounter=createMultiEnemyEncounterForState(state);
  if(!encounter){toast('请先接取竹影试炼，并靠近试炼入口');return;}
- multiEnemyEncounter=encounter;if(!persistMultiEnemySession()){multiEnemyEncounter=null;toast('群战存档写入失败，未进入试炼');return;}paint();toast('群战试炼开始：点击画面中的敌人选择目标');
+ multiEnemyTechniqueMode=false;multiEnemyEncounter=encounter;if(!persistMultiEnemySession()){multiEnemyEncounter=null;toast('群战存档写入失败，未进入试炼');return;}paint();toast('群战试炼开始：点击画面中的敌人选择目标');
+}
+function multiEnemyTechnique(targetId){
+ if(!multiEnemyEncounter)return;
+ const result=dispatchCombatCommand(state,{type:'multi-enemy-technique',encounter:multiEnemyEncounter,targetId,techniqueId:'bamboo_thrust'},techniqueProgression);
+ if(!result){toast('请先学会竹影点穴，并选择存活目标且确保内力充足');return;}
+ const previousState=state,previousEncounter=multiEnemyEncounter,previousProgression=techniqueProgression;
+ state=result.state;multiEnemyEncounter=result.outcome==='victory'||result.outcome==='defeat'?null:result.encounter;
+ techniqueProgression=result.progression;
+ if(!persistMultiEnemySession()){
+  state=previousState;multiEnemyEncounter=previousEncounter;techniqueProgression=previousProgression;
+  toast('武功状态未能安全保存，本次施展已取消');return;
+ }
+ multiEnemyTechniqueMode=false;paint();
+ if(result.outcome==='victory')toast('竹影点穴制胜！试炼胜利');
+ else if(result.outcome==='defeat')toast('招式已施展，但试炼失败并返回村口');
+ else toast(`竹影点穴命中 ${targetId}，造成 ${result.damageDealt} 点伤害，消耗 ${result.mpCost} 内力`);
+}
+function toggleMultiEnemyTechniqueMode(){
+ if(!multiEnemyEncounter){toast('当前没有群战遭遇');return;}
+ if(!techniqueProgression.learned.includes('bamboo_thrust')){toast('请先向竹隐老人学习竹影点穴');return;}
+ multiEnemyTechniqueMode=!multiEnemyTechniqueMode;paint();
+ toast(multiEnemyTechniqueMode?'武功模式已开启：点击一名存活敌人施展竹影点穴':'已退出武功模式');
 }
 function multiEnemyAttack(targetId){
  if(!multiEnemyEncounter)return;
@@ -281,7 +304,7 @@ canvas.addEventListener('click', event => {
   const x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
   const targets=[{id:'raider_a',x:650,y:118},{id:'scout',x:760,y:118}];
   const target=targets.find(t=>Math.hypot(x-t.x,y-t.y)<=43);
-  if(target)multiEnemyAttack(target.id);else toast('请点击右侧敌人进行目标选择');return;
+  if(target){if(multiEnemyTechniqueMode)multiEnemyTechnique(target.id);else multiEnemyAttack(target.id);}else toast('请点击右侧敌人进行目标选择');return;
  }
  if(bambooSession){
   const rect=canvas.getBoundingClientRect();
@@ -408,6 +431,7 @@ for(const a of ['attack','guard','drink','flee'])$(a).onclick=()=>combatAction(a
 $('multi-enemy-guard').onclick=multiEnemyGuard;
 $('multi-enemy-drink').onclick=multiEnemyDrink;
 $('multi-enemy-flee').onclick=multiEnemyFlee;
+$('multi-enemy-technique').onclick=toggleMultiEnemyTechniqueMode;
 $('start-multi-enemy').onclick=startMultiEnemyTrial;
 for(const b of document.querySelectorAll('[data-direction]')) b.onclick=()=>{const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.direction];doMove(...d);};
 function poly(points,fill){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -442,6 +466,8 @@ function paint(){
  $('multi-enemy-guard').disabled=!multiEnemyEncounter||Boolean(bambooSession);
  $('multi-enemy-drink').disabled=!multiEnemyEncounter||Boolean(bambooSession)||!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp;
  $('multi-enemy-flee').disabled=!multiEnemyEncounter||Boolean(bambooSession);
+ $('multi-enemy-technique').disabled=!multiEnemyEncounter||Boolean(bambooSession)||!techniqueProgression.learned.includes('bamboo_thrust')||state.player.mp<8;
+ $('multi-enemy-technique').textContent=multiEnemyTechniqueMode?'取消武功模式（点敌人施展）':'群战武功：竹影点穴';
  if(bambooSession){
   drawBambooPass(ctx,bambooSession,canvas.width,canvas.height);
   $('dialog').classList.add('hidden');$('combat').classList.add('hidden');
