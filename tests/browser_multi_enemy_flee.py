@@ -104,16 +104,26 @@ def main():
             # removeItem succeeds but the immediate verification read fails once.
             # The storage helper must restore the previous serialized session.
             page.evaluate("""(key) => {
-                const original = Storage.prototype.getItem;
+                const originalGet = Storage.prototype.getItem;
+                const originalRemove = Storage.prototype.removeItem;
+                let removed = false;
                 let failOnce = true;
+                Storage.prototype.removeItem = function (name) {
+                    const result = originalRemove.call(this, name);
+                    if (name === key) removed = true;
+                    return result;
+                };
                 Storage.prototype.getItem = function (name) {
-                    if (name === key && failOnce) {
+                    if (name === key && removed && failOnce) {
                         failOnce = false;
                         throw new DOMException("injected read-back failure", "SecurityError");
                     }
-                    return original.call(this, name);
+                    return originalGet.call(this, name);
                 };
-                window.__restoreRead = () => { Storage.prototype.getItem = original; };
+                window.__restoreRead = () => {
+                    Storage.prototype.getItem = originalGet;
+                    Storage.prototype.removeItem = originalRemove;
+                };
             }""", SESSION_KEY)
             flee.click()
             assert "撤离已取消" in page.locator("#toast").inner_text()
