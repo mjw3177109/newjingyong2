@@ -36,7 +36,7 @@ test('area gateway applies all target hits, charges MP once and runs one enemy p
 
 test('area gateway skips enemy phase when the last enemy is defeated', () => {
   const solo = createMultiEnemyEncounter([
-    { id: 'raider_a', name: '竹林试炼甲', hp: 1, maxHp: 100, attack: 99 }
+    { id: 'raider_a', name: '竹林试炼甲', hp: 1, maxHp: 100, attack: 2 }
   ]);
   const result = resolveMultiEnemyEngineAreaTechnique(state(), solo, 'all-living', 'bamboo_thrust', learned);
   assert.ok(result);
