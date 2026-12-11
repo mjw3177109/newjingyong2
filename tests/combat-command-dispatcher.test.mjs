@@ -88,3 +88,19 @@ test('malformed or unknown commands are rejected without mutating the input', ()
 test('commands outside combat are rejected', () => {
   assert.equal(dispatchCombatCommand(initialState(), { type: 'action', action: 'attack' }, learned), null);
 });
+
+
+test('dispatcher routes multi-enemy guard through the engine-owned command boundary', () => {
+  const state = activeCombat({ combat: null });
+  const encounter = approvedEncounter();
+  const result = dispatchCombatCommand(state,
+    { type: 'multi-enemy-guard', encounter }, learned);
+  assert.ok(result);
+  assert.equal(result.mode, 'multi-enemy');
+  assert.equal(result.outcome, 'continue');
+  assert.ok(result.playerHp === undefined || result.state.player.hp < 100);
+  assert.equal(result.progression, learned);
+  assert.equal(state.player.hp, 100, 'input snapshot remains immutable');
+  assert.equal(dispatchCombatCommand(state,
+    { type: 'multi-enemy-guard', encounter, debug: true }, learned), null);
+});
