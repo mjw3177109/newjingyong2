@@ -440,7 +440,8 @@ function paint(){
  // A restored active session must not offer a second entry action.
  $('start-multi-enemy').disabled=Boolean(bambooSession||multiEnemyEncounter||state.combat||state.dialog);
  $('multi-enemy-guard').disabled=!multiEnemyEncounter||Boolean(bambooSession);
- $('multi-enemy-drink').disabled=!multiEnemyEncounter||Boolean(bambooSession)||!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp;\n $('multi-enemy-flee').disabled=!multiEnemyEncounter||Boolean(bambooSession);
+ $('multi-enemy-drink').disabled=!multiEnemyEncounter||Boolean(bambooSession)||!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp;
+ $('multi-enemy-flee').disabled=!multiEnemyEncounter||Boolean(bambooSession);
  if(bambooSession){
   drawBambooPass(ctx,bambooSession,canvas.width,canvas.height);
   $('dialog').classList.add('hidden');$('combat').classList.add('hidden');
