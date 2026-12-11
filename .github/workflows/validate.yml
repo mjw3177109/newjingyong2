@@ -42,6 +42,8 @@ jobs:
         run: python tests/browser_multi_enemy_guard.py
       - name: Exercise real multi-enemy potion, persistence rollback and refresh
         run: python tests/browser_multi_enemy_drink.py
+      - name: Exercise real multi-enemy retreat, storage rollback and refresh
+        run: python tests/browser_multi_enemy_flee.py
       - name: Upload original-demo browser screenshot
         if: always()
         uses: actions/upload-artifact@v4
