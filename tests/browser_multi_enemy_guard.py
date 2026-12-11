@@ -84,6 +84,28 @@ def main():
             before_combat, before_checkpoint = read_session(page)
             before_hp = before_checkpoint["game"]["player"]["hp"]
 
+            # Fault-inject the browser storage boundary before a successful turn.
+            # A rejected write must leave both the last durable session and live UI
+            # state untouched; then restore the native method and retry normally.
+            page.evaluate("""(key) => {
+                const original = Storage.prototype.setItem;
+                Storage.prototype.setItem = function (name, value) {
+                    if (name === key) throw new DOMException("injected quota failure", "QuotaExceededError");
+                    return original.call(this, name, value);
+                };
+                window.__restoreStorageWrite = () => { Storage.prototype.setItem = original; };
+            }""", SESSION_KEY)
+            guard.click()
+            failed_toast = page.locator("#toast").inner_text()
+            assert "防御状态未能安全保存" in failed_toast, (
+                f"failed persistence was not reported safely: {failed_toast!r}"
+            )
+            failed_combat, failed_checkpoint = read_session(page)
+            assert failed_combat == before_combat, "failed write changed durable encounter"
+            assert failed_checkpoint == before_checkpoint, "failed write changed durable checkpoint"
+            assert guard.is_enabled(), "failed write left the guard control locked"
+            page.evaluate("window.__restoreStorageWrite()")
+
             guard.click()
             toast = page.locator("#toast").inner_text()
             assert "防御成功" in toast, f"guard action did not complete: {toast!r}"
