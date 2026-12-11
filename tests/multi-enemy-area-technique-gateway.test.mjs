@@ -13,7 +13,7 @@ const state = () => {
 };
 const encounter = () => createMultiEnemyEncounter([
   { id: 'raider_a', name: '竹林试炼甲', hp: 20, maxHp: 100, attack: 2 },
-  { id: 'scout', name: '山道斥候', hp: 100, maxHp: 100, attack: 3 }
+  { id: 'scout', name: '山道斥候', hp: 20, maxHp: 20, attack: 3 }
 ]);
 const learned = learnDemoTechnique(createDemoTechniqueProgression(), 'bamboo_thrust');
 
@@ -25,7 +25,7 @@ test('area gateway applies all target hits, charges MP once and runs one enemy p
   assert.equal(result.mpCost, 8);
   assert.equal(result.state.player.mp, 12);
   assert.deepEqual(result.hits.map(hit => hit.damage), [16, 16]);
-  assert.deepEqual(result.encounter.enemies.map(enemy => enemy.hp), [4, 84]);
+  assert.deepEqual(result.encounter.enemies.map(enemy => enemy.hp), [4, 4]);
   assert.equal(result.damageTaken, 5);
   assert.equal(result.state.player.hp, 95);
   assert.equal(result.encounter.round, 2);
