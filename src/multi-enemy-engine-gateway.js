@@ -136,3 +136,21 @@ export function resolveMultiEnemyEngineGuard(state, encounter) {
     damageTaken: turn.damageTaken, outcome: turn.outcome
   });
 }
+
+
+// Retreat is a terminal, non-turn action: it never runs enemy retaliation.
+// The browser must successfully clear the session before committing this result.
+export function resolveMultiEnemyEngineFlee(state, encounter) {
+  if (!state || typeof state !== 'object' || state.combat !== null ||
+      state.dialog !== '' || !['active', 'completed'].includes(state.quest) ||
+      !isApprovedMultiEnemyEncounter(encounter)) return null;
+  const gate = state.quest === 'active' ? ACTORS.bandit : ACTORS.elder;
+  const distance = Math.abs(state.player?.x - gate.x) + Math.abs(state.player?.y - gate.y);
+  if (distance !== 1) return null;
+  const validated = parseSave(JSON.stringify(state));
+  if (!validated || validated.combat !== null || validated.dialog !== '') return null;
+  const next = structuredClone(validated);
+  next.journal.unshift('已主动撤离群战试炼，未触发敌方反击。');
+  next.journal = next.journal.slice(0, 6);
+  return Object.freeze({ state: next, encounter: null, save: null, damageTaken: 0, outcome: 'fled' });
+}
