@@ -60,3 +60,38 @@ export function createMultiEnemyEncounterForState(state) {
   if (!validated || validated.combat !== null || validated.dialog !== '') return null;
   return createApprovedDemoEncounter();
 }
+
+// Engine-owned guard action for the approved multi-enemy demo encounter.
+// The UI supplies no mitigation amount; the enemy-phase rule owns it.
+export function resolveMultiEnemyEngineGuard(state, encounter) {
+  if (!state || typeof state !== 'object' || state.combat !== null ||
+      state.dialog !== '' || !['active', 'completed'].includes(state.quest) ||
+      !isApprovedMultiEnemyEncounter(encounter)) return null;
+  const gate = state.quest === 'active' ? ACTORS.bandit : ACTORS.elder;
+  const distance = Math.abs(state.player?.x - gate.x) + Math.abs(state.player?.y - gate.y);
+  if (distance !== 1) return null;
+  const validated = parseSave(JSON.stringify(state));
+  if (!validated || validated.combat !== null || validated.dialog !== '') return null;
+  const turn = resolveMultiEnemyPlayerTurn(
+    { encounter, playerHp: validated.player.hp },
+    { type: 'guard' }
+  );
+  if (!turn) return null;
+  const next = structuredClone(validated);
+  next.player.hp = turn.playerHp;
+  if (turn.outcome === 'defeat') {
+    next.player.hp = 50;
+    next.player.x = 5;
+    next.player.y = 8;
+    next.journal.unshift('多敌人试炼失败，返回村口并恢复至 50 点气血。');
+    next.journal = next.journal.slice(0, 6);
+  }
+  const save = turn.outcome === 'defeat'
+    ? null
+    : createMultiEnemyCombatSave(next.player.hp, turn.encounter);
+  if (turn.outcome !== 'defeat' && !save) return null;
+  return Object.freeze({
+    state: next, encounter: turn.encounter, save,
+    damageTaken: turn.damageTaken, outcome: turn.outcome
+  });
+}
