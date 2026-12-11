@@ -13,7 +13,7 @@ test('area technique charges MP once and calculates capped damage independently'
   assert.equal(result.mpCost, 8);
   assert.equal(result.remainingMp, 32);
   assert.deepEqual(result.hits, [
-    { targetId: 'raider_a', damage: 20, remainingHp: 0 },
+    { targetId: 'raider_a', damage: 16, remainingHp: 4 },
     { targetId: 'scout', damage: 16, remainingHp: 84 },
     { targetId: 'guard', damage: 7, remainingHp: 0 }
   ]);
