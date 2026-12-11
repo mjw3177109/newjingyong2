@@ -154,3 +154,12 @@
 - 群战服药由统一 `dispatchCombatCommand` 进入，不接受 UI 提交治疗量；存档失败时 UI 恢复操作前内存状态。
 - 新增 Node 测试覆盖正常治疗、上限截断、无药/满血拒绝、非法遭遇/位置拒绝、输入快照不可变及命令字段白名单。
 - 以上名称、药品、治疗值、敌方回合规则均为原创演示，不来自 `jin.swf`，不得计入原作机制复刻率。原作已语义核实剧情事件仍为 **0**。
+
+
+## 2026-12-11 群战撤离 Chromium 故障注入验收（原创试玩，非原作语义）
+
+- PR #10 的提交 `f42f3110419b75e6385978131f94e0efffbb7458` 对应 Push Actions [#48791258645](https://github.com/mjw3177109/newjingyong2/actions/runs/48791258645) 与 Pull Request Actions [#48791275109](https://github.com/mjw3177109/newjingyong2/actions/runs/48791275109)，两次均为 `completed/success`。
+- 两次运行的四个 Job 均成功：`html5-tests`、`browser-smoke`、`ffdec-java8-probe`、`swf-inventory`。浏览器 Job 明确执行步骤 `Exercise real multi-enemy retreat, storage rollback and refresh` 并成功。
+- 专属 Chromium 脚本 `tests/browser_multi_enemy_flee.py` 覆盖：`Storage.removeItem` 抛错、删除成功后读回抛错并恢复旧序列化 session、正常撤离后 session 清除、刷新后不复活；同时检查撤离失败时旧 combatSave/checkpoint 保持一致。
+- FFDec Java 8 Job 本轮实际运行原始 SWF 的私有临时导出步骤并成功；SWF Inventory Job 完成 IF 6607 结构探针、Push 操作数类型/前驱结构、偏移一致性及相关脱敏检查。以上只证明工具执行和结构检查通过，不证明 IF 6607 条件栈或真假分支语义。
+- 本轮新增浏览器验收仅针对原创 HTML5 演示撤离与本机 session 存储事务，不代表原作 SWF 撤退机制。原作已语义核实剧情事件仍为 **0**，不得映射为原作剧情或计入原作复刻率。
