@@ -213,7 +213,7 @@ function startMultiEnemyTrial(){
  if(bambooSession||multiEnemyEncounter||state.combat||state.dialog){toast('当前状态不能进入群战试炼');return;}
  const encounter=createMultiEnemyEncounterForState(state);
  if(!encounter){toast('请先接取竹影试炼，并靠近试炼入口');return;}
- multiEnemyEncounter=encounter;if(!persistMultiEnemySession()){multiEnemyEncounter=null;toast('群战存档写入失败，未进入试炼');return;}paint();toast('群战试炼开始：点击画面中的敌人选择目标');
+ multiEnemyTechniqueMode=false;multiEnemyEncounter=encounter;if(!persistMultiEnemySession()){multiEnemyEncounter=null;toast('群战存档写入失败，未进入试炼');return;}paint();toast('群战试炼开始：点击画面中的敌人选择目标');
 }
 function multiEnemyTechnique(targetId){
  if(!multiEnemyEncounter)return;
