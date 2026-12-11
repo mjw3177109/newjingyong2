@@ -120,4 +120,13 @@ test('dispatcher routes multi-enemy drink through the engine-owned command bound
   assert.equal(state.player.hp, 70);
   assert.equal(dispatchCombatCommand(state,
     { type: 'multi-enemy-drink', encounter: approvedEncounter(), debug: true }, learned), null);
+  assert.equal(dispatchCombatCommand(state,
+    { type: 'multi-enemy-drink', encounter: approvedEncounter() }, null)?.progression, null);
+  assert.equal(dispatchCombatCommand(activeCombat(), 
+    { type: 'multi-enemy-drink', encounter: approvedEncounter() }, learned), null,
+    'multi-enemy drink cannot overlap a legacy single-enemy combat');
+  const noPotion = { ...state, inventory: [] };
+  assert.equal(dispatchCombatCommand(noPotion,
+    { type: 'multi-enemy-drink', encounter: approvedEncounter() }, learned), null,
+    'the dispatcher must preserve the gateway inventory gate');
 });
