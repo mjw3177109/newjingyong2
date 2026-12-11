@@ -1,27 +1,27 @@
-# 多敌人战斗动作契约 V1（实施前规格）
+# 多敌人战斗动作契约 V1（实施状态复核）
 
-状态：**设计规格，尚未实现；不计入已完成玩法。**
-
-本文件根据开发分支当前源码核对形成。当前多敌人引擎网关只暴露普通攻击入口；正式单敌人引擎已有 `attack / guard / drink / flee` 四种动作。不得把单敌人能力描述为多敌人已支持。
+状态：**攻击与防御已接入引擎网关；服药与撤退尚未接入。** 本文件根据当前开发分支源码核对，不能把未实现动作计入已完成玩法。
 
 ## 已核对的源码事实
 
-- `src/engine.js`：`battleTurn(state, action)` 接受 `attack`、`guard`、`drink`、`flee`；药品为原创演示物品，恢复量受玩家 HP 上限约束。
-- `src/multi-enemy-engine-gateway.js`：当前只导出 `resolveMultiEnemyEngineAttack(state, encounter, targetId)` 与遭遇创建入口；攻击伤害由已校验的引擎状态计算，遭遇必须通过批准目录校验。
-- `src/multi-enemy-combat-controller.js`：当前 `resolveMultiEnemyPlayerTurn(snapshot, command)` 仅接受 `{ targetId, damage }`，随后执行敌方阶段并推进回合。
-- `src/multi-enemy-enemy-phase.js`：敌方阶段按计划队列结算攻击；当前没有防御减伤参数。
-- `src/multi-enemy-combat-save.js`：战斗存档是独立版本化 envelope，保存 `playerHp` 与批准遭遇；普通 checkpoint 仍由原引擎解析。
+- `src/engine.js`：正式单敌人引擎接受 `attack / guard / drink / flee`；药品恢复量受玩家 HP 上限约束。
+- `src/multi-enemy-engine-gateway.js`：已导出 `resolveMultiEnemyEngineAttack`、`resolveMultiEnemyEngineGuard` 和遭遇创建入口。网关先用生产 `parseSave` 校验玩家状态，再校验批准遭遇与入口位置；攻击伤害由 `attackDamage(validated)` 计算，防御减伤由敌方阶段内部计算。
+- `src/multi-enemy-combat-controller.js`：`resolveMultiEnemyPlayerTurn(snapshot, command)` 当前接受两类精确命令：内部攻击命令 `{ targetId, damage }` 与防御命令 `{ type: 'guard' }`。攻击伤害字段只供受信任的引擎网关调用；不得由 UI 或 DOM 传入。
+- `src/multi-enemy-enemy-phase.js`：敌方阶段按计划队列结算；防御时每次来袭伤害按 `ceil(damage / 2)` 计算。
+- `src/multi-enemy-combat-save.js`：群战存档是独立版本化 envelope，保存 `playerHp` 与批准遭遇；普通 checkpoint 仍由原引擎解析。
+- `tests/multi-enemy-combat-controller.test.mjs` 与 `tests/multi-enemy-engine-gateway.test.mjs` 已有防御回合、减伤、回合推进、战败恢复与伪造遭遇拒绝的 Node 测试。
+- `tests/browser_multi_enemy.py` 当前验证真实 UI 的目标选择、独立 HP、敌方反击、刷新恢复及胜利清理；**尚未覆盖防御按钮、玩家战败后的刷新生命周期或存储清理故障注入**。
 
-## 统一命令信封（拟议）
+## 统一命令边界
 
 所有 UI 输入必须经过引擎网关。UI 不得提交伤害、治疗量、敌人攻击力、敌人身份或资源余额。
 
-| action | 允许字段 | 规则 |
+| action | 状态 | 规则 |
 | --- | --- | --- |
-| `attack` | `type, targetId` | 目标必须属于当前批准遭遇且存活；伤害由引擎从装备/玩家状态计算。 |
-| `guard` | `type` | 本玩家回合进入防御；敌方阶段对本回合入队攻击应用引擎定义的减伤规则，然后清除防御状态。 |
-| `drink` | `type, itemId` | 只接受白名单消耗品；引擎检查库存、HP 缺口及数量上限，计算治疗量并扣除物品，再执行敌方阶段。 |
-| `flee` | `type` | 通过引擎门禁后结束遭遇，不执行敌方反击；清理群战会话，保留普通 checkpoint。 |
+| `attack` | 已接入 | UI 仅给目标 ID；网关从已验证玩家状态计算伤害。 |
+| `guard` | 已接入 | UI 不传减伤数值；敌方阶段内部按规则减伤并推进回合。 |
+| `drink` | 未接入 | 需校验白名单消耗品、库存、HP 缺口与数量，再执行敌方阶段。 |
+| `flee` | 未接入 | 需通过引擎门禁结束遭遇，不触发反击，并可靠清理群战会话。 |
 
 ## 必须保持的不变量
 
@@ -35,12 +35,12 @@
 
 ## 下一步最小实现顺序
 
-1. 扩展敌方阶段，使其接收引擎内部生成的防御修正；不接受 UI 传入数值。
-2. 为 controller 增加精确字段校验的 `guard` 分支及单回合测试。
-3. 网关接入 guard，并增加 Chromium 真实按钮/刷新验收。
-4. 再接入 drink（先验证库存与治疗上限），最后接入 flee 与会话清理失败路径。
-5. 每个动作分别覆盖无效输入、敌人胜利、玩家战败、存档往返及旧单敌人存档兼容。
+1. 为已接入的 `guard` 增加真实 Chromium 按钮路径验收，检查减伤、回合推进和刷新恢复。
+2. 补充真实 Chromium 玩家战败 E2E：通过测试专用、受 schema 验证的低 HP 检查点触发真实敌方回合，断言恢复位置/HP、会话清除及刷新不复活；不得暴露生产调试入口。
+3. 接入 `drink`：验证库存、治疗上限、扣除一次及恰好一次敌方阶段。
+4. 接入 `flee`：验证无反击、遭遇退出、会话清理与清理失败回滚。
+5. 每个动作分别覆盖无效输入、胜利、战败、存档往返及旧单敌人存档兼容。
 
 ## 数据与版权边界
 
-本规格中的动作类型来自当前原创 HTML5 引擎源码，不是对 `jin.swf` 原作机制的语义认定。敌人、名称、数值、治疗物品和恢复规则均为原创试玩数据。原作剧情事件当前仍为 0 条已语义核实记录；本文件不增加该数量。未经确认改编与商业发行权利，不发布含第三方受保护剧情的商业成品。
+本契约中的动作类型、减伤规则、敌人、名称和数值均来自当前原创 HTML5 演示引擎源码，不是对 `jin.swf` 原作机制的语义认定。原作剧情事件当前仍为 0 条已语义核实记录；本文件不增加该数量。未经确认改编与商业发行权利，不发布含第三方受保护剧情的商业成品。
