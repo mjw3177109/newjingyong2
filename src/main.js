@@ -1,7 +1,7 @@
 import {initialState,move,interact,questStatus,equipWeapon,attackDamage,attackName,DEMO_SWORD,discardPotion,sellPotion,usePotion,canRematch,startRematch,canDrinkPotion,canRestAtVillage,restAtVillage} from './engine.js';
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {dispatchCombatCommand} from './combat-command-dispatcher.js';
-import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
+import {createMultiEnemyEncounterForState,resolveMultiEnemyEngineGuard} from './multi-enemy-engine-gateway.js';
 import {createMultiEnemyCombatSave,serializeMultiEnemyCombatSave,parseMultiEnemyCombatSave} from './multi-enemy-combat-save.js';
 import {isApprovedMultiEnemyEncounter} from './multi-enemy-encounter-catalog.js';
 import {saveMultiEnemySession,loadMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
@@ -225,6 +225,20 @@ function multiEnemyAttack(targetId){
  paint();
  if(result.outcome==='victory')toast('试炼胜利！');else if(result.outcome==='defeat')toast('试炼失败，已返回村口');else toast(`攻击命中；受到反击 ${result.damageTaken} 点`);
 }
+function multiEnemyGuard(){
+ if(!multiEnemyEncounter)return;
+ const result=resolveMultiEnemyEngineGuard(state,multiEnemyEncounter);
+ if(!result){toast('当前状态不能防御');return;}
+ const previousState=state,previousEncounter=multiEnemyEncounter;
+ state=result.state;multiEnemyEncounter=result.outcome==='defeat'?null:result.encounter;
+ if(!persistMultiEnemySession()){
+  state=previousState;multiEnemyEncounter=previousEncounter;
+  toast('防御状态未能安全保存，本次防御已取消');return;
+ }
+ paint();
+ if(result.outcome==='defeat')toast('防御后仍被击败，已返回村口');
+ else toast(`防御成功；本轮受到 ${result.damageTaken} 点伤害`);
+}
 function techniqueAction(){
  if(bambooSession)return;
  commitCombatResult(dispatchCombatCommand(state,{type:'technique',techniqueId:'bamboo_thrust'},techniqueProgression));
@@ -364,7 +378,7 @@ $('equip-weapon').onclick=()=>{if(!bambooSession)update(equipWeapon(state));};
 $('discard-potion').onclick=()=>{if(!bambooSession)update(discardPotion(state));};
 $('sell-potion').onclick=()=>{if(!bambooSession)update(sellPotion(state));};
 $('use-potion').onclick=()=>{if(!bambooSession)update(usePotion(state));};
-for(const a of ['attack','guard','drink','flee'])$(a).onclick=()=>combatAction(a);
+for(const a of ['attack','guard','drink','flee'])$(a).onclick=()=>combatAction(a);\n$('multi-enemy-guard').onclick=multiEnemyGuard;
 $('start-multi-enemy').onclick=startMultiEnemyTrial;
 for(const b of document.querySelectorAll('[data-direction]')) b.onclick=()=>{const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.direction];doMove(...d);};
 function poly(points,fill){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -395,7 +409,7 @@ function actor(id,x,y,size=55){const im=images[id],X=x*TILE+TILE/2,Y=y*TILE+TILE
 function paint(){
  // Keep the entry control in sync with the authoritative in-memory encounter.
  // A restored active session must not offer a second entry action.
- $('start-multi-enemy').disabled=Boolean(bambooSession||multiEnemyEncounter||state.combat||state.dialog);
+ $('start-multi-enemy').disabled=Boolean(bambooSession||multiEnemyEncounter||state.combat||state.dialog);\n $('multi-enemy-guard').disabled=!multiEnemyEncounter||Boolean(bambooSession);
  if(bambooSession){
   drawBambooPass(ctx,bambooSession,canvas.width,canvas.height);
   $('dialog').classList.add('hidden');$('combat').classList.add('hidden');
