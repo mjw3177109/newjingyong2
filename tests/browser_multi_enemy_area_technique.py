@@ -47,12 +47,8 @@ def enter_learned_trial(page):
     advance_to_objective(page)
     page.keyboard.press("e")
     close_dialog(page)
-    advance_to_objective(page)
-    page.keyboard.press("e")
-    close_dialog(page)
-    advance_to_objective(page)
     learn = page.locator("#learn-technique")
-    assert learn.is_enabled(), "technique learning should be available"
+    assert learn.is_enabled(), "technique learning should be available beside the elder"
     learn.click()
     assert "已学会竹影点穴" in page.locator("#toast").inner_text()
     advance_to_objective(page)
