@@ -34,4 +34,7 @@ test('world session rejects malformed per-region state and non-cloneable data wi
  const bad=base();bad.player.callback=()=>{};
  assert.doesNotThrow(()=>createWorldSession(world,bad));
  assert.equal(createWorldSession(world,bad),null);
+ const badRegion=base();badRegion.regionStates={'bamboo-pass':{npcs:{callback:()=>{}}}};
+ assert.doesNotThrow(()=>createWorldSession(world,badRegion));
+ assert.equal(createWorldSession(world,badRegion),null);
 });
