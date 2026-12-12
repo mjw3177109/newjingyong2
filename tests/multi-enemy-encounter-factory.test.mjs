@@ -8,11 +8,11 @@ function atGate(overrides = {}) {
   return { ...initialState(), quest: 'active', player: { ...initialState().player, x: 18, y: 7 }, ...overrides };
 }
 
-test('engine creates the approved demo encounter at the active trial gate', () => {
+test('engine creates the approved three-member demo encounter at the active trial gate', () => {
   const encounter = createMultiEnemyEncounterForState(atGate());
   assert.ok(encounter);
   assert.equal(isApprovedMultiEnemyEncounter(encounter), true);
-  assert.deepEqual(encounter.enemies.map(enemy => enemy.id), ['raider_a', 'scout']);
+  assert.deepEqual(encounter.enemies.map(enemy => enemy.id), ['raider_a', 'scout', 'archer']);
 });
 
 test('engine encounter creation rejects wrong quest, distance, dialogue and legacy combat', () => {
