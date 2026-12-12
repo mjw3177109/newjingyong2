@@ -50,3 +50,34 @@
 5. 未确认改编及商业发行权利前，不发布含第三方受保护剧情的商业成品。
 
 本检查点只记录本次可直接复核的仓库与 CI 状态，不将原创试玩完成度计入原作剧情复刻率。
+
+
+## 2026-12-11 22:xx UTC：后续分支状态更正（覆盖上文的历史快照，不改写历史）
+
+本节是后续复核的增量更正。文档前半部分记录的是浏览器 PR #12 检查点当时的状态；不能再将其当作仓库当前状态。
+
+### 当前仓库事实
+- 当前 main HEAD：`f960b9a7405faca04ca313606ab1b236d85ed4bf`，本轮未修改。
+- 当前开放 PR：#1–#16，共 16 个，全部保持 Draft；#13 是本检查点文档分支，#14–#16 是后续范围武功增量。
+- PR #16：`feat/multi-enemy-area-technique-gateway-v1` → `feat/multi-enemy-area-technique-resolution-v1`，head `7179081802354f8b43489f3f0d7792b8c2e97ca9`。
+- PR #16 的 Push #48878711099 与 PR #48878718643 均 completed/success；此前提交 `85bb9004` 的两次 CI 失败仍保留为历史记录，不以最终成功覆盖。
+- 本次分支列表包含 `docs/technique-browser-ci-checkpoint-20261211`（本文件分支）、范围目标、计算、Gateway 三条分支，以及原单目标浏览器分支。
+
+### 范围武功当前实现边界（按 Gateway 分支源码复核）
+- `src/multi-enemy-area-targets.js`：提供 `all-living` 与 `frontline` 两种引擎目标策略。
+- `src/multi-enemy-area-technique.js`：逐目标计算伤害与一次 MP 扣除。
+- `src/multi-enemy-area-technique-gateway.js`：组合目标策略、招式学习校验、多目标命中、敌方阶段及胜负结算。
+- `src/combat-command-dispatcher.js`：已接入严格字段白名单命令 `multi-enemy-area-technique`。
+- **但 `src/main.js` 尚未调用该范围命令**；目前 Canvas 点击路径仍在单目标模式下调用 `multiEnemyTechnique(target.id)`，命令类型为 `multi-enemy-technique`。HTML 也只有单目标群战武功按钮。
+- 因此：范围武功引擎与 Dispatcher 已有 Node 测试；范围武功浏览器 UI、Canvas 范围预览、Chromium 多目标施展与刷新恢复仍未完成。不得把 PR #16 的 Chromium 绿色误读为范围武功浏览器端到端通过；该 Job 验证的是工作流中已有的浏览器冒烟覆盖。
+
+### SWF / FFDec 证据边界
+- main Git tree 本轮再次确认 `jin.swf` blob SHA 为 `7ac95c272a71c06a86dc7dc772c647a0d1410f60`，`FFDec/ffdec.jar` blob SHA 为 `1cdf7c93c0c008e55cd94cc3bce39d7be0a82424`。本轮 GitHub 文本接口不支持读取这两个二进制内容；未重新计算文件 SHA-256，也未在本轮本地运行 FFDec。
+- PR #16 的 Push/PR Actions 均显示 FFDec Java 8 与 SWF Inventory Job 成功，证明 CI 对应步骤通过，不代表剧情语义已复核。
+- main 的 Git tree 中本轮未找到 `docs/story-audit/README.md`；该审计文件可在 Gateway 开发分支读取。该开发分支表仍记载：已语义核实原作剧情事件 **0**，可映射事件 **0**。
+- IF 6607 的条件栈来源、真假路径副作用、地图/事件/数值语义仍未知。结构统计与匿名语法候选不能计为剧情事件。
+
+### 下一阶段唯一主任务
+在新的集成分支上，把已测试的 `multi-enemy-area-technique` 命令接入 `src/main.js` 和 Canvas UI；增加全体/前排策略入口、命中目标预览、逐敌 HP 与 MP 显示、存储失败回滚，并新增 Chromium 端到端用例。完成前，范围武功只算引擎能力，不算浏览器可玩功能。
+
+本更正只修订本检查点文档，不修改 main、不合并 PR，也不更改其他仓库或定时任务。
