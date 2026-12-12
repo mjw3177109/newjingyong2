@@ -138,7 +138,7 @@ def main():
 
             # Finish the scout, then the rear archer; the encounter must remain active
             # until the final frontline enemy is defeated.
-            click_target(page, 760, 118)
+            click_target(page, 835, 118)
             raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
             assert raw is not None, "session cleared before all enemies were defeated"
             current = json.loads(raw)
@@ -156,7 +156,7 @@ def main():
 
             outcome = None
             for _ in range(20):
-                click_target(page, 650, 118)
+                click_target(page, 625, 118)
                 raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
                 if raw is None:
                     outcome = "session-cleared"
