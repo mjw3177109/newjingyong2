@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BAMBOO_PASS} from '../src/bamboo-pass.js';
 import {createRegionWorld} from '../src/region-world.js';
+import {createWorldSession} from '../src/region-world-session.js';
 import {travelWorldSession} from '../src/region-world-travel.js';
 
 const courtyard = () => ({
@@ -53,7 +54,6 @@ test('travel rejects a session that cannot be detached without throwing',()=>{
   assert.equal(travelWorldSession(world,session),null);
 });
 
-
 test('world travel completes a round trip through the declared exits',()=>{
   const world=makeWorld();
   const original={regionId:'bamboo-pass',position:{...BAMBOO_PASS.exit},
@@ -73,4 +73,54 @@ test('world travel completes a round trip through the declared exits',()=>{
   assert.deepEqual(returnState.flags,original.flags);
   assert.equal(original.regionId,'bamboo-pass');
   assert.deepEqual(original.position,BAMBOO_PASS.exit);
+});
+
+test('versioned World Session V1 can travel both ways without changing its schema',()=>{
+  const world=makeWorld();
+  const original=createWorldSession(world,{
+    regionId:'bamboo-pass',
+    position:{...BAMBOO_PASS.exit},
+    player:{hp:61,mp:17,gold:12},
+    inventory:['herb'],
+    flags:{courtyardVisited:false},
+    regionStates:{
+      'bamboo-pass':{npcs:{keeper:{met:true}},pickups:{herb:{taken:true}}},
+      'stone-courtyard':{npcs:{guide:{met:false}},pickups:{}}
+    }
+  });
+  assert.ok(original);
+  assert.equal(original.schemaVersion,1);
+  assert.equal(original.activeRegionId,'bamboo-pass');
+
+  const courtyardState=travelWorldSession(world,original);
+  assert.ok(courtyardState);
+  assert.equal(courtyardState.schemaVersion,1);
+  assert.equal(courtyardState.activeRegionId,'stone-courtyard');
+  assert.equal(Object.hasOwn(courtyardState,'regionId'),false);
+  assert.deepEqual(courtyardState.position,courtyard().entry);
+  assert.deepEqual(courtyardState.player,original.player);
+  assert.deepEqual(courtyardState.regionStates,original.regionStates);
+
+  const returnState=travelWorldSession(world,{
+    ...courtyardState,
+    position:{...courtyard().exit}
+  });
+  assert.equal(returnState.activeRegionId,'bamboo-pass');
+  assert.deepEqual(returnState.position,BAMBOO_PASS.entry);
+  assert.deepEqual(returnState.player,original.player);
+  assert.deepEqual(returnState.inventory,original.inventory);
+  assert.deepEqual(returnState.flags,original.flags);
+  assert.deepEqual(returnState.regionStates,original.regionStates);
+  assert.equal(original.activeRegionId,'bamboo-pass');
+  assert.deepEqual(original.position,BAMBOO_PASS.exit);
+});
+
+test('versioned world session rejects missing or conflicting active region identity',()=>{
+  const world=makeWorld();
+  const base=createWorldSession(world,{
+    regionId:'bamboo-pass',position:{...BAMBOO_PASS.exit},
+    player:{hp:50},inventory:[],flags:{}
+  });
+  assert.equal(travelWorldSession(world,{...base,activeRegionId:undefined}),null);
+  assert.equal(travelWorldSession(world,{...base,regionId:'stone-courtyard'}),null);
 });
