@@ -52,3 +52,25 @@ test('travel rejects a session that cannot be detached without throwing',()=>{
   assert.doesNotThrow(()=>travelWorldSession(world,session));
   assert.equal(travelWorldSession(world,session),null);
 });
+
+
+test('world travel completes a round trip through the declared exits',()=>{
+  const world=makeWorld();
+  const original={regionId:'bamboo-pass',position:{...BAMBOO_PASS.exit},
+    player:{hp:61,mp:17,gold:12},inventory:['herb'],flags:{courtyardVisited:false}};
+  const courtyardState=travelWorldSession(world,original);
+  assert.equal(courtyardState.regionId,'stone-courtyard');
+  assert.deepEqual(courtyardState.position,{x:1,y:4});
+
+  const returnState=travelWorldSession(world,{
+    ...courtyardState,
+    position:{...courtyard().exit}
+  });
+  assert.equal(returnState.regionId,'bamboo-pass');
+  assert.deepEqual(returnState.position,BAMBOO_PASS.entry);
+  assert.deepEqual(returnState.player,original.player);
+  assert.deepEqual(returnState.inventory,original.inventory);
+  assert.deepEqual(returnState.flags,original.flags);
+  assert.equal(original.regionId,'bamboo-pass');
+  assert.deepEqual(original.position,BAMBOO_PASS.exit);
+});
