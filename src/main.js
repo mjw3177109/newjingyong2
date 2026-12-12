@@ -231,6 +231,25 @@ function multiEnemyTechnique(targetId){
  else if(result.outcome==='defeat')toast('招式已施展，但试炼失败并返回村口');
  else toast(`竹影点穴命中 ${targetId}，造成 ${result.damageDealt} 点伤害，消耗 ${result.mpCost} 内力`);
 }
+function multiEnemyAreaTechnique(policy){
+ if(!multiEnemyEncounter)return;
+ if(!techniqueProgression.learned.includes('bamboo_thrust')){toast('请先学会竹影点穴');return;}
+ const result=dispatchCombatCommand(state,{type:'multi-enemy-area-technique',encounter:multiEnemyEncounter,policy,techniqueId:'bamboo_thrust'},techniqueProgression);
+ if(!result){toast('范围招式无法施展：请检查内力、目标或当前战斗状态');return;}
+ const previousState=state,previousEncounter=multiEnemyEncounter,previousProgression=techniqueProgression;
+ state=result.state;
+ multiEnemyEncounter=result.outcome==='victory'||result.outcome==='defeat'?null:result.encounter;
+ techniqueProgression=result.progression;
+ if(!persistMultiEnemySession()){
+  state=previousState;multiEnemyEncounter=previousEncounter;techniqueProgression=previousProgression;
+  toast('范围武功状态未能安全保存，本次施展已取消');return;
+ }
+ multiEnemyTechniqueMode=false;paint();
+ const hitSummary=(result.hits||[]).map(hit=>`${hit.targetId} -${hit.damage}`).join('、');
+ if(result.outcome==='victory')toast(`范围武功命中 ${result.hits.length} 个目标，试炼胜利！`);
+ else if(result.outcome==='defeat')toast(`范围武功命中：${hitSummary}；试炼失败并返回村口`);
+ else toast(`范围武功命中：${hitSummary}；消耗 ${result.mpCost} 内力，受到反击 ${result.damageTaken} 点`);
+}
 function toggleMultiEnemyTechniqueMode(){
  if(!multiEnemyEncounter){toast('当前没有群战遭遇');return;}
  if(!techniqueProgression.learned.includes('bamboo_thrust')){toast('请先向竹隐老人学习竹影点穴');return;}
@@ -432,6 +451,8 @@ $('multi-enemy-guard').onclick=multiEnemyGuard;
 $('multi-enemy-drink').onclick=multiEnemyDrink;
 $('multi-enemy-flee').onclick=multiEnemyFlee;
 $('multi-enemy-technique').onclick=toggleMultiEnemyTechniqueMode;
+$('multi-enemy-area-all').onclick=()=>multiEnemyAreaTechnique('all-living');
+$('multi-enemy-area-frontline').onclick=()=>multiEnemyAreaTechnique('frontline');
 $('start-multi-enemy').onclick=startMultiEnemyTrial;
 for(const b of document.querySelectorAll('[data-direction]')) b.onclick=()=>{const d={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]}[b.dataset.direction];doMove(...d);};
 function poly(points,fill){ctx.beginPath();ctx.moveTo(...points[0]);for(const p of points.slice(1))ctx.lineTo(...p);ctx.closePath();ctx.fillStyle=fill;ctx.fill();}
@@ -468,6 +489,8 @@ function paint(){
  $('multi-enemy-flee').disabled=!multiEnemyEncounter||Boolean(bambooSession);
  $('multi-enemy-technique').disabled=!multiEnemyEncounter||Boolean(bambooSession)||!techniqueProgression.learned.includes('bamboo_thrust')||state.player.mp<8;
  $('multi-enemy-technique').textContent=multiEnemyTechniqueMode?'取消武功模式（点敌人施展）':'群战武功：竹影点穴';
+ $('multi-enemy-area-all').disabled=!multiEnemyEncounter||Boolean(bambooSession)||!techniqueProgression.learned.includes('bamboo_thrust')||state.player.mp<8;
+ $('multi-enemy-area-frontline').disabled=$('multi-enemy-area-all').disabled;
  if(bambooSession){
   drawBambooPass(ctx,bambooSession,canvas.width,canvas.height);
   $('dialog').classList.add('hidden');$('combat').classList.add('hidden');
