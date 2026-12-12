@@ -46,6 +46,8 @@ jobs:
         run: python tests/browser_multi_enemy_flee.py
       - name: Exercise learned multi-enemy technique, target isolation and refresh
         run: python tests/browser_multi_enemy_technique.py
+      - name: Exercise all-living and frontline area techniques, MP and refresh
+        run: python tests/browser_multi_enemy_area_technique.py
       - name: Upload original-demo browser screenshot
         if: always()
         uses: actions/upload-artifact@v4
