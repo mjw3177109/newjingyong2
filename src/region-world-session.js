@@ -22,14 +22,14 @@ export function createWorldSession(world, input) {
   const regionIds = new Set(world.regions.map(item=>item.id));
   const supplied = input.regionStates ?? {};
   if (Object.keys(supplied).some(id=>!regionIds.has(id))) return null;
-  const regionStates = {};
-  for (const item of world.regions) {
-    const state = supplied[item.id] ?? {};
-    if (!isRecord(state) || (state.npcs !== undefined && !isRecord(state.npcs)) ||
-        (state.pickups !== undefined && !isRecord(state.pickups))) return null;
-    regionStates[item.id] = {npcs:clone(state.npcs ?? {}),pickups:clone(state.pickups ?? {})};
-  }
   try {
+    const regionStates = {};
+    for (const item of world.regions) {
+      const state = supplied[item.id] ?? {};
+      if (!isRecord(state) || (state.npcs !== undefined && !isRecord(state.npcs)) ||
+          (state.pickups !== undefined && !isRecord(state.pickups))) return null;
+      regionStates[item.id] = {npcs:clone(state.npcs ?? {}),pickups:clone(state.pickups ?? {})};
+    }
     return {
       schemaVersion:1,
       activeRegionId:input.regionId,
