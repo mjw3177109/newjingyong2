@@ -67,3 +67,24 @@ test('NPC interaction remains adjacent-only and route may pass around but not th
   const route = shortestRegionRoute(BAMBOO_PASS,{x:1,y:4},{x:10,y:4});
   assert.ok(route.every(p=>key(p)!==key(BAMBOO_PASS.npc)));
 });
+
+
+test('route finder rejects occupied or blocked destinations and blocked starts', () => {
+  assert.equal(shortestRegionRoute(BAMBOO_PASS,{x:1,y:4},BAMBOO_PASS.npc),null);
+  const blockedDestination = BAMBOO_PASS.blocks[0].split(',').map(Number);
+  assert.equal(shortestRegionRoute(BAMBOO_PASS,{x:1,y:4},{x:blockedDestination[0],y:blockedDestination[1]}),null);
+  assert.equal(shortestRegionRoute(BAMBOO_PASS,{x:blockedDestination[0],y:blockedDestination[1]},BAMBOO_PASS.exit),null);
+});
+
+test('returned route is detached from caller-owned endpoints and region data', () => {
+  const start = {...BAMBOO_PASS.entry};
+  const destination = {...BAMBOO_PASS.exit};
+  const before = structuredClone(BAMBOO_PASS);
+  const route = shortestRegionRoute(BAMBOO_PASS,start,destination);
+  assert.ok(route.length > 0);
+  route[0].x = 999;
+  assert.deepEqual(start,BAMBOO_PASS.entry);
+  assert.deepEqual(destination,BAMBOO_PASS.exit);
+  assert.deepEqual(BAMBOO_PASS,before);
+  assert.equal(shortestRegionRoute(BAMBOO_PASS,start,destination).at(-1).x,destination.x);
+});
