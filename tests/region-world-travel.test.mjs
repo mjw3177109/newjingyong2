@@ -45,3 +45,10 @@ test('travel returns a detached snapshot and does not mutate world or session',(
   assert.deepEqual(session.position,BAMBOO_PASS.exit);
   assert.equal(world.regions[1].entry.x,1);
 });
+
+test('travel rejects a session that cannot be detached without throwing',()=>{
+  const world=makeWorld();
+  const session={regionId:'bamboo-pass',position:{...BAMBOO_PASS.exit},unsafe:()=>{}};
+  assert.doesNotThrow(()=>travelWorldSession(world,session));
+  assert.equal(travelWorldSession(world,session),null);
+});
