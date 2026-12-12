@@ -23,7 +23,15 @@ export function travelWorldSession(world, session) {
       destination.position.x !== target.entry.x ||
       destination.position.y !== target.entry.y) return null;
 
-  const next = clone(session);
+  // A session snapshot may contain values that structuredClone cannot copy
+  // (for example, functions). Treat those as invalid input, not a thrown
+  // runtime error that can interrupt the caller's travel transaction.
+  let next;
+  try {
+    next = clone(session);
+  } catch {
+    return null;
+  }
   next.regionId = destination.regionId;
   next.position = {...destination.position};
   return next;
