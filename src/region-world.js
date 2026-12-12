@@ -2,6 +2,13 @@
 import {validateRegion} from './bamboo-pass.js';
 
 const copy = value => JSON.parse(JSON.stringify(value));
+const deepFreeze = value => {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.values(value).forEach(deepFreeze);
+    Object.freeze(value);
+  }
+  return value;
+};
 const same = (a,b) => a?.x === b?.x && a?.y === b?.y;
 
 export function createRegionWorld(regions, links) {
@@ -20,11 +27,10 @@ export function createRegionWorld(regions, links) {
     if (!same(link.at, source.exit) || !same(link.arrive, target.entry)) return null;
     exits.set(link.from, {from:link.from,to:link.to,at:copy(link.at),arrive:copy(link.arrive)});
   }
-  const snapshot = Object.freeze({
-    regions: Object.freeze([...byId.values()].map(region => Object.freeze(region))),
-    links: Object.freeze([...exits.values()].map(link => Object.freeze(link)))
+  return deepFreeze({
+    regions: [...byId.values()],
+    links: [...exits.values()]
   });
-  return snapshot;
 }
 
 export function getWorldRegion(world, regionId) {
