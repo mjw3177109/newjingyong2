@@ -111,10 +111,10 @@ def main():
             before, before_checkpoint = snapshot(page)
             assert before["encounter"]["status"] == "active"
             enemies = {item["id"]: item for item in before["encounter"]["enemies"]}
-            assert set(enemies) == {"raider_a", "scout"}
+            assert set(enemies) == {"raider_a", "scout", "archer"}
 
             # Hit the weaker scout first and prove the other enemy is unchanged.
-            click_target(page, 760, 118)
+            click_target(page, 835, 118)
             after_scout, checkpoint = snapshot(page)
             scout = {item["id"]: item for item in after_scout["encounter"]["enemies"]}
             assert scout["scout"]["hp"] < enemies["scout"]["hp"]
@@ -122,7 +122,7 @@ def main():
             assert checkpoint["game"]["player"]["hp"] < before_checkpoint["game"]["player"]["hp"]
 
             # Hit the raider independently; then reload and verify both HP values.
-            click_target(page, 650, 118)
+            click_target(page, 625, 118)
             after_raider, checkpoint_after = snapshot(page)
             raider = {item["id"]: item for item in after_raider["encounter"]["enemies"]}
             assert raider["raider_a"]["hp"] < scout["raider_a"]["hp"]
@@ -136,9 +136,9 @@ def main():
             assert restored_checkpoint["game"]["player"]["hp"] == expected_player_hp
             assert page.locator("#start-multi-enemy").is_enabled() is False
 
-            # Finish the scout first; the remaining enemy must keep the
-            # encounter active until it too is defeated.
-            click_target(page, 760, 118)
+            # Finish the scout, then the rear archer; the encounter must remain active
+            # until the final frontline enemy is defeated.
+            click_target(page, 835, 118)
             raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
             assert raw is not None, "session cleared before all enemies were defeated"
             current = json.loads(raw)
@@ -148,9 +148,27 @@ def main():
             }
             assert remaining["scout"]["hp"] == 0, "scout was not independently defeated"
 
+            # A single normal strike is not guaranteed to defeat the 36-HP archer.
+            # Prove independent damage first, then continue until its HP reaches zero.
+            archer_hp_before = remaining["archer"]["hp"]
+            click_target(page, 730, 118)
+            raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+            assert raw is not None, "session cleared while raider was still alive"
+            remaining = {item["id"]: item for item in json.loads(json.loads(raw)["combatSave"])["encounter"]["enemies"]}
+            assert 0 < remaining["archer"]["hp"] < archer_hp_before, "rear archer did not take independent damage"
+
+            for _ in range(5):
+                if remaining["archer"]["hp"] == 0:
+                    break
+                click_target(page, 730, 118)
+                raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+                assert raw is not None, "session cleared while raider was still alive"
+                remaining = {item["id"]: item for item in json.loads(json.loads(raw)["combatSave"])["encounter"]["enemies"]}
+            assert remaining["archer"]["hp"] == 0, "rear archer was not independently defeated"
+
             outcome = None
             for _ in range(20):
-                click_target(page, 650, 118)
+                click_target(page, 625, 118)
                 raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
                 if raw is None:
                     outcome = "session-cleared"

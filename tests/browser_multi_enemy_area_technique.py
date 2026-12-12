@@ -42,8 +42,6 @@ def read_session(page):
 
 
 def enter_learned_trial(page):
-    # Accept the authored quest, learn the authored technique, collect the
-    # prerequisite, and reach the approved multi-enemy entry gate.
     advance_to_objective(page)
     page.keyboard.press("e")
     close_dialog(page)
@@ -80,24 +78,22 @@ def main():
 
             before_combat, before_checkpoint = read_session(page)
             before_enemies = {e["id"]: e for e in before_combat["encounter"]["enemies"]}
-            assert set(before_enemies) == {"raider_a", "scout"}
+            assert list(before_enemies) == ["raider_a", "scout", "archer"]
             assert before_checkpoint["game"]["player"]["mp"] == 40
 
-            # All-living must hit each currently living target and charge MP once.
             all_button = page.locator("#multi-enemy-area-all")
             front_button = page.locator("#multi-enemy-area-frontline")
             assert all_button.is_enabled() and front_button.is_enabled()
             all_button.click()
             all_combat, all_checkpoint = read_session(page)
             all_enemies = {e["id"]: e for e in all_combat["encounter"]["enemies"]}
-            assert all_enemies["raider_a"]["hp"] == before_enemies["raider_a"]["hp"] - 16
-            assert all_enemies["scout"]["hp"] == before_enemies["scout"]["hp"] - 16
+            for enemy_id in before_enemies:
+                assert all_enemies[enemy_id]["hp"] == before_enemies[enemy_id]["hp"] - 16
             assert all_checkpoint["game"]["player"]["mp"] == 32, "area cast must charge MP once"
             assert all_checkpoint["game"]["player"]["hp"] < before_checkpoint["game"]["player"]["hp"], (
                 "non-victory area cast should execute the enemy phase"
             )
 
-            # Refresh must restore both per-enemy HP and the single MP deduction.
             expected_hp = {key: value["hp"] for key, value in all_enemies.items()}
             expected_mp = all_checkpoint["game"]["player"]["mp"]
             page.reload(wait_until="networkidle")
@@ -106,15 +102,16 @@ def main():
             assert restored_hp == expected_hp
             assert restored_checkpoint["game"]["player"]["mp"] == expected_mp
 
-            # The current approved demo roster has only two enemies. Therefore
-            # frontline currently selects the same two living targets as all-living;
-            # this test checks the route works but does NOT claim rearline exclusion.
+            # With a three-member ordered roster, frontline must leave the rear archer untouched.
             assert front_button.is_enabled()
             front_button.click()
             front_combat, front_checkpoint = read_session(page)
             front_enemies = {e["id"]: e for e in front_combat["encounter"]["enemies"]}
             assert front_enemies["raider_a"]["hp"] == expected_hp["raider_a"] - 16
             assert front_enemies["scout"]["hp"] == expected_hp["scout"] - 4
+            assert front_enemies["archer"]["hp"] == expected_hp["archer"], (
+                "frontline policy must not damage the rear archer"
+            )
             assert front_checkpoint["game"]["player"]["mp"] == 24, "second area cast must charge MP once"
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()

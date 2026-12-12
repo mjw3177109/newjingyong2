@@ -68,8 +68,10 @@ def main():
             assert mode.is_enabled(), "learned technique control should be enabled during encounter"
             mode.click()
             assert "武功模式已开启" in page.locator("#toast").inner_text()
+            # Three-lane roster centers are raider_a=(625,118), archer=(730,118),
+            # scout=(835,118). The former 760 coordinate selected the archer instead.
             rect = page.locator("#game").bounding_box()
-            page.locator("#game").click(position={"x": 760 * rect["width"] / 900, "y": 118 * rect["height"] / 540})
+            page.locator("#game").click(position={"x": 835 * rect["width"] / 900, "y": 118 * rect["height"] / 540})
             after = page.evaluate("""() => {
               const raw=localStorage.getItem('newjingyong2:multi-enemy-session:v1');
               const s=JSON.parse(raw), c=JSON.parse(s.combatSave), p=JSON.parse(s.checkpoint);
@@ -79,6 +81,7 @@ def main():
             hp = {e["id"]:e["hp"] for e in after["enemies"]}
             assert hp["scout"] == 4, f"selected enemy did not receive technique damage: {hp}"
             assert hp["raider_a"] == 100, f"unselected enemy was affected: {hp}"
+            assert hp["archer"] == before["enemies"][2]["hp"], f"wrong lane target was affected: {hp}"
             page.reload(wait_until="networkidle")
             restored = page.evaluate("""() => {
               const raw=localStorage.getItem('newjingyong2:multi-enemy-session:v1');

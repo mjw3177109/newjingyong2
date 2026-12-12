@@ -321,7 +321,7 @@ canvas.addEventListener('click', event => {
  if(multiEnemyEncounter){
   const rect=canvas.getBoundingClientRect();if(rect.width<=0||rect.height<=0)return;
   const x=(event.clientX-rect.left)*canvas.width/rect.width,y=(event.clientY-rect.top)*canvas.height/rect.height;
-  const targets=[{id:'raider_a',x:650,y:118},{id:'scout',x:760,y:118}];
+  const targets=[{id:'raider_a',x:625,y:118},{id:'scout',x:835,y:118},{id:'archer',x:730,y:118}];
   const target=targets.find(t=>Math.hypot(x-t.x,y-t.y)<=43);
   if(target){if(multiEnemyTechniqueMode)multiEnemyTechnique(target.id);else multiEnemyAttack(target.id);}else toast('请点击右侧敌人进行目标选择');return;
  }
@@ -556,7 +556,7 @@ function paint(){
  if(multiEnemyEncounter){
   ctx.fillStyle='#fff8e8';ctx.fillRect(590,35,285,170);ctx.strokeStyle='#9c7443';ctx.lineWidth=3;ctx.strokeRect(590,35,285,170);
   ctx.fillStyle='#4b3928';ctx.font='bold 16px system-ui';ctx.textAlign='center';ctx.fillText('竹林群战 · 点击敌人',732,58);
-  const targets=[{id:'raider_a',x:650,y:118,name:'竹甲试炼者'},{id:'scout',x:760,y:118,name:'山道斥候'}];
+  const targets=[{id:'raider_a',x:625,y:118,name:'竹甲试炼者'},{id:'scout',x:835,y:118,name:'山道斥候'},{id:'archer',x:730,y:118,name:'林间弓手'}];
   for(const t of targets){const enemy=multiEnemyEncounter.enemies.find(e=>e.id===t.id);if(!enemy)continue;
    ctx.fillStyle='#d9a66b';ctx.beginPath();ctx.arc(t.x,t.y,25,0,Math.PI*2);ctx.fill();ctx.fillStyle='#2f493d';ctx.beginPath();ctx.arc(t.x,t.y-9,14,0,Math.PI*2);ctx.fill();
    ctx.fillStyle='#fff';ctx.fillRect(t.x-30,t.y+29,60,7);ctx.fillStyle='#b84d3d';ctx.fillRect(t.x-30,t.y+29,60*enemy.hp/enemy.maxHp,7);
