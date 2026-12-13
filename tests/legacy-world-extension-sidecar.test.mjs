@@ -75,3 +75,13 @@ test('rejects unknown and accessor properties at the sidecar root',()=>{
   Object.defineProperty(accessor,'equipment',{enumerable:true,get(){return {};}});
   assert.equal(createLegacyWorldExtension(accessor),null);
 });
+
+test('round-trips dense arrays with multiple entries at every index',()=>{
+  const input=valid();
+  input.journal=['first','second','third'];
+  input.techniqueProgression.learned=['demo-basic-strike','demo-guard'];
+  const encoded=createLegacyWorldExtension(input);
+  assert.deepEqual(encoded.journal,input.journal);
+  assert.deepEqual(encoded.techniqueProgression.learned,input.techniqueProgression.learned);
+  assert.deepEqual(parseLegacyWorldExtension(JSON.stringify(encoded)),encoded);
+});
