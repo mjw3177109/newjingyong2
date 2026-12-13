@@ -41,3 +41,13 @@ test('failure deleting the second legacy key restores the first and removes dest
  assert.equal(migrateWorldSessionStorage(s,world,keys),false);
  assert.equal(s.getItem(keys.regionKey),originalRegion);assert.equal(s.getItem(keys.checkpointKey),originalCheckpoint);assert.equal(s.getItem(keys.worldKey),null);
 });
+
+test('restores both legacy keys when the first removal mutates storage and then throws',()=>{
+ const s=fixture();const originalRegion=s.getItem(keys.regionKey),originalCheckpoint=s.getItem(keys.checkpointKey);
+ const remove=s.removeItem.bind(s);let injected=false;
+ s.removeItem=k=>{remove(k);if(k===keys.regionKey&&!injected){injected=true;throw Error('removed then failed');}};
+ assert.equal(migrateWorldSessionStorage(s,world,keys),false);
+ assert.equal(s.getItem(keys.regionKey),originalRegion);
+ assert.equal(s.getItem(keys.checkpointKey),originalCheckpoint);
+ assert.equal(s.getItem(keys.worldKey),null);
+});
