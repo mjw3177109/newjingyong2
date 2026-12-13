@@ -28,17 +28,18 @@ export function migrateWorldSessionStorage(storage, world, keys) {
   if (!migrated) return false;
   let serialized;
   try { serialized = JSON.stringify(migrated); } catch { return false; }
-  let worldWritten = false;
   try {
+    // Storage implementations can mutate and then throw. Treat setItem as
+    // potentially committed even when it does not return normally.
     storage.setItem(keys.worldKey, serialized);
-    worldWritten = true;
     if (!sameRaw(storage, keys.worldKey, serialized)) throw new Error('world write mismatch');
     const readback = JSON.parse(storage.getItem(keys.worldKey));
     if (!readback || readback.schemaVersion !== 1 ||
         readback.activeRegionId !== migrated.activeRegionId ||
         JSON.stringify(readback) !== serialized) throw new Error('world readback mismatch');
   } catch {
-    if (worldWritten) { try { storage.removeItem(keys.worldKey); } catch { /* fail closed */ } }
+    // Always attempt cleanup: setItem may have written the destination before throwing.
+    try { storage.removeItem(keys.worldKey); } catch { /* fail closed; caller must treat false as unresolved */ }
     return false;
   }
 
