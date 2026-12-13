@@ -59,3 +59,12 @@ test('parser rejects malformed and oversized payloads',()=>{
   assert.equal(parseLegacyWorldExtension('{'),null);
   assert.equal(parseLegacyWorldExtension(' '.repeat(65537)),null);
 });
+
+test('rejects symbol keys, hidden properties and accessor properties',()=>{
+  const symbolKey=valid(); symbolKey.eventHistory[Symbol('hidden')]=true;
+  assert.equal(createLegacyWorldExtension(symbolKey),null);
+  const hidden=valid(); Object.defineProperty(hidden.equipment,'secret',{value:'x',enumerable:false});
+  assert.equal(createLegacyWorldExtension(hidden),null);
+  const accessor=valid(); Object.defineProperty(accessor.eventHistory,'computed',{enumerable:true,get(){return true;}});
+  assert.equal(createLegacyWorldExtension(accessor),null);
+});
