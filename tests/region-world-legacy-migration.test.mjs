@@ -27,6 +27,8 @@ test('migration combines validated region and matching village progress without 
   assert.equal(result.activeRegionId,'bamboo-pass');
   assert.deepEqual(result.position,legacyRegion.position);
   assert.equal(result.player.hp,76);
+  assert.equal(Object.hasOwn(result.player,'x'),false);
+  assert.equal(Object.hasOwn(result.player,'y'),false);
   assert.deepEqual(result.inventory,['回春散']);
   assert.deepEqual(result.flags,{quest:'active',gameFlags:cp.game.flags,equipment:cp.game.equipment,
     journal:cp.game.journal,eventHistory:cp.eventHistory});
