@@ -33,7 +33,12 @@ export function createWorldSessionRuntime({storage, world, key, initial}) {
     },
     commit(candidate) {
       const validated = createWorldSession(world, candidate);
-      if (!validated || !saveWorldSessionStorage(storage, world, key, validated)) return false;
+      // The storage adapter accepts command-side `regionId`, while the
+      // validated snapshot exposes persisted `activeRegionId`. Translate
+      // explicitly at this boundary instead of feeding the envelope back
+      // into the command constructor.
+      const persistable = validated && {...validated, regionId: validated.activeRegionId};
+      if (!validated || !saveWorldSessionStorage(storage, world, key, persistable)) return false;
       const persisted = loadWorldSessionStorage(storage, world, key);
       if (!persisted) return false;
       current = persisted;
