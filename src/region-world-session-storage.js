@@ -5,6 +5,15 @@ import {createWorldSession} from './region-world-session.js';
 const validKey = key => typeof key === 'string' && key.length > 0;
 const same = (a,b) => JSON.stringify(a) === JSON.stringify(b);
 
+// The constructor accepts the command-side name "regionId"; persisted V1
+// envelopes deliberately use "activeRegionId". Translate only at this boundary.
+function validateEnvelope(world, value) {
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      typeof value.activeRegionId !== 'string' || Object.hasOwn(value, 'regionId')) return null;
+  const {activeRegionId, ...rest} = value;
+  return createWorldSession(world, {...rest, regionId: activeRegionId});
+}
+
 export function loadWorldSessionStorage(storage, world, key) {
   if (!storage || !validKey(key) || typeof storage.getItem !== 'function') return null;
   let raw;
@@ -12,7 +21,7 @@ export function loadWorldSessionStorage(storage, world, key) {
   if (typeof raw !== 'string') return null;
   let parsed;
   try { parsed = JSON.parse(raw); } catch { return null; }
-  const validated = createWorldSession(world, parsed);
+  const validated = validateEnvelope(world, parsed);
   return validated && same(validated, parsed) ? validated : null;
 }
 
@@ -29,7 +38,7 @@ export function saveWorldSessionStorage(storage, world, key, input) {
     storage.setItem(key, serialized);
     if (storage.getItem(key) !== serialized) throw new Error('world session write mismatch');
     const readback = JSON.parse(storage.getItem(key));
-    const verified = createWorldSession(world, readback);
+    const verified = validateEnvelope(world, readback);
     if (!verified || !same(verified, readback) || !same(readback, validated)) {
       throw new Error('world session readback invalid');
     }
