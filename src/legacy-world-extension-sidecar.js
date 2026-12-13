@@ -30,7 +30,7 @@ function isJsonValue(value, seen = new Set()) {
     if (Array.isArray(value)) {
       if (Object.getPrototypeOf(value) !== Array.prototype) return false;
       const keys = Reflect.ownKeys(value);
-      if (keys.some(key => key !== 'length' && (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length))) return false;
+      if (keys.some(key => key !== 'length' && (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length))) return false;
       for (let i = 0; i < value.length; i++) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
         if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable || !isJsonValue(descriptor.value, seen)) return false;
@@ -94,8 +94,13 @@ export function parseLegacyWorldExtension(raw) {
         Object.keys(value).sort().join(',') !== 'equipment,eventHistory,format,journal,techniqueProgression,version' ||
         value.format !== 'legacy-world-extension' ||
         value.version !== LEGACY_WORLD_EXTENSION_VERSION) return null;
-    const canonical = createLegacyWorldExtension(value);
-    return canonical && JSON.stringify(canonical) === JSON.stringify(value) ? canonical : null;
+    const canonical = createLegacyWorldExtension({
+      equipment: value.equipment,
+      journal: value.journal,
+      eventHistory: value.eventHistory,
+      techniqueProgression: value.techniqueProgression
+    });
+    return canonical;
   } catch {
     return null;
   }
