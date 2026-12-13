@@ -8,6 +8,51 @@ export const WORLD_SAVE_BUNDLE_VERSION = 1;
 const isRecord = value => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
 
+// Validate descriptors before JSON serialization: JSON.stringify silently drops
+// undefined/functions/symbol keys and invokes getters, which is unsafe for saves.
+function isStrictJsonValue(value, seen = new Set()) {
+  try {
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value !== 'object' || seen.has(value)) return false;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) return false;
+      const keys = Reflect.ownKeys(value);
+      if (keys.some(key => key !== 'length' &&
+          (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length))) return false;
+      for (let i = 0; i < value.length; i++) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+        if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable ||
+            !isStrictJsonValue(descriptor.value, seen)) return false;
+      }
+      return true;
+    }
+    if (!isRecord(value)) return false;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== 'string') return false;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable ||
+          !isStrictJsonValue(descriptor.value, seen)) return false;
+    }
+    return true;
+  } catch {
+    return false;
+  } finally {
+    if (value && typeof value === 'object') seen.delete(value);
+  }
+}
+
+const cloneStrictJson = value => {
+  if (!isStrictJsonValue(value)) return null;
+  try {
+    const text = JSON.stringify(value);
+    return typeof text === 'string' ? JSON.parse(text) : null;
+  } catch {
+    return null;
+  }
+};
+
 const checksum = text => {
   let hash = 2166136261;
   for (let i = 0; i < text.length; i++) {
@@ -21,12 +66,7 @@ const stablePayload = (worldSession, extension) => JSON.stringify({worldSession,
 
 export function serializeWorldSaveBundle(worldSession, legacyExtension) {
   if (!isRecord(worldSession)) return null;
-  let world;
-  try {
-    world = JSON.parse(JSON.stringify(worldSession));
-  } catch {
-    return null;
-  }
+  const world = cloneStrictJson(worldSession);
   if (!isRecord(world)) return null;
   const extension = createLegacyWorldExtension(legacyExtension);
   if (!extension) return null;
@@ -82,8 +122,6 @@ export function saveWorldSaveBundle(storage, key, worldSession, legacyExtension,
   } catch {
     // Continue into best-effort restoration below.
   }
-  // Never infer that no prior save exists when the initial read itself failed.
-  // In that case rollback would otherwise delete an unreadable-but-valid save.
   if (previousRead) try {
     if (previous === null || previous === undefined) storage.removeItem(key);
     else storage.setItem(key, previous);
