@@ -31,6 +31,23 @@ test('missing fields and malformed event/progression records fail closed',()=>{
   assert.equal(createLegacyWorldExtension({...valid(),techniqueProgression:null}),null);
 });
 
+test('field types must match the versioned sidecar contract',()=>{
+  assert.equal(createLegacyWorldExtension({...valid(),equipment:null}),null);
+  assert.equal(createLegacyWorldExtension({...valid(),journal:{entry:'x'}}),null);
+  assert.equal(createLegacyWorldExtension({...valid(),journal:['ok',3]}),null);
+});
+
+test('non-JSON and lossy values are rejected instead of silently normalized',()=>{
+  const withUndefined=valid(); withUndefined.eventHistory.extra=undefined;
+  assert.equal(createLegacyWorldExtension(withUndefined),null);
+  const withFunction=valid(); withFunction.techniqueProgression.run=()=>{};
+  assert.equal(createLegacyWorldExtension(withFunction),null);
+  const withInfinity=valid(); withInfinity.equipment.power=Infinity;
+  assert.equal(createLegacyWorldExtension(withInfinity),null);
+  const cyclic=valid(); cyclic.eventHistory.self=cyclic.eventHistory;
+  assert.equal(createLegacyWorldExtension(cyclic),null);
+});
+
 test('parser accepts canonical sidecar and rejects unknown schema fields',()=>{
   const value=createLegacyWorldExtension(valid());
   assert.deepEqual(parseLegacyWorldExtension(JSON.stringify(value)),value);
