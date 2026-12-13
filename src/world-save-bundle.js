@@ -76,16 +76,17 @@ export function saveWorldSaveBundle(storage, key, worldSession, legacyExtension,
     previous = storage.getItem(key);
     storage.setItem(key, raw);
     const readBack = storage.getItem(key);
-    return readBack === raw && Boolean(parseWorldSaveBundle(readBack, validateWorldSession));
+    if (readBack === raw && parseWorldSaveBundle(readBack, validateWorldSession)) return true;
   } catch {
-    try {
-      if (previous === null || previous === undefined) storage.removeItem(key);
-      else storage.setItem(key, previous);
-    } catch {
-      // Caller must surface persistence failure; never report success.
-    }
-    return false;
+    // Continue into best-effort restoration below.
   }
+  try {
+    if (previous === null || previous === undefined) storage.removeItem(key);
+    else storage.setItem(key, previous);
+  } catch {
+    // Caller must surface persistence failure; never report success.
+  }
+  return false;
 }
 
 export function loadWorldSaveBundle(storage, key, validateWorldSession) {
