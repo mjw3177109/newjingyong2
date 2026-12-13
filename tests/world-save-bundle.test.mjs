@@ -132,3 +132,14 @@ test('serializer rejects lossy values and accessors without invoking getters', (
   }
   assert.equal(getterCalls, 0);
 });
+
+test('strict JSON validator accepts multi-digit array indexes in world snapshots', () => {
+  const candidate = {
+    ...world,
+    inventory: Array.from({length: 12}, (_, index) => `item-${index}`)
+  };
+  const raw = serializeWorldSaveBundle(candidate, extension);
+  assert.ok(raw, 'a dense array with indexes 0 through 11 is valid JSON data');
+  const parsed = parseWorldSaveBundle(raw, valid);
+  assert.deepEqual(parsed?.worldSession.inventory, candidate.inventory);
+});
