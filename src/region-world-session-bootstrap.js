@@ -6,8 +6,11 @@ import {migrateWorldSessionStorage} from './region-world-session-storage-migrati
 
 export function bootstrapWorldSessionRuntime({storage,world,keys,initial}) {
   if (!storage || typeof storage.getItem !== 'function' || !keys ||
-      typeof keys.regionKey !== 'string' || typeof keys.checkpointKey !== 'string' ||
-      typeof keys.worldKey !== 'string' || !initial) return null;
+      ![keys.regionKey, keys.checkpointKey, keys.worldKey].every(
+        key => typeof key === 'string' && key.trim().length > 0
+      ) ||
+      new Set([keys.regionKey, keys.checkpointKey, keys.worldKey]).size !== 3 ||
+      !initial) return null;
 
   let worldRaw, regionRaw, checkpointRaw;
   try {
