@@ -51,3 +51,13 @@ test('restores both legacy keys when the first removal mutates storage and then 
  assert.equal(s.getItem(keys.checkpointKey),originalCheckpoint);
  assert.equal(s.getItem(keys.worldKey),null);
 });
+
+test('cleans a destination when setItem mutates storage and then throws',()=>{
+ const s=fixture();const originalRegion=s.getItem(keys.regionKey),originalCheckpoint=s.getItem(keys.checkpointKey);
+ const set=s.setItem.bind(s);let injected=false;
+ s.setItem=(key,value)=>{set(key,value);if(key===keys.worldKey&&!injected){injected=true;throw Error('written then failed');}};
+ assert.equal(migrateWorldSessionStorage(s,world,keys),false);
+ assert.equal(s.getItem(keys.regionKey),originalRegion);
+ assert.equal(s.getItem(keys.checkpointKey),originalCheckpoint);
+ assert.equal(s.getItem(keys.worldKey),null);
+});
