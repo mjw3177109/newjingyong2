@@ -28,14 +28,19 @@ export function migrateWorldSessionStorage(storage, world, keys) {
   if (!migrated) return false;
   let serialized;
   try { serialized = JSON.stringify(migrated); } catch { return false; }
+  let worldWritten = false;
   try {
     storage.setItem(keys.worldKey, serialized);
-    if (!sameRaw(storage, keys.worldKey, serialized)) return false;
+    worldWritten = true;
+    if (!sameRaw(storage, keys.worldKey, serialized)) throw new Error('world write mismatch');
     const readback = JSON.parse(storage.getItem(keys.worldKey));
     if (!readback || readback.schemaVersion !== 1 ||
         readback.activeRegionId !== migrated.activeRegionId ||
-        JSON.stringify(readback) !== serialized) return false;
-  } catch { return false; }
+        JSON.stringify(readback) !== serialized) throw new Error('world readback mismatch');
+  } catch {
+    if (worldWritten) { try { storage.removeItem(keys.worldKey); } catch { /* fail closed */ } }
+    return false;
+  }
 
   let regionRemoved = false;
   try {
