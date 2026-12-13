@@ -68,3 +68,10 @@ test('rejects symbol keys, hidden properties and accessor properties',()=>{
   const accessor=valid(); Object.defineProperty(accessor.eventHistory,'computed',{enumerable:true,get(){return true;}});
   assert.equal(createLegacyWorldExtension(accessor),null);
 });
+
+test('rejects unknown and accessor properties at the sidecar root',()=>{
+  assert.equal(createLegacyWorldExtension({...valid(),unexpected:true}),null);
+  const accessor=valid();
+  Object.defineProperty(accessor,'equipment',{enumerable:true,get(){return {};}});
+  assert.equal(createLegacyWorldExtension(accessor),null);
+});
