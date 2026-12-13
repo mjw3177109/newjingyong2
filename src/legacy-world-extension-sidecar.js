@@ -7,25 +7,33 @@ export const LEGACY_WORLD_EXTENSION_VERSION = 1;
 export const LEGACY_WORLD_EXTENSION_MAX_BYTES = 64 * 1024;
 
 function isJsonValue(value, seen = new Set()) {
-  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
-  if (typeof value === 'number') return Number.isFinite(value);
-  if (typeof value !== 'object' || seen.has(value)) return false;
-  if (Array.isArray(value)) {
-    if (Object.getPrototypeOf(value) !== Array.prototype) return false;
+  try {
+    if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+    if (typeof value === 'number') return Number.isFinite(value);
+    if (typeof value !== 'object' || seen.has(value)) return false;
     seen.add(value);
-    for (let i = 0; i < value.length; i++) {
-      if (!Object.hasOwn(value, i) || !isJsonValue(value[i], seen)) return false;
+    if (Array.isArray(value)) {
+      if (Object.getPrototypeOf(value) !== Array.prototype) return false;
+      const keys = Reflect.ownKeys(value);
+      if (keys.some(key => key !== 'length' && (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length))) return false;
+      for (let i = 0; i < value.length; i++) {
+        const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
+        if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable || !isJsonValue(descriptor.value, seen)) return false;
+      }
+      return true;
     }
-    seen.delete(value);
+    if (!isRecord(value)) return false;
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== 'string') return false;
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable || !isJsonValue(descriptor.value, seen)) return false;
+    }
     return true;
+  } catch {
+    return false;
+  } finally {
+    if (value && typeof value === 'object') seen.delete(value);
   }
-  if (!isRecord(value)) return false;
-  seen.add(value);
-  for (const key of Object.keys(value)) {
-    if (value[key] === undefined || !isJsonValue(value[key], seen)) return false;
-  }
-  seen.delete(value);
-  return true;
 }
 
 const cloneJson = value => {
