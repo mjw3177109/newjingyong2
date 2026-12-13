@@ -4,6 +4,7 @@ import {BAMBOO_PASS} from '../src/bamboo-pass.js';
 import {VILLAGE_GATE} from '../src/region-travel.js';
 import {createRegionWorld} from '../src/region-world.js';
 import {encodeCheckpoint} from '../src/browser-checkpoint.js';
+import {initialState} from '../src/engine.js';
 import {migrateWorldSessionStorage} from '../src/region-world-session-storage-migration.js';
 
 const keys={regionKey:'legacy:region',checkpointKey:'legacy:checkpoint',worldKey:'world:v1'};
@@ -12,7 +13,7 @@ const world=createRegionWorld([BAMBOO_PASS,courtyard],[
  {from:'bamboo-pass',to:'stone-courtyard',at:BAMBOO_PASS.exit,arrive:courtyard.entry},
  {from:'stone-courtyard',to:'bamboo-pass',at:courtyard.exit,arrive:BAMBOO_PASS.entry}
 ]);
-const game=()=>({player:{x:VILLAGE_GATE.x,y:VILLAGE_GATE.y,hp:70,maxHp:100,mp:20,maxMp:40,silver:9},inventory:['回春散'],flags:{herbTaken:true,banditBeaten:false},equipment:{weapon:null},quest:'active',journal:['村口'],combat:null,dialog:''});
+const game=()=>{const state=initialState();state.player.x=VILLAGE_GATE.x;state.player.y=VILLAGE_GATE.y;return state;};
 function fixture(){const data=new Map([[keys.regionKey,JSON.stringify({regionId:'bamboo-pass',position:{x:2,y:4}})],[keys.checkpointKey,encodeCheckpoint(game(),{introSeen:true})]]);return {data,getItem(k){return data.has(k)?data.get(k):null;},setItem(k,v){data.set(k,String(v));},removeItem(k){data.delete(k);}};}
 
 test('writes and verifies V1 before removing both legacy checkpoints',()=>{
