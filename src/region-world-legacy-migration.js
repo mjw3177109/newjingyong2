@@ -17,10 +17,12 @@ export function migrateBambooCheckpointsToWorldSession(world, regionSession, vil
       !Array.isArray(villageCheckpoint.game.inventory) || !isRecord(villageCheckpoint.game.flags)) return null;
 
   const game = villageCheckpoint.game;
+  // Position belongs to the region session, not the village checkpoint's player coordinates.
+  const {x: _villageX, y: _villageY, ...playerProgress} = game.player;
   return createWorldSession(world, {
     regionId: region.regionId,
     position: region.position,
-    player: game.player,
+    player: playerProgress,
     inventory: game.inventory,
     flags: {
       quest: game.quest,
