@@ -2,18 +2,45 @@
 // This preserves original-demo state; it does not decode or infer source-SWF data.
 const isRecord = value => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+
+export const LEGACY_WORLD_EXTENSION_VERSION = 1;
+export const LEGACY_WORLD_EXTENSION_MAX_BYTES = 64 * 1024;
+
+function isJsonValue(value, seen = new Set()) {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (typeof value !== 'object' || seen.has(value)) return false;
+  if (Array.isArray(value)) {
+    if (Object.getPrototypeOf(value) !== Array.prototype) return false;
+    seen.add(value);
+    for (let i = 0; i < value.length; i++) {
+      if (!Object.hasOwn(value, i) || !isJsonValue(value[i], seen)) return false;
+    }
+    seen.delete(value);
+    return true;
+  }
+  if (!isRecord(value)) return false;
+  seen.add(value);
+  for (const key of Object.keys(value)) {
+    if (value[key] === undefined || !isJsonValue(value[key], seen)) return false;
+  }
+  seen.delete(value);
+  return true;
+}
+
 const cloneJson = value => {
+  if (!isJsonValue(value)) return null;
   const text = JSON.stringify(value);
   if (typeof text !== 'string') return null;
   return JSON.parse(text);
 };
-export const LEGACY_WORLD_EXTENSION_VERSION = 1;
-export const LEGACY_WORLD_EXTENSION_MAX_BYTES = 64 * 1024;
 
 export function createLegacyWorldExtension(input) {
   if (!isRecord(input) || !Object.hasOwn(input,'equipment') ||
       !Object.hasOwn(input,'journal') || !Object.hasOwn(input,'eventHistory') ||
       !Object.hasOwn(input,'techniqueProgression') ||
+      !isRecord(input.equipment) || !Array.isArray(input.journal) ||
+      !input.journal.every(entry => typeof entry === 'string') ||
       !isRecord(input.eventHistory) || !isRecord(input.techniqueProgression)) return null;
   try {
     const payload = {
