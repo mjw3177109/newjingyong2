@@ -85,3 +85,17 @@ test('load fails closed on missing key, storage exception, and bad validator', (
   saveWorldSaveBundle(storage, 'save', world, extension, valid);
   assert.equal(loadWorldSaveBundle(storage, 'save', () => false), null);
 });
+
+test('save restores previous value when read-back is corrupted', () => {
+  const storage = memoryStorage('previous');
+  const set = storage.setItem.bind(storage);
+  let first = true;
+  storage.setItem = (key, value) => {
+    if (first) {
+      first = false;
+      set(key, String(value) + 'corrupt');
+    } else set(key, value);
+  };
+  assert.equal(saveWorldSaveBundle(storage, 'save', world, extension, valid), false);
+  assert.equal(storage.getItem('save'), 'previous');
+});
