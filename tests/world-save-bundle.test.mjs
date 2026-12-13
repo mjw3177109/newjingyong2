@@ -112,3 +112,23 @@ test('save never deletes an existing key when the initial read throws', () => {
   assert.equal(writes, 0);
   assert.equal(removals, 0);
 });
+
+test('serializer rejects lossy values and accessors without invoking getters', () => {
+  let getterCalls = 0;
+  const withUndefined = {...world, transient: undefined};
+  const withSymbol = {...world, [Symbol('hidden')]: 'value'};
+  const withGetter = {...world};
+  Object.defineProperty(withGetter, 'secret', {
+    enumerable: true,
+    get() { getterCalls++; return 'not persisted'; }
+  });
+  const withHidden = {...world};
+  Object.defineProperty(withHidden, 'hidden', {value: 1, enumerable: false});
+  const withSparseArray = {...world, inventory: ['herb', , 'tonic']};
+  const withInfinity = {...world, player: {...world.player, hp: Infinity}};
+
+  for (const candidate of [withUndefined, withSymbol, withGetter, withHidden, withSparseArray, withInfinity]) {
+    assert.equal(serializeWorldSaveBundle(candidate, extension), null);
+  }
+  assert.equal(getterCalls, 0);
+});
