@@ -99,3 +99,16 @@ test('save restores previous value when read-back is corrupted', () => {
   assert.equal(saveWorldSaveBundle(storage, 'save', world, extension, valid), false);
   assert.equal(storage.getItem('save'), 'previous');
 });
+
+
+test('save never deletes an existing key when the initial read throws', () => {
+  const storage = memoryStorage('previous');
+  let writes = 0;
+  let removals = 0;
+  storage.getItem = () => { throw new Error('read denied'); };
+  storage.setItem = () => { writes++; };
+  storage.removeItem = () => { removals++; };
+  assert.equal(saveWorldSaveBundle(storage, 'save', world, extension, valid), false);
+  assert.equal(writes, 0);
+  assert.equal(removals, 0);
+});
