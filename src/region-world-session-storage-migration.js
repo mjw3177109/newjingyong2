@@ -42,21 +42,18 @@ export function migrateWorldSessionStorage(storage, world, keys) {
     return false;
   }
 
-  let regionRemoved = false;
   try {
     storage.removeItem(keys.regionKey);
     if (storage.getItem(keys.regionKey) !== null) throw new Error('region key retained');
-    regionRemoved = true;
     storage.removeItem(keys.checkpointKey);
     if (storage.getItem(keys.checkpointKey) !== null) throw new Error('checkpoint key retained');
     return true;
   } catch {
-    // Best-effort rollback: preserve both legacy values and remove the new copy.
-    try {
-      if (regionRemoved) storage.setItem(keys.regionKey, regionRaw);
-      storage.setItem(keys.checkpointKey, checkpointRaw);
-      storage.removeItem(keys.worldKey);
-    } catch { /* caller must treat false as unresolved and keep the browser open */ }
+    // A storage operation may mutate and then throw. Restore both original values,
+    // regardless of which removeItem call reported failure.
+    try { storage.setItem(keys.regionKey, regionRaw); } catch { /* caller must treat false as unresolved */ }
+    try { storage.setItem(keys.checkpointKey, checkpointRaw); } catch { /* caller must treat false as unresolved */ }
+    try { storage.removeItem(keys.worldKey); } catch { /* caller must treat false as unresolved */ }
     return false;
   }
 }
