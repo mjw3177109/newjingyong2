@@ -6,6 +6,21 @@ const isRecord = value => value !== null && typeof value === 'object' &&
 export const LEGACY_WORLD_EXTENSION_VERSION = 1;
 export const LEGACY_WORLD_EXTENSION_MAX_BYTES = 64 * 1024;
 
+function hasOnlyDataProperties(value, allowed) {
+  try {
+    const keys = Reflect.ownKeys(value);
+    return keys.length === allowed.length &&
+      keys.every(key => typeof key === 'string' && allowed.includes(key) &&
+        (() => {
+          const descriptor = Object.getOwnPropertyDescriptor(value, key);
+          return descriptor && Object.hasOwn(descriptor, 'value') && descriptor.enumerable;
+        })()) &&
+      allowed.every(key => Object.hasOwn(value, key));
+  } catch {
+    return false;
+  }
+}
+
 function isJsonValue(value, seen = new Set()) {
   try {
     if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
@@ -44,12 +59,15 @@ const cloneJson = value => {
 };
 
 export function createLegacyWorldExtension(input) {
-  if (!isRecord(input) || !Object.hasOwn(input,'equipment') ||
-      !Object.hasOwn(input,'journal') || !Object.hasOwn(input,'eventHistory') ||
-      !Object.hasOwn(input,'techniqueProgression') ||
-      !isRecord(input.equipment) || !Array.isArray(input.journal) ||
-      !input.journal.every(entry => typeof entry === 'string') ||
-      !isRecord(input.eventHistory) || !isRecord(input.techniqueProgression)) return null;
+  if (!isRecord(input) ||
+      !hasOnlyDataProperties(input, ['equipment','journal','eventHistory','techniqueProgression'])) return null;
+  try {
+    if (!isRecord(input.equipment) || !Array.isArray(input.journal) ||
+        !input.journal.every(entry => typeof entry === 'string') ||
+        !isRecord(input.eventHistory) || !isRecord(input.techniqueProgression)) return null;
+  } catch {
+    return null;
+  }
   try {
     const payload = {
       format:'legacy-world-extension',
