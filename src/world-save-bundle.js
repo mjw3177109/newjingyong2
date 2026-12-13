@@ -72,15 +72,19 @@ export function saveWorldSaveBundle(storage, key, worldSession, legacyExtension,
   const raw = serializeWorldSaveBundle(worldSession, legacyExtension);
   if (!raw || !parseWorldSaveBundle(raw, validateWorldSession)) return false;
   let previous;
+  let previousRead = false;
   try {
     previous = storage.getItem(key);
+    previousRead = true;
     storage.setItem(key, raw);
     const readBack = storage.getItem(key);
     if (readBack === raw && parseWorldSaveBundle(readBack, validateWorldSession)) return true;
   } catch {
     // Continue into best-effort restoration below.
   }
-  try {
+  // Never infer that no prior save exists when the initial read itself failed.
+  // In that case rollback would otherwise delete an unreadable-but-valid save.
+  if (previousRead) try {
     if (previous === null || previous === undefined) storage.removeItem(key);
     else storage.setItem(key, previous);
   } catch {
