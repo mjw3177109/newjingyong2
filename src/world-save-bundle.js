@@ -20,7 +20,7 @@ function isStrictJsonValue(value, seen = new Set()) {
       if (Object.getPrototypeOf(value) !== Array.prototype) return false;
       const keys = Reflect.ownKeys(value);
       if (keys.some(key => key !== 'length' &&
-          (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length))) return false;
+          (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length))) return false;
       for (let i = 0; i < value.length; i++) {
         const descriptor = Object.getOwnPropertyDescriptor(value, String(i));
         if (!descriptor || !Object.hasOwn(descriptor, 'value') || !descriptor.enumerable ||
