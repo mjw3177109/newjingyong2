@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectLegacyCanvasVillage} from '../src/legacy-canvas-world-projection.js';
+import {BAMBOO_PASS} from '../src/bamboo-pass.js';
+import {createRegionWorld} from '../src/region-world.js';
 
 const game = () => ({
   version:2,
@@ -16,17 +18,18 @@ const game = () => ({
 const history = () => ({demo_quest_accepted:true});
 const progression = () => ({learned:['demo-basic-strike']});
 const regions = () => ({'demo-village':{npcs:{elder:'met'},pickups:{herb:true}}});
-const validatePosition = ({regionId, position}) => regionId === 'demo-village' &&
-  position.x >= 0 && position.x < 20 && position.y >= 0 && position.y < 20;
+const worldRegistry = createRegionWorld([BAMBOO_PASS], []);
 const createSession = input => ({schemaVersion:1,activeRegionId:input.regionId,
   position:input.position,player:input.player,inventory:input.inventory,
   flags:input.flags,regionStates:input.regionStates});
+const input = overrides => ({
+  game:game(),eventHistory:history(),techniqueProgression:progression(),
+  regionId:'bamboo-pass',regionStates:regions(),worldRegistry,createSession,
+  ...overrides
+});
 
-test('projects village V2 state and preserves every sidecar field',()=>{
-  const result=projectLegacyCanvasVillage({
-    game:game(),eventHistory:history(),techniqueProgression:progression(),
-    regionId:'demo-village',regionStates:regions(),createSession,validatePosition
-  });
+test('projects legacy state only through the canonical registered-region validator',()=>{
+  const result=projectLegacyCanvasVillage(input());
   assert.deepEqual(result.worldSession.player,{hp:73,maxHp:100,mp:21,maxMp:40,silver:17});
   assert.deepEqual(result.worldSession.position,{x:5,y:8});
   assert.deepEqual(result.worldSession.inventory,['清心草','回春散']);
@@ -38,68 +41,37 @@ test('projects village V2 state and preserves every sidecar field',()=>{
 });
 
 test('projection does not mutate the old save or its nested collections',()=>{
-  const input=game(), before=structuredClone(input), state=regions();
-  projectLegacyCanvasVillage({game:input,eventHistory:history(),
-    techniqueProgression:progression(),regionId:'demo-village',
-    regionStates:state,createSession,validatePosition});
-  assert.deepEqual(input,before);
+  const old=game(), before=structuredClone(old), state=regions();
+  projectLegacyCanvasVillage(input({game:old,regionStates:state}));
+  assert.deepEqual(old,before);
   assert.deepEqual(state,regions());
 });
 
-test('rejects active combat and dialog rather than flattening transient state',()=>{
+test('rejects active combat and unfinished dialog',()=>{
   const fighting=game(); fighting.combat={enemyHp:4};
   const talking=game(); talking.dialog='unfinished conversation';
-  for(const candidate of [fighting,talking]) {
-    assert.equal(projectLegacyCanvasVillage({game:candidate,eventHistory:history(),
-      techniqueProgression:progression(),regionId:'demo-village',
-      regionStates:regions(),createSession}),null);
-  }
+  assert.equal(projectLegacyCanvasVillage(input({game:fighting})),null);
+  assert.equal(projectLegacyCanvasVillage(input({game:talking})),null);
 });
 
 test('rejects bamboo and multi-enemy sessions until paired migration exists',()=>{
-  for(const extra of [{bambooSession:{regionId:'bamboo-pass',position:{x:2,y:2}}},
-    {multiEnemySession:{version:1}}]) {
-    assert.equal(projectLegacyCanvasVillage({game:game(),eventHistory:history(),
-      techniqueProgression:progression(),regionId:'demo-village',
-      regionStates:regions(),createSession,validatePosition,...extra}),null);
-  }
+  assert.equal(projectLegacyCanvasVillage(input({bambooSession:{regionId:'bamboo-pass'}})),null);
+  assert.equal(projectLegacyCanvasVillage(input({multiEnemySession:{version:1}})),null);
 });
 
-test('rejects missing, malformed, and out-of-range source fields',()=>{
+test('rejects malformed resources, missing registry, unknown region and out-of-bounds coordinates',()=>{
   const bad=game(); bad.player.hp=101;
-  assert.equal(projectLegacyCanvasVillage({game:bad,eventHistory:history(),
-    techniqueProgression:progression(),regionId:'demo-village',
-    regionStates:regions(),createSession}),null);
-  assert.equal(projectLegacyCanvasVillage({game:game(),eventHistory:history(),
-    techniqueProgression:progression(),regionId:'demo-village',
-    regionStates:regions(),createSession:null}),null);
-});
-
-
-test('rejects a constructor result that cannot be safely cloned',()=>{
-  const unsafe = input => ({...createSession(input),uncloneable:()=>true});
-  const result=projectLegacyCanvasVillage({game:game(),eventHistory:history(),
-    techniqueProgression:progression(),regionId:'demo-village',
-    regionStates:regions(),createSession:unsafe});
-  assert.equal(result,null);
-});
-
-test('rejects constructor output with an unsupported top-level shape',()=>{
-  for (const create of [()=>null,()=>[],()=>undefined]) {
-    const result=projectLegacyCanvasVillage({game:game(),eventHistory:history(),
-      techniqueProgression:progression(),regionId:'demo-village',
-      regionStates:regions(),createSession:create});
-    assert.equal(result,null);
-  }
-});
-
-
-test('requires a registry-backed position validator and rejects unknown regions or out-of-bounds coordinates',()=>{
-  const input={game:game(),eventHistory:history(),techniqueProgression:progression(),
-    regionId:'demo-village',regionStates:regions(),createSession,validatePosition};
-  assert.equal(projectLegacyCanvasVillage({...input,validatePosition:undefined}),null);
-  assert.equal(projectLegacyCanvasVillage({...input,regionId:'unregistered-region'}),null);
+  assert.equal(projectLegacyCanvasVillage(input({game:bad})),null);
+  assert.equal(projectLegacyCanvasVillage(input({worldRegistry:null})),null);
+  assert.equal(projectLegacyCanvasVillage(input({regionId:'unregistered-region'})),null);
   const outside=game(); outside.player.x=999;
-  assert.equal(projectLegacyCanvasVillage({...input,game:outside}),null);
-  assert.equal(projectLegacyCanvasVillage({...input,validatePosition:()=>{throw new Error('registry unavailable');}}),null);
+  assert.equal(projectLegacyCanvasVillage(input({game:outside})),null);
+});
+
+test('rejects constructor output that cannot be safely cloned or has an invalid shape',()=>{
+  const unsafe = data => ({...createSession(data),uncloneable:()=>true});
+  assert.equal(projectLegacyCanvasVillage(input({createSession:unsafe})),null);
+  for (const create of [()=>null,()=>[],()=>undefined]) {
+    assert.equal(projectLegacyCanvasVillage(input({createSession:create})),null);
+  }
 });

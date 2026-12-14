@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {BAMBOO_PASS} from '../src/bamboo-pass.js';
-import {createRegionWorld,getWorldRegion,resolveWorldExit,reachableWorldRegions} from '../src/region-world.js';
+import {createRegionWorld,getWorldRegion,resolveWorldExit,reachableWorldRegions,validateWorldPosition} from '../src/region-world.js';
 
 function secondRegion() {
   return {
@@ -53,4 +53,27 @@ test('registry owns immutable snapshots and lookups return detached region data'
   detached.blocks.push('2,2');
   assert.equal(w.regions[1].blocks.includes('2,2'),false);
   assert.equal(getWorldRegion(w,'unknown'),null);
+});
+
+test('canonical position validator accepts walkable registered tiles only',()=>{
+  const w=world();
+  assert.equal(validateWorldPosition(w,{regionId:'bamboo-pass',position:{x:5,y:5}}),true);
+  assert.equal(validateWorldPosition(w,{regionId:'stone-courtyard',position:{x:5,y:5}}),true);
+  assert.equal(validateWorldPosition(w,{regionId:'missing',position:{x:5,y:5}}),false);
+  assert.equal(validateWorldPosition(w,{regionId:'bamboo-pass',position:{x:12,y:5}}),false);
+  assert.equal(validateWorldPosition(w,{regionId:'bamboo-pass',position:{x:4,y:2}}),false);
+  assert.equal(validateWorldPosition(w,{regionId:'bamboo-pass',position:{x:6,y:3}}),false);
+  assert.equal(validateWorldPosition(w,{regionId:'bamboo-pass',position:{x:1.5,y:3}}),false);
+  assert.equal(validateWorldPosition(null,{regionId:'bamboo-pass',position:{x:5,y:5}}),false);
+});
+
+
+test('position and traversal APIs reject forged or serialized registry-shaped objects',()=>{
+  const trusted=world();
+  const forged=structuredClone(trusted);
+  assert.equal(validateWorldPosition(forged,{regionId:'bamboo-pass',position:{x:5,y:5}}),false);
+  assert.equal(getWorldRegion(forged,'bamboo-pass'),null);
+  assert.equal(resolveWorldExit(forged,'bamboo-pass',BAMBOO_PASS.exit),null);
+  assert.deepEqual(reachableWorldRegions(forged,'bamboo-pass'),[]);
+  assert.equal(validateWorldPosition({...trusted},{regionId:'bamboo-pass',position:{x:5,y:5}}),false);
 });
