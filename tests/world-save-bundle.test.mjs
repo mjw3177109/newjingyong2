@@ -143,3 +143,16 @@ test('strict JSON validator accepts multi-digit array indexes in world snapshots
   const parsed = parseWorldSaveBundle(raw, valid);
   assert.deepEqual(parsed?.worldSession.inventory, candidate.inventory);
 });
+
+
+test('save fails closed when the world validator throws', () => {
+  const storage = memoryStorage('previous');
+  let writes = 0;
+  const set = storage.setItem.bind(storage);
+  storage.setItem = (key, value) => { writes++; set(key, value); };
+  assert.equal(saveWorldSaveBundle(storage, 'save', world, extension, () => {
+    throw new Error('registry unavailable');
+  }), false);
+  assert.equal(writes, 0);
+  assert.equal(storage.getItem('save'), 'previous');
+});
