@@ -7,14 +7,12 @@ import {projectTrustedLegacyCanvasVillage} from '../src/legacy-canvas-world-adap
 const village = () => ({
   ...structuredClone(BAMBOO_PASS),
   id:'demo-village', name:'青竹村',
-  width:25, height:15,
-  entry:{x:1,y:1}, exit:{x:23,y:13},
   npc:{id:'elder',name:'竹隐老人',x:7,y:6,dialog:'原创演示对话。'}
 });
 const trustedWorld = () => createRegionWorld([village()],[]);
 const game = () => ({
   version:2,
-  player:{x:5,y:8,hp:73,maxHp:100,mp:21,maxMp:40,silver:17},
+  player:{x:5,y:5,hp:73,maxHp:100,mp:21,maxMp:40,silver:17},
   quest:'active', inventory:['清心草','回春散'],
   flags:{herbTaken:true}, equipment:{weapon:'demo-bamboo-blade'},
   combat:null, dialog:'', journal:['accepted demo quest']
@@ -31,7 +29,7 @@ test('trusted adapter builds a real World Session using the registered region',(
   assert.ok(result);
   assert.equal(result.worldSession.schemaVersion,1);
   assert.equal(result.worldSession.activeRegionId,'demo-village');
-  assert.deepEqual(result.worldSession.position,{x:5,y:8});
+  assert.deepEqual(result.worldSession.position,{x:5,y:5});
   assert.deepEqual(result.worldSession.inventory,['清心草','回春散']);
   assert.deepEqual(result.extension.equipment,{weapon:'demo-bamboo-blade'});
   assert.deepEqual(result.extension.journal,['accepted demo quest']);
