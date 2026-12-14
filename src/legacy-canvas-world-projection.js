@@ -2,6 +2,7 @@
 // This deliberately rejects region sessions and active combat; those require
 // their own paired-checkpoint transaction and are not silently flattened.
 import {createLegacyWorldExtension} from './legacy-world-extension-sidecar.js';
+import {validateWorldPosition} from './region-world.js';
 
 const isRecord = value => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
@@ -16,7 +17,7 @@ const PLAYER_KEYS = ['x','y','hp','maxHp','mp','maxMp','silver'];
 
 export function projectLegacyCanvasVillage({
   game, eventHistory, techniqueProgression, regionId, regionStates,
-  createSession, validatePosition, bambooSession = null, multiEnemySession = null
+  worldRegistry, createSession, bambooSession = null, multiEnemySession = null
 }) {
   if (!exactKeys(game, GAME_KEYS) || !exactKeys(game.player, PLAYER_KEYS) ||
       !['unstarted','active','completed'].includes(game.quest) ||
@@ -24,8 +25,7 @@ export function projectLegacyCanvasVillage({
       !isRecord(game.equipment) || !Array.isArray(game.journal) ||
       !isRecord(eventHistory) || !isRecord(techniqueProgression) ||
       typeof regionId !== 'string' || !regionId.trim() ||
-      !isRecord(regionStates) || typeof createSession !== 'function' ||
-      typeof validatePosition !== 'function' ||
+      !isRecord(regionStates) || !worldRegistry || typeof createSession !== 'function' ||
       game.combat !== null || game.dialog !== '' ||
       bambooSession !== null || multiEnemySession !== null) return null;
 
@@ -39,7 +39,7 @@ export function projectLegacyCanvasVillage({
   // must bind this projection to the real World Registry, not trust a regionId
   // and arbitrary integers supplied by a legacy save.
   try {
-    if (validatePosition({regionId, position, regionStates:clone(regionStates)}) !== true) return null;
+    if (validateWorldPosition(worldRegistry, {regionId, position}) !== true) return null;
   } catch {
     return null;
   }
