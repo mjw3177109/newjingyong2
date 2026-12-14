@@ -58,5 +58,11 @@ export function projectLegacyCanvasVillage({
     return null;
   }
   if (!isRecord(worldSession)) return null;
-  return {worldSession:clone(worldSession), extension};
+
+  // A constructor can return a plain object that still contains functions,
+  // accessors or other structured-clone-incompatible values. Never report a
+  // successful projection with a null/partial session.
+  const safeWorldSession = clone(worldSession);
+  if (!isRecord(safeWorldSession)) return null;
+  return {worldSession:safeWorldSession, extension};
 }
