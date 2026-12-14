@@ -66,3 +66,14 @@ test('canonical position validator accepts walkable registered tiles only',()=>{
   assert.equal(validateWorldPosition(w,{regionId:'bamboo-pass',position:{x:1.5,y:3}}),false);
   assert.equal(validateWorldPosition(null,{regionId:'bamboo-pass',position:{x:5,y:5}}),false);
 });
+
+
+test('position and traversal APIs reject forged or serialized registry-shaped objects',()=>{
+  const trusted=world();
+  const forged=structuredClone(trusted);
+  assert.equal(validateWorldPosition(forged,{regionId:'bamboo-pass',position:{x:5,y:5}}),false);
+  assert.equal(getWorldRegion(forged,'bamboo-pass'),null);
+  assert.equal(resolveWorldExit(forged,'bamboo-pass',BAMBOO_PASS.exit),null);
+  assert.deepEqual(reachableWorldRegions(forged,'bamboo-pass'),[]);
+  assert.equal(validateWorldPosition({...trusted},{regionId:'bamboo-pass',position:{x:5,y:5}}),false);
+});
