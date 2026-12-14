@@ -72,3 +72,21 @@ test('rejects missing, malformed, and out-of-range source fields',()=>{
     techniqueProgression:progression(),regionId:'demo-village',
     regionStates:regions(),createSession:null}),null);
 });
+
+
+test('rejects a constructor result that cannot be safely cloned',()=>{
+  const unsafe = input => ({...createSession(input),uncloneable:()=>true});
+  const result=projectLegacyCanvasVillage({game:game(),eventHistory:history(),
+    techniqueProgression:progression(),regionId:'demo-village',
+    regionStates:regions(),createSession:unsafe});
+  assert.equal(result,null);
+});
+
+test('rejects constructor output with an unsupported top-level shape',()=>{
+  for (const create of [()=>null,()=>[],()=>undefined]) {
+    const result=projectLegacyCanvasVillage({game:game(),eventHistory:history(),
+      techniqueProgression:progression(),regionId:'demo-village',
+      regionStates:regions(),createSession:create});
+    assert.equal(result,null);
+  }
+});
