@@ -1,6 +1,7 @@
 // Data-only world registry for original demo regions; never populated from jin.swf.
 import {validateRegion} from './bamboo-pass.js';
 
+const trustedRegistries = new WeakSet();
 const copy = value => JSON.parse(JSON.stringify(value));
 const deepFreeze = value => {
   if (value && typeof value === 'object' && !Object.isFrozen(value)) {
@@ -27,23 +28,24 @@ export function createRegionWorld(regions, links) {
     if (!same(link.at, source.exit) || !same(link.arrive, target.entry)) return null;
     exits.set(link.from, {from:link.from,to:link.to,at:copy(link.at),arrive:copy(link.arrive)});
   }
-  return deepFreeze({
+  const registry = deepFreeze({
     regions: [...byId.values()],
     links: [...exits.values()]
   });
+  trustedRegistries.add(registry);
+  return registry;
 }
 
 export function getWorldRegion(world, regionId) {
-  if (!world || !Array.isArray(world.regions) || typeof regionId !== 'string') return null;
+  if (!trustedRegistries.has(world) || typeof regionId !== 'string') return null;
   const region = world.regions.find(item => item.id === regionId);
   return region ? copy(region) : null;
 }
 
-// The canonical walkability check shared by legacy projection and World Session
-// creation. It rejects unknown regions, out-of-bounds tiles, blocked tiles and
-// NPC-occupied tiles; callers must pass the immutable registry produced above.
+// Only registries created by createRegionWorld are authoritative. A structurally
+// plausible caller-built object (or JSON clone) is not a trusted map definition.
 export function validateWorldPosition(world, {regionId, position} = {}) {
-  if (!world || !Array.isArray(world.regions) || typeof regionId !== 'string' ||
+  if (!trustedRegistries.has(world) || typeof regionId !== 'string' ||
       !position || !Number.isInteger(position.x) || !Number.isInteger(position.y)) return false;
   const region = world.regions.find(item => item.id === regionId);
   if (!region || !validateRegion(region)) return false;
@@ -55,7 +57,7 @@ export function validateWorldPosition(world, {regionId, position} = {}) {
 }
 
 export function resolveWorldExit(world, regionId, position) {
-  if (!world || !Array.isArray(world.links) || !position ||
+  if (!trustedRegistries.has(world) || !position ||
       !Number.isInteger(position.x) || !Number.isInteger(position.y)) return null;
   const link = world.links.find(item => item.from === regionId);
   if (!link || !same(position, link.at)) return null;
@@ -63,7 +65,7 @@ export function resolveWorldExit(world, regionId, position) {
 }
 
 export function reachableWorldRegions(world, startRegionId) {
-  if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
+  if (!trustedRegistries.has(world) ||
       !world.regions.some(region => region.id === startRegionId)) return [];
   const seen = new Set([startRegionId]), queue = [startRegionId];
   for (let i=0; i<queue.length; i++) {
