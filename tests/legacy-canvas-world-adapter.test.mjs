@@ -7,7 +7,7 @@ import {projectTrustedLegacyCanvasVillage} from '../src/legacy-canvas-world-adap
 const village = () => ({
   ...structuredClone(BAMBOO_PASS),
   id:'demo-village', name:'青竹村',
-  npc:{id:'elder',name:'竹隐老人',x:7,y:6,dialog:'原创演示对话。'}
+  npc:{id:'elder',name:'竹隐老人',x:6,y:3,dialog:'原创演示对话。'}
 });
 const trustedWorld = () => createRegionWorld([village()],[]);
 const game = () => ({
@@ -52,7 +52,7 @@ test('trusted adapter rejects an unregistered region, blocked tile and NPC tile'
   assert.equal(projectTrustedLegacyCanvasVillage(unknown),null);
   const blocked=args(world); blocked.game.player={...blocked.game.player,x:4,y:2};
   assert.equal(projectTrustedLegacyCanvasVillage(blocked),null);
-  const npc=args(world); npc.game.player={...npc.game.player,x:7,y:6};
+  const npc=args(world); npc.game.player={...npc.game.player,x:6,y:3};
   assert.equal(projectTrustedLegacyCanvasVillage(npc),null);
 });
 
