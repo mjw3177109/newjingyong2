@@ -25,7 +25,7 @@ function isJsonValue(value, seen = new Set()) {
     if (Array.isArray(value)) {
       if (Object.getPrototypeOf(value) !== Array.prototype) return false;
       const keys = Reflect.ownKeys(value);
-      if (keys.some(key => key !== 'length' && (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/.test(key) || Number(key) >= value.length))) return false;
+      if (keys.some(key => key !== 'length' && (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key) || Number(key) >= value.length))) return false;
       for (let i=0;i<value.length;i++) { const d=Object.getOwnPropertyDescriptor(value,String(i)); if(!d||!Object.hasOwn(d,'value')||!d.enumerable||!isJsonValue(d.value,seen)) return false; }
       return true;
     }
