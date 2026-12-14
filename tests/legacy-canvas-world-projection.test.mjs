@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {projectLegacyCanvasVillage} from '../src/legacy-canvas-world-projection.js';
+import {BAMBOO_PASS} from '../src/bamboo-pass.js';
+import {createRegionWorld} from '../src/region-world.js';
 
 const game = () => ({
   version:2,
@@ -16,8 +18,7 @@ const game = () => ({
 const history = () => ({demo_quest_accepted:true});
 const progression = () => ({learned:['demo-basic-strike']});
 const regions = () => ({'demo-village':{npcs:{elder:'met'},pickups:{herb:true}}});
-const validatePosition = ({regionId, position}) => regionId === 'demo-village' &&
-  position.x >= 0 && position.x < 20 && position.y >= 0 && position.y < 20;
+const worldRegistry = createRegionWorld([BAMBOO_PASS], []);
 const createSession = input => ({schemaVersion:1,activeRegionId:input.regionId,
   position:input.position,player:input.player,inventory:input.inventory,
   flags:input.flags,regionStates:input.regionStates});
@@ -25,7 +26,7 @@ const createSession = input => ({schemaVersion:1,activeRegionId:input.regionId,
 test('projects village V2 state and preserves every sidecar field',()=>{
   const result=projectLegacyCanvasVillage({
     game:game(),eventHistory:history(),techniqueProgression:progression(),
-    regionId:'demo-village',regionStates:regions(),createSession,validatePosition
+    regionId:'bamboo-pass',regionStates:regions(),worldRegistry,createSession
   });
   assert.deepEqual(result.worldSession.player,{hp:73,maxHp:100,mp:21,maxMp:40,silver:17});
   assert.deepEqual(result.worldSession.position,{x:5,y:8});
@@ -40,8 +41,8 @@ test('projects village V2 state and preserves every sidecar field',()=>{
 test('projection does not mutate the old save or its nested collections',()=>{
   const input=game(), before=structuredClone(input), state=regions();
   projectLegacyCanvasVillage({game:input,eventHistory:history(),
-    techniqueProgression:progression(),regionId:'demo-village',
-    regionStates:state,createSession,validatePosition});
+    techniqueProgression:progression(),regionId:'bamboo-pass',
+    regionStates:state,createSession});
   assert.deepEqual(input,before);
   assert.deepEqual(state,regions());
 });
@@ -96,10 +97,10 @@ test('rejects constructor output with an unsupported top-level shape',()=>{
 
 test('requires a registry-backed position validator and rejects unknown regions or out-of-bounds coordinates',()=>{
   const input={game:game(),eventHistory:history(),techniqueProgression:progression(),
-    regionId:'demo-village',regionStates:regions(),createSession,validatePosition};
-  assert.equal(projectLegacyCanvasVillage({...input,validatePosition:undefined}),null);
+    regionId:'bamboo-pass',regionStates:regions(),worldRegistry,createSession};
+  assert.equal(projectLegacyCanvasVillage({...input,worldRegistry:null}),null);
   assert.equal(projectLegacyCanvasVillage({...input,regionId:'unregistered-region'}),null);
   const outside=game(); outside.player.x=999;
   assert.equal(projectLegacyCanvasVillage({...input,game:outside}),null);
-  assert.equal(projectLegacyCanvasVillage({...input,validatePosition:()=>{throw new Error('registry unavailable');}}),null);
+  assert.equal(projectLegacyCanvasVillage({...input,worldRegistry:null}),null);
 });
