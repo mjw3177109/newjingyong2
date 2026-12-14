@@ -16,6 +16,8 @@ const game = () => ({
 const history = () => ({demo_quest_accepted:true});
 const progression = () => ({learned:['demo-basic-strike']});
 const regions = () => ({'demo-village':{npcs:{elder:'met'},pickups:{herb:true}}});
+const validatePosition = ({regionId, position}) => regionId === 'demo-village' &&
+  position.x >= 0 && position.x < 20 && position.y >= 0 && position.y < 20;
 const createSession = input => ({schemaVersion:1,activeRegionId:input.regionId,
   position:input.position,player:input.player,inventory:input.inventory,
   flags:input.flags,regionStates:input.regionStates});
@@ -23,7 +25,7 @@ const createSession = input => ({schemaVersion:1,activeRegionId:input.regionId,
 test('projects village V2 state and preserves every sidecar field',()=>{
   const result=projectLegacyCanvasVillage({
     game:game(),eventHistory:history(),techniqueProgression:progression(),
-    regionId:'demo-village',regionStates:regions(),createSession
+    regionId:'demo-village',regionStates:regions(),createSession,validatePosition
   });
   assert.deepEqual(result.worldSession.player,{hp:73,maxHp:100,mp:21,maxMp:40,silver:17});
   assert.deepEqual(result.worldSession.position,{x:5,y:8});
@@ -39,7 +41,7 @@ test('projection does not mutate the old save or its nested collections',()=>{
   const input=game(), before=structuredClone(input), state=regions();
   projectLegacyCanvasVillage({game:input,eventHistory:history(),
     techniqueProgression:progression(),regionId:'demo-village',
-    regionStates:state,createSession});
+    regionStates:state,createSession,validatePosition});
   assert.deepEqual(input,before);
   assert.deepEqual(state,regions());
 });
@@ -59,7 +61,7 @@ test('rejects bamboo and multi-enemy sessions until paired migration exists',()=
     {multiEnemySession:{version:1}}]) {
     assert.equal(projectLegacyCanvasVillage({game:game(),eventHistory:history(),
       techniqueProgression:progression(),regionId:'demo-village',
-      regionStates:regions(),createSession,...extra}),null);
+      regionStates:regions(),createSession,validatePosition,...extra}),null);
   }
 });
 
@@ -89,4 +91,15 @@ test('rejects constructor output with an unsupported top-level shape',()=>{
       regionStates:regions(),createSession:create});
     assert.equal(result,null);
   }
+});
+
+
+test('requires a registry-backed position validator and rejects unknown regions or out-of-bounds coordinates',()=>{
+  const input={game:game(),eventHistory:history(),techniqueProgression:progression(),
+    regionId:'demo-village',regionStates:regions(),createSession,validatePosition};
+  assert.equal(projectLegacyCanvasVillage({...input,validatePosition:undefined}),null);
+  assert.equal(projectLegacyCanvasVillage({...input,regionId:'unregistered-region'}),null);
+  const outside=game(); outside.player.x=999;
+  assert.equal(projectLegacyCanvasVillage({...input,game:outside}),null);
+  assert.equal(projectLegacyCanvasVillage({...input,validatePosition:()=>{throw new Error('registry unavailable');}}),null);
 });
