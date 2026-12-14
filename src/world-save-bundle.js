@@ -107,8 +107,15 @@ export function parseWorldSaveBundle(raw, validateWorldSession) {
 // a cryptographic authenticity mechanism. Rollback is best-effort per Storage API.
 export function saveWorldSaveBundle(storage, key, worldSession, legacyExtension, validateWorldSession) {
   if (!storage || typeof key !== 'string' || !key.trim() ||
-      typeof validateWorldSession !== 'function' ||
-      validateWorldSession(worldSession) !== true) return false;
+      typeof validateWorldSession !== 'function') return false;
+  // Validation is caller-supplied code and may throw (for example, when a
+  // registry has become unavailable). Persistence APIs must fail closed rather
+  // than leak that exception into the Canvas event loop.
+  try {
+    if (validateWorldSession(worldSession) !== true) return false;
+  } catch {
+    return false;
+  }
   const raw = serializeWorldSaveBundle(worldSession, legacyExtension);
   if (!raw || !parseWorldSaveBundle(raw, validateWorldSession)) return false;
   let previous;
