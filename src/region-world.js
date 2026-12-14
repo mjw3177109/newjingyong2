@@ -39,6 +39,21 @@ export function getWorldRegion(world, regionId) {
   return region ? copy(region) : null;
 }
 
+// The canonical walkability check shared by legacy projection and World Session
+// creation. It rejects unknown regions, out-of-bounds tiles, blocked tiles and
+// NPC-occupied tiles; callers must pass the immutable registry produced above.
+export function validateWorldPosition(world, {regionId, position} = {}) {
+  if (!world || !Array.isArray(world.regions) || typeof regionId !== 'string' ||
+      !position || !Number.isInteger(position.x) || !Number.isInteger(position.y)) return false;
+  const region = world.regions.find(item => item.id === regionId);
+  if (!region || !validateRegion(region)) return false;
+  const {x,y} = position;
+  if (x < 0 || y < 0 || x >= region.width || y >= region.height) return false;
+  if (region.blocks.includes(x+','+y)) return false;
+  if (region.npc.x === x && region.npc.y === y) return false;
+  return true;
+}
+
 export function resolveWorldExit(world, regionId, position) {
   if (!world || !Array.isArray(world.links) || !position ||
       !Number.isInteger(position.x) || !Number.isInteger(position.y)) return null;
