@@ -16,7 +16,7 @@ const PLAYER_KEYS = ['x','y','hp','maxHp','mp','maxMp','silver'];
 
 export function projectLegacyCanvasVillage({
   game, eventHistory, techniqueProgression, regionId, regionStates,
-  createSession, bambooSession = null, multiEnemySession = null
+  createSession, validatePosition, bambooSession = null, multiEnemySession = null
 }) {
   if (!exactKeys(game, GAME_KEYS) || !exactKeys(game.player, PLAYER_KEYS) ||
       !['unstarted','active','completed'].includes(game.quest) ||
@@ -25,6 +25,7 @@ export function projectLegacyCanvasVillage({
       !isRecord(eventHistory) || !isRecord(techniqueProgression) ||
       typeof regionId !== 'string' || !regionId.trim() ||
       !isRecord(regionStates) || typeof createSession !== 'function' ||
+      typeof validatePosition !== 'function' ||
       game.combat !== null || game.dialog !== '' ||
       bambooSession !== null || multiEnemySession !== null) return null;
 
@@ -34,6 +35,14 @@ export function projectLegacyCanvasVillage({
   }
   if (p.maxHp < 1 || p.hp > p.maxHp || p.mp > p.maxMp) return null;
   const position = {x:p.x,y:p.y};
+  // Coordinates are meaningful only inside a registered region. The caller
+  // must bind this projection to the real World Registry, not trust a regionId
+  // and arbitrary integers supplied by a legacy save.
+  try {
+    if (validatePosition({regionId, position, regionStates:clone(regionStates)}) !== true) return null;
+  } catch {
+    return null;
+  }
   const player = {
     hp:p.hp, maxHp:p.maxHp, mp:p.mp, maxMp:p.maxMp, silver:p.silver
   };
