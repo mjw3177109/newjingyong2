@@ -55,11 +55,11 @@ function restoreMultiEnemySession(){
  }
  const gate=checkpoint.game.quest==='active'?ACTORS.bandit:ACTORS.elder;
  const distance=Math.abs(checkpoint.game.player.x-gate.x)+Math.abs(checkpoint.game.player.y-gate.y);
- if(distance!==1){clearMultiEnemySession(multiEnemyStorage());return;}
+ if(distance!==1){return;}
  state=checkpoint.game;eventHistory=checkpoint.eventHistory;
  techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
 }
-if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) restoreMultiEnemySession();
+if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) restoreMultiEnemySession();
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
