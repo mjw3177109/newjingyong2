@@ -31,9 +31,9 @@ const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
 let recoveryPlan;
 try {
  const flags={
-  bambooSessionPresent: recoveryStorage?.getItem(BAMBOO_SESSION_STORAGE_KEY)!==null,
-  bambooEntryPresent: recoveryStorage?.getItem(bambooEntryKey)!==null,
-  multiEnemySessionPresent: recoveryStorage?.getItem(MULTI_ENEMY_SESSION_KEY)!==null
+  bambooSessionPresent: recoveryStorage ? recoveryStorage.getItem(BAMBOO_SESSION_STORAGE_KEY)!==null : false,
+  bambooEntryPresent: recoveryStorage ? recoveryStorage.getItem(bambooEntryKey)!==null : false,
+  multiEnemySessionPresent: recoveryStorage ? recoveryStorage.getItem(MULTI_ENEMY_SESSION_KEY)!==null : false
  };
  recoveryPlan=classifyLegacyRecoverySources(flags);
 } catch {
