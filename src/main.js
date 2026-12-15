@@ -21,24 +21,11 @@ import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
 import {saveBambooSession,loadBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
-import {classifyLegacyRecoverySources} from './legacy-recovery-source-preflight.js';
-import {BAMBOO_SESSION_STORAGE_KEY} from './bamboo-session-storage.js';
-import {MULTI_ENEMY_SESSION_KEY} from './multi-enemy-session-storage.js';
+import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
-// A read failure blocks recovery and preserves all stored values.
-const bambooEntryKey = 'newjingyong2:bamboo-entry:v1';
+const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
 const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
-let recoveryPlan;
-try {
- const flags={
-  bambooSessionPresent: recoveryStorage ? recoveryStorage.getItem(BAMBOO_SESSION_STORAGE_KEY)!==null : false,
-  bambooEntryPresent: recoveryStorage ? recoveryStorage.getItem(bambooEntryKey)!==null : false,
-  multiEnemySessionPresent: recoveryStorage ? recoveryStorage.getItem(MULTI_ENEMY_SESSION_KEY)!==null : false
- };
- recoveryPlan=classifyLegacyRecoverySources(flags);
-} catch {
- recoveryPlan=Object.freeze({status:'blocked',reason:'storage-read-failed',preserveStoredData:true,sources:Object.freeze({})});
-}
+const recoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
 // Optional original-demo region recovery; never changes the V2 save schema.
 let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.sources.bambooSession
  ? loadBambooSession(recoveryStorage) : null;
@@ -64,7 +51,7 @@ function restoreMultiEnemySession(){
  if(!checkpoint||!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)||
     checkpoint.game.player.hp!==combatSave.playerHp||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
     !['active','completed'].includes(checkpoint.game.quest)){
-  clearMultiEnemySession(multiEnemyStorage());return;
+  return;
  }
  const gate=checkpoint.game.quest==='active'?ACTORS.bandit:ACTORS.elder;
  const distance=Math.abs(checkpoint.game.player.x-gate.x)+Math.abs(checkpoint.game.player.y-gate.y);
@@ -72,7 +59,7 @@ function restoreMultiEnemySession(){
  state=checkpoint.game;eventHistory=checkpoint.eventHistory;
  techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
 }
-if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) restoreMultiEnemySession();
+if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) restoreMultiEnemySession();
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
