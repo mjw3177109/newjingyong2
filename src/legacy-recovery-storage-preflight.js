@@ -4,6 +4,9 @@ import { decodeBambooSession } from './bamboo-session-codec.js';
 import { MULTI_ENEMY_SESSION_KEY, decodeMultiEnemySession } from './multi-enemy-session-storage.js';
 import { decodeBambooEntry, BAMBOO_ENTRY_STORAGE_KEY } from './bamboo-entry-validation.js';
 
+// Re-export the canonical key for startup consumers and focused preflight tests.
+export { BAMBOO_ENTRY_STORAGE_KEY };
+
 function blocked(reason, raw = {}) {
   return Object.freeze({ status: 'blocked', reason, preserveStoredData: true,
     raw: Object.freeze(raw), candidates: Object.freeze({}) });
