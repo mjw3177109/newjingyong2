@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createDemoWorldRegistry} from '../src/demo-world-registry.js';
 import {createWorldSessionRuntime} from '../src/region-world-session-runtime.js';
+import {resolveWorldExit, validateWorldPosition} from '../src/region-world.js';
 import {VILLAGE_GATE, VILLAGE_RETURN} from '../src/region-travel.js';
 import {BAMBOO_PASS} from '../src/bamboo-pass.js';
 
@@ -40,21 +41,30 @@ test('trusted demo registry and World Session runtime persist a two-region round
     regionId: atVillageExit.activeRegionId
   }), true);
 
+  const villageExit = resolveWorldExit(world, 'qingzhu-village', VILLAGE_GATE);
+  assert.deepEqual(villageExit, {regionId:'bamboo-pass', position:BAMBOO_PASS.entry});
+  assert.equal(validateWorldPosition(world, villageExit), true);
+  assert.equal(resolveWorldExit(world, 'qingzhu-village', {x:VILLAGE_GATE.x-1,y:VILLAGE_GATE.y}), null);
+
   const atPass = runtime.snapshot();
   assert.equal(runtime.commit({
     ...atPass,
-    activeRegionId: 'bamboo-pass',
-    regionId: 'bamboo-pass',
-    position: { ...BAMBOO_PASS.entry }
+    activeRegionId: villageExit.regionId,
+    regionId: villageExit.regionId,
+    position: villageExit.position
   }), true);
   assert.equal(runtime.snapshot().activeRegionId, 'bamboo-pass');
+
+  const passExit = resolveWorldExit(world, 'bamboo-pass', BAMBOO_PASS.exit);
+  assert.deepEqual(passExit, {regionId:'qingzhu-village', position:VILLAGE_RETURN});
+  assert.equal(validateWorldPosition(world, passExit), true);
 
   const returned = runtime.snapshot();
   assert.equal(runtime.commit({
     ...returned,
-    activeRegionId: 'qingzhu-village',
-    regionId: 'qingzhu-village',
-    position: { ...VILLAGE_RETURN }
+    activeRegionId: passExit.regionId,
+    regionId: passExit.regionId,
+    position: passExit.position
   }), true);
 
   const restored = createWorldSessionRuntime({
