@@ -4,7 +4,7 @@ import {dispatchCombatCommand} from './combat-command-dispatcher.js';
 import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
 import {createMultiEnemyCombatSave,serializeMultiEnemyCombatSave,parseMultiEnemyCombatSave} from './multi-enemy-combat-save.js';
 import {isApprovedMultiEnemyEncounter} from './multi-enemy-encounter-catalog.js';
-import {saveMultiEnemySession,loadMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
+import {saveMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
@@ -19,16 +19,17 @@ import {bambooTileFromPointer} from './bamboo-pointer.js';
 import {pathToBambooExit,pathToBambooTile} from './bamboo-exit-path.js';
 import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
-import {saveBambooSession,loadBambooSession,clearBambooSession} from './bamboo-session-storage.js';
+import {saveBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
+import {decodeBambooSession} from './bamboo-session-codec.js';
 import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
 const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
 const recoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
 // Optional original-demo region recovery; never changes the V2 save schema.
-let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.sources.bambooSession
- ? loadBambooSession(recoveryStorage) : null;
+let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.candidates.bamboo
+ ? recoveryPlan.candidates.bamboo.session : null;
 let state=initialState();
 // Volatile browser presentation state; enemy identities/stats are engine-approved.
 let multiEnemyEncounter=null;
@@ -44,8 +45,8 @@ function persistMultiEnemySession(){
  const serialized=serializeMultiEnemyCombatSave(combatSave);
  return Boolean(checkpoint&&serialized&&saveMultiEnemySession(multiEnemyStorage(),checkpoint,serialized));
 }
-function restoreMultiEnemySession(){
- const stored=loadMultiEnemySession(multiEnemyStorage());if(!stored)return;
+function restoreMultiEnemySession(stored){
+ if(!stored)return;
  const checkpoint=decodeDemoProgressCheckpoint(stored.checkpoint);
  const combatSave=parseMultiEnemyCombatSave(stored.combatSave);
  if(!checkpoint||!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)||
@@ -59,7 +60,7 @@ function restoreMultiEnemySession(){
  state=checkpoint.game;eventHistory=checkpoint.eventHistory;
  techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
 }
-if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) restoreMultiEnemySession();
+if(recoveryPlan.status==='candidate' && recoveryPlan.candidates.multiEnemy) restoreMultiEnemySession(recoveryPlan.candidates.multiEnemy);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
@@ -82,7 +83,7 @@ function persistBambooEntry(){
 if(bambooSession){
  let validEntry=false;
  try{
-  const checkpoint=decodeBambooEntry(localStorage.getItem(bambooEntryKey));
+  const checkpoint=recoveryPlan.candidates.bamboo?.entry || null;
   if(checkpoint){
    state=checkpoint.game;
    eventHistory=checkpoint.eventHistory;
