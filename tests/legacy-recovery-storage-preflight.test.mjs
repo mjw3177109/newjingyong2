@@ -43,3 +43,38 @@ test('a Storage read exception blocks recovery rather than appearing empty', () 
   assert.equal(plan.preserveStoredData, true);
   assert.equal(reads, 2);
 });
+
+test('an exception on the third key still blocks and never mutates prior values', () => {
+  const values = new Map([
+    [BAMBOO_SESSION_STORAGE_KEY, 'raw-bamboo'],
+    [BAMBOO_ENTRY_STORAGE_KEY, 'raw-entry'],
+    [MULTI_ENEMY_SESSION_KEY, 'raw-combat']
+  ]);
+  let reads = 0;
+  const storage = {
+    getItem(key) {
+      reads++;
+      if (reads === 3) throw new Error('third-key denied');
+      return values.has(key) ? values.get(key) : null;
+    },
+    setItem() { throw new Error('must not write'); },
+    removeItem() { throw new Error('must not remove'); }
+  };
+  const plan = inspectLegacyRecoveryStorage(storage);
+  assert.equal(plan.status, 'blocked');
+  assert.equal(plan.reason, 'storage-read-failed');
+  assert.equal(plan.preserveStoredData, true);
+  assert.equal(reads, 3);
+  assert.deepEqual([...values.entries()], [
+    [BAMBOO_SESSION_STORAGE_KEY, 'raw-bamboo'],
+    [BAMBOO_ENTRY_STORAGE_KEY, 'raw-entry'],
+    [MULTI_ENEMY_SESSION_KEY, 'raw-combat']
+  ]);
+});
+
+test('a Storage object without getItem fails closed', () => {
+  const plan = inspectLegacyRecoveryStorage({});
+  assert.equal(plan.status, 'blocked');
+  assert.equal(plan.reason, 'storage-read-failed');
+  assert.equal(plan.preserveStoredData, true);
+});
