@@ -3,6 +3,8 @@ import {decodeCheckpoint} from './browser-checkpoint.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {VILLAGE_GATE} from './region-travel.js';
 
+export const BAMBOO_ENTRY_STORAGE_KEY = 'newjingyong2:bamboo-entry:v1';
+
 export function decodeBambooEntry(raw) {
   if (typeof raw !== 'string') return null;
   try {
