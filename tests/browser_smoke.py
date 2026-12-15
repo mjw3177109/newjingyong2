@@ -437,8 +437,9 @@ def main():
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             )
             assert corrupt_legacy_raw == '{broken-json'
+            quest_before_blocked_load = bamboo_page.locator('#quest-desc').inner_text()
             bamboo_page.locator('#load').dispatch_event('click')
-            assert bamboo_page.locator('#quest-desc').inner_text() == ''
+            assert bamboo_page.locator('#quest-desc').inner_text() == quest_before_blocked_load, 'blocked startup must leave the visible game state unchanged'
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) == corrupt_legacy_raw, 'blocked startup must preserve the corrupt recovery source'
