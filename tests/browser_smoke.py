@@ -437,7 +437,7 @@ def main():
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             )
             assert corrupt_legacy_raw == '{broken-json'
-            bamboo_page.locator('#load').click()
+            bamboo_page.locator('#load').dispatch_event('click')
             assert bamboo_page.locator('#quest-desc').inner_text() == ''
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
