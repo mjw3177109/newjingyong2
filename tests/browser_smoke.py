@@ -425,15 +425,30 @@ def main():
                 "JSON.parse(localStorage.getItem('jianghu-q-save-v1'))"
             )
             assert (returned['game']['player']['x'], returned['game']['player']['y']) == (23, 7)
-            # Corrupted independent region data must never block boot or be
-            # treated as a valid player position after a browser refresh.
+            # Corrupt legacy recovery data must fail closed: preserve the raw
+            # value and prevent every game action, including loading a V2 save.
             bamboo_page.evaluate(
                 "() => localStorage.setItem('newjingyong2:bamboo-session:v1', '{broken-json')"
             )
             bamboo_page.reload(wait_until='networkidle')
-            assert '竹风山径' not in bamboo_page.locator('#quest-desc').inner_text()
+            assert '旧存档恢复已暂停' in bamboo_page.get_by_role('alert').inner_text()
             assert bamboo_page.locator('#save').is_enabled()
-            assert bamboo_page.locator('#export-save').is_enabled()
+            corrupt_legacy_raw = bamboo_page.evaluate(
+                "localStorage.getItem('newjingyong2:bamboo-session:v1')"
+            )
+            assert corrupt_legacy_raw == '{broken-json'
+            quest_before_blocked_load = bamboo_page.locator('#quest-desc').inner_text()
+            bamboo_page.locator('#load').dispatch_event('click')
+            assert bamboo_page.locator('#quest-desc').inner_text() == quest_before_blocked_load, 'blocked startup must leave the visible game state unchanged'
+            assert bamboo_page.evaluate(
+                "localStorage.getItem('newjingyong2:bamboo-session:v1')"
+            ) == corrupt_legacy_raw, 'blocked startup must preserve the corrupt recovery source'
+            # Remove only this deliberately injected fixture, then reload to
+            # continue independent V2/region lifecycle coverage.
+            bamboo_page.evaluate(
+                "() => localStorage.removeItem('newjingyong2:bamboo-session:v1')"
+            )
+            bamboo_page.reload(wait_until='networkidle')
             # Starting over must remove a valid region checkpoint as well as
             # the V2 game save; a subsequent refresh must not revive the region.
             bamboo_page.once('dialog', lambda dialog: dialog.accept())

@@ -4,7 +4,7 @@ import {dispatchCombatCommand} from './combat-command-dispatcher.js';
 import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
 import {createMultiEnemyCombatSave,serializeMultiEnemyCombatSave,parseMultiEnemyCombatSave} from './multi-enemy-combat-save.js';
 import {isApprovedMultiEnemyEncounter} from './multi-enemy-encounter-catalog.js';
-import {saveMultiEnemySession,loadMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
+import {saveMultiEnemySession,clearMultiEnemySession} from './multi-enemy-session-storage.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
@@ -19,10 +19,17 @@ import {bambooTileFromPointer} from './bamboo-pointer.js';
 import {pathToBambooExit,pathToBambooTile} from './bamboo-exit-path.js';
 import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
-import {saveBambooSession,loadBambooSession,clearBambooSession} from './bamboo-session-storage.js';
+import {saveBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
+import {decodeBambooSession} from './bamboo-session-codec.js';
+import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
+// Inspect every legacy recovery key before invoking any loader or cleanup path.
+const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
+const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
+const recoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
 // Optional original-demo region recovery; never changes the V2 save schema.
-let bambooSession=loadBambooSession(typeof localStorage==='undefined'?null:localStorage);
+let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.candidates.bamboo
+ ? recoveryPlan.candidates.bamboo.session : null;
 let state=initialState();
 // Volatile browser presentation state; enemy identities/stats are engine-approved.
 let multiEnemyEncounter=null;
@@ -38,30 +45,50 @@ function persistMultiEnemySession(){
  const serialized=serializeMultiEnemyCombatSave(combatSave);
  return Boolean(checkpoint&&serialized&&saveMultiEnemySession(multiEnemyStorage(),checkpoint,serialized));
 }
-function restoreMultiEnemySession(){
- const stored=loadMultiEnemySession(multiEnemyStorage());if(!stored)return;
+function restoreMultiEnemySession(stored){
+ if(!stored)return;
  const checkpoint=decodeDemoProgressCheckpoint(stored.checkpoint);
  const combatSave=parseMultiEnemyCombatSave(stored.combatSave);
  if(!checkpoint||!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)||
     checkpoint.game.player.hp!==combatSave.playerHp||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
     !['active','completed'].includes(checkpoint.game.quest)){
-  clearMultiEnemySession(multiEnemyStorage());return;
+  return;
  }
  const gate=checkpoint.game.quest==='active'?ACTORS.bandit:ACTORS.elder;
  const distance=Math.abs(checkpoint.game.player.x-gate.x)+Math.abs(checkpoint.game.player.y-gate.y);
- if(distance!==1){clearMultiEnemySession(multiEnemyStorage());return;}
+ if(distance!==1){return;}
  state=checkpoint.game;eventHistory=checkpoint.eventHistory;
  techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
 }
-restoreMultiEnemySession();
+if(recoveryPlan.status==='candidate' && recoveryPlan.candidates.multiEnemy) restoreMultiEnemySession(recoveryPlan.candidates.multiEnemy);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
+// A malformed or unreadable legacy recovery source must not fall through to a
+// playable fresh game. Preserve the raw keys and lock all game input for this launch.
+const recoveryStartupBlocked = recoveryPlan.status === 'blocked';
+if (recoveryStartupBlocked) {
+ const gate = document.createElement('section');
+ gate.setAttribute('role', 'alert');
+ gate.setAttribute('aria-live', 'assertive');
+ gate.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-content:center;gap:12px;padding:24px;background:rgba(12,18,16,.96);color:#fff;text-align:center;font:16px/1.6 system-ui';
+ const heading = document.createElement('h1');
+ heading.textContent = '旧存档恢复已暂停';
+ const detail = document.createElement('p');
+ detail.textContent = `原因：${recoveryPlan.reason || '旧存档无法安全读取'}。原始存档未删除；为避免覆盖进度，本次启动不会进入新游戏。请先备份并修复浏览器存储中的旧存档，再重新载入页面。`;
+ gate.append(heading, detail);
+ document.body.appendChild(gate);
+ const blockInput = event => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+ };
+ document.addEventListener('click', blockInput, true);
+ document.addEventListener('keydown', blockInput, true);
+}
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
  const img=new Image();img.src=`./assets/${id}.svg`;img.onload=()=>paint();images[id]=img;
 }
 const keyName = 'jianghu-q-save-v1';
 // Private region entry snapshot: independent of the user's manually saved V2 checkpoint.
-const bambooEntryKey = 'newjingyong2:bamboo-entry:v1';
 function clearBambooEntry(){try{localStorage.removeItem(bambooEntryKey);return localStorage.getItem(bambooEntryKey)===null;}catch{return false;}}
 function persistBambooEntry(){
  try{
@@ -77,7 +104,7 @@ function persistBambooEntry(){
 if(bambooSession){
  let validEntry=false;
  try{
-  const checkpoint=decodeBambooEntry(localStorage.getItem(bambooEntryKey));
+  const checkpoint=recoveryPlan.candidates.bamboo?.entry || null;
   if(checkpoint){
    state=checkpoint.game;
    eventHistory=checkpoint.eventHistory;
@@ -87,13 +114,15 @@ if(bambooSession){
  // A region session without its validated village entry would otherwise
  // render a playable scene with an unrelated default village checkpoint.
  if(!validEntry){
-  // Discard an orphaned region checkpoint as well as its in-memory copy.
-  // Otherwise every reload attempts the same invalid recovery indefinitely.
-  clearBambooSession(typeof localStorage==='undefined'?null:localStorage);
+  // Invalid payloads are not permission to destroy the user's only recovery source.
+  // Keep both raw keys untouched; block this region for the current launch.
   bambooSession=null;
  }
 }
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
+if(recoveryPlan.status==='blocked' || recoveryPlan.status==='invalid') {
+ toast(`旧存档恢复已安全暂停（${recoveryPlan.reason}）；原始数据未删除。`);
+}
 function update(next){state=next;paint();}
 function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
