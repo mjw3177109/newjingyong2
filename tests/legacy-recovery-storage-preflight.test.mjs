@@ -83,7 +83,7 @@ test('a Storage object without getItem fails closed', () => {
 test('startup snapshot reads each legacy key once and blocks malformed bamboo payloads', async () => {
   const counts = new Map();
   const values = new Map([
-    [BAMBOO_SESSION_STORAGE_KEY, '{broken'),
+    [BAMBOO_SESSION_STORAGE_KEY, '{broken'],
     [BAMBOO_ENTRY_STORAGE_KEY, '{"version":1}']
   ]);
   const storage = { getItem(key) { counts.set(key, (counts.get(key) || 0) + 1); return values.get(key) ?? null; } };
