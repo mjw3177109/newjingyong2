@@ -62,6 +62,27 @@ function restoreMultiEnemySession(stored){
 }
 if(recoveryPlan.status==='candidate' && recoveryPlan.candidates.multiEnemy) restoreMultiEnemySession(recoveryPlan.candidates.multiEnemy);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
+// A malformed or unreadable legacy recovery source must not fall through to a
+// playable fresh game. Preserve the raw keys and lock all game input for this launch.
+const recoveryStartupBlocked = recoveryPlan.status === 'blocked';
+if (recoveryStartupBlocked) {
+ const gate = document.createElement('section');
+ gate.setAttribute('role', 'alert');
+ gate.setAttribute('aria-live', 'assertive');
+ gate.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-content:center;gap:12px;padding:24px;background:rgba(12,18,16,.96);color:#fff;text-align:center;font:16px/1.6 system-ui';
+ const heading = document.createElement('h1');
+ heading.textContent = '旧存档恢复已暂停';
+ const detail = document.createElement('p');
+ detail.textContent = `原因：${recoveryPlan.reason || '旧存档无法安全读取'}。原始存档未删除；为避免覆盖进度，本次启动不会进入新游戏。请先备份并修复浏览器存储中的旧存档，再重新载入页面。`;
+ gate.append(heading, detail);
+ document.body.appendChild(gate);
+ const blockInput = event => {
+  event.preventDefault();
+  event.stopImmediatePropagation();
+ };
+ document.addEventListener('click', blockInput, true);
+ document.addEventListener('keydown', blockInput, true);
+}
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
  const img=new Image();img.src=`./assets/${id}.svg`;img.onload=()=>paint();images[id]=img;
