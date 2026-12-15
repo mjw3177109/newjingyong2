@@ -21,8 +21,27 @@ import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
 import {saveBambooSession,loadBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
+import {classifyLegacyRecoverySources} from './legacy-recovery-source-preflight.js';
+import {BAMBOO_SESSION_STORAGE_KEY} from './bamboo-session-storage.js';
+import {MULTI_ENEMY_SESSION_KEY} from './multi-enemy-session-storage.js';
+// Inspect every legacy recovery key before invoking any loader or cleanup path.
+// A read failure blocks recovery and preserves all stored values.
+const bambooEntryKey = 'newjingyong2:bamboo-entry:v1';
+const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
+let recoveryPlan;
+try {
+ const flags={
+  bambooSessionPresent: recoveryStorage?.getItem(BAMBOO_SESSION_STORAGE_KEY)!==null,
+  bambooEntryPresent: recoveryStorage?.getItem(bambooEntryKey)!==null,
+  multiEnemySessionPresent: recoveryStorage?.getItem(MULTI_ENEMY_SESSION_KEY)!==null
+ };
+ recoveryPlan=classifyLegacyRecoverySources(flags);
+} catch {
+ recoveryPlan=Object.freeze({status:'blocked',reason:'storage-read-failed',preserveStoredData:true,sources:Object.freeze({})});
+}
 // Optional original-demo region recovery; never changes the V2 save schema.
-let bambooSession=loadBambooSession(typeof localStorage==='undefined'?null:localStorage);
+let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.sources.bambooSession
+ ? loadBambooSession(recoveryStorage) : null;
 let state=initialState();
 // Volatile browser presentation state; enemy identities/stats are engine-approved.
 let multiEnemyEncounter=null;
@@ -53,7 +72,7 @@ function restoreMultiEnemySession(){
  state=checkpoint.game;eventHistory=checkpoint.eventHistory;
  techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
 }
-restoreMultiEnemySession();
+if(recoveryPlan.status==='candidate' && recoveryPlan.sources.multiEnemy) restoreMultiEnemySession();
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
@@ -61,7 +80,6 @@ for(const id of ['hero','elder','merchant','herb','bandit']){
 }
 const keyName = 'jianghu-q-save-v1';
 // Private region entry snapshot: independent of the user's manually saved V2 checkpoint.
-const bambooEntryKey = 'newjingyong2:bamboo-entry:v1';
 function clearBambooEntry(){try{localStorage.removeItem(bambooEntryKey);return localStorage.getItem(bambooEntryKey)===null;}catch{return false;}}
 function persistBambooEntry(){
  try{
@@ -87,13 +105,15 @@ if(bambooSession){
  // A region session without its validated village entry would otherwise
  // render a playable scene with an unrelated default village checkpoint.
  if(!validEntry){
-  // Discard an orphaned region checkpoint as well as its in-memory copy.
-  // Otherwise every reload attempts the same invalid recovery indefinitely.
-  clearBambooSession(typeof localStorage==='undefined'?null:localStorage);
+  // Invalid payloads are not permission to destroy the user's only recovery source.
+  // Keep both raw keys untouched; block this region for the current launch.
   bambooSession=null;
  }
 }
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
+if(recoveryPlan.status==='blocked' || recoveryPlan.status==='invalid') {
+ toast(`旧存档恢复已安全暂停（${recoveryPlan.reason}）；原始数据未删除。`);
+}
 function update(next){state=next;paint();}
 function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
