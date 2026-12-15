@@ -29,11 +29,9 @@ export function saveMultiEnemySession(storage, checkpoint, combatSave) {
   return false;
 }
 
-export function loadMultiEnemySession(storage) {
-  if (!storage) return null;
+export function decodeMultiEnemySession(raw) {
+  if (typeof raw !== 'string' || new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return null;
   try {
-    const raw = storage.getItem(MULTI_ENEMY_SESSION_KEY);
-    if (typeof raw !== 'string' || new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return null;
     const value = JSON.parse(raw);
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.keys(value).length !== 3 || !Object.hasOwn(value, 'version') ||
@@ -42,6 +40,12 @@ export function loadMultiEnemySession(storage) {
         !parseMultiEnemyCombatSave(value.combatSave)) return null;
     return { checkpoint: value.checkpoint, combatSave: value.combatSave };
   } catch { return null; }
+}
+
+export function loadMultiEnemySession(storage) {
+  if (!storage) return null;
+  try { return decodeMultiEnemySession(storage.getItem(MULTI_ENEMY_SESSION_KEY)); }
+  catch { return null; }
 }
 
 export function clearMultiEnemySession(storage) {
