@@ -1,31 +1,52 @@
 import { classifyLegacyRecoverySources } from './legacy-recovery-source-preflight.js';
 import { BAMBOO_SESSION_STORAGE_KEY } from './bamboo-session-storage.js';
-import { MULTI_ENEMY_SESSION_KEY } from './multi-enemy-session-storage.js';
+import { decodeBambooSession } from './bamboo-session-codec.js';
+import { MULTI_ENEMY_SESSION_KEY, decodeMultiEnemySession } from './multi-enemy-session-storage.js';
+import { decodeBambooEntry, BAMBOO_ENTRY_STORAGE_KEY } from './bamboo-entry-validation.js';
 
-export const BAMBOO_ENTRY_STORAGE_KEY = 'newjingyong2:bamboo-entry:v1';
+function blocked(reason, raw = {}) {
+  return Object.freeze({ status: 'blocked', reason, preserveStoredData: true,
+    raw: Object.freeze(raw), candidates: Object.freeze({}) });
+}
 
-// Read all three keys before any recovery loader can mutate memory or Storage.
-// A read exception is a hard stop; it is never interpreted as an empty save.
+// Capture each key exactly once. All later startup recovery consumes this immutable
+// snapshot; loaders must not re-read Storage after the decision has been made.
 export function inspectLegacyRecoveryStorage(storage) {
   if (storage === null || storage === undefined) {
-    return classifyLegacyRecoverySources({
-      bambooSessionPresent: false,
-      bambooEntryPresent: false,
-      multiEnemySessionPresent: false
-    });
+    return Object.freeze({ status: 'empty', reason: null, preserveStoredData: true,
+      raw: Object.freeze({ bambooSession: null, bambooEntry: null, multiEnemySession: null }),
+      candidates: Object.freeze({}) });
   }
+  let bambooSessionRaw, bambooEntryRaw, multiEnemySessionRaw;
   try {
-    return classifyLegacyRecoverySources({
-      bambooSessionPresent: storage.getItem(BAMBOO_SESSION_STORAGE_KEY) !== null,
-      bambooEntryPresent: storage.getItem(BAMBOO_ENTRY_STORAGE_KEY) !== null,
-      multiEnemySessionPresent: storage.getItem(MULTI_ENEMY_SESSION_KEY) !== null
-    });
+    bambooSessionRaw = storage.getItem(BAMBOO_SESSION_STORAGE_KEY);
+    bambooEntryRaw = storage.getItem(BAMBOO_ENTRY_STORAGE_KEY);
+    multiEnemySessionRaw = storage.getItem(MULTI_ENEMY_SESSION_KEY);
   } catch {
-    return Object.freeze({
-      status: 'blocked',
-      reason: 'storage-read-failed',
-      preserveStoredData: true,
-      sources: Object.freeze({})
-    });
+    return blocked('storage-read-failed');
   }
+  const raw = Object.freeze({ bambooSession: bambooSessionRaw, bambooEntry: bambooEntryRaw,
+    multiEnemySession: multiEnemySessionRaw });
+  const classified = classifyLegacyRecoverySources({
+    bambooSessionPresent: bambooSessionRaw !== null,
+    bambooEntryPresent: bambooEntryRaw !== null,
+    multiEnemySessionPresent: multiEnemySessionRaw !== null
+  });
+  if (classified.status === 'blocked') return blocked(classified.reason, raw);
+  if (classified.status === 'empty') return Object.freeze({ ...classified, raw, candidates: Object.freeze({}), preserveStoredData: true });
+
+  const candidates = {};
+  if (classified.sources.bambooSession) {
+    const session = decodeBambooSession(bambooSessionRaw);
+    const entry = decodeBambooEntry(bambooEntryRaw);
+    if (!session || !entry) return blocked('invalid-bamboo-payload', raw);
+    candidates.bamboo = Object.freeze({ session, entry });
+  }
+  if (classified.sources.multiEnemy) {
+    const session = decodeMultiEnemySession(multiEnemySessionRaw);
+    if (!session) return blocked('invalid-multi-enemy-payload', raw);
+    candidates.multiEnemy = session;
+  }
+  return Object.freeze({ status: 'candidate', reason: null, preserveStoredData: true,
+    sources: classified.sources, raw, candidates: Object.freeze(candidates) });
 }
