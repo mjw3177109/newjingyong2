@@ -25,10 +25,20 @@ import {decodeBambooSession,encodeBambooSession} from './bamboo-session-codec.js
 import {commitBambooRecoveryPair} from './bamboo-entry-session-transaction.js';
 import {installBambooRecoveryRuntimeLock} from './bamboo-recovery-runtime-lock.js';
 import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
+import {readBambooRecoveryQuarantine, persistBambooRecoveryQuarantine} from './bamboo-persistent-quarantine.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
 const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
-const recoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
+const quarantinePlan=readBambooRecoveryQuarantine(recoveryStorage);
+const legacyRecoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
+// Persistent quarantine takes precedence over every legacy loader and new-game fallback.
+const recoveryPlan=quarantinePlan.status==='blocked'
+ ? Object.freeze({status:'blocked',reason:`persistent-quarantine:${quarantinePlan.reason||'active'}`})
+ : legacyRecoveryPlan;
+function persistQuarantineAfterRecoveryFailure(reason){
+ const result=persistBambooRecoveryQuarantine(recoveryStorage,reason);
+ return result.status==='blocked';
+}
 // Optional original-demo region recovery; never changes the V2 save schema.
 let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.candidates.bamboo
  ? recoveryPlan.candidates.bamboo.session : null;
@@ -184,6 +194,7 @@ function action(){
    if(!clearBambooEntry()){
     const restored=saveBambooSession(localStorage,bambooSession);
     if(!restored){
+     persistQuarantineAfterRecoveryFailure('rollback-failed');
      installBambooRecoveryRuntimeLock(document);
      toast('入口快照清理与山径记录恢复均失败；游戏操作已锁定，请勿刷新或覆盖存档');
     }else{
@@ -202,6 +213,7 @@ function action(){
   const result=persistBambooRecoveryPair(entered);
   if(result.status!=='saved'){
    if(result.status==='rollback_failed'){
+    persistQuarantineAfterRecoveryFailure('rollback-failed');
     installBambooRecoveryRuntimeLock(document);
     toast('竹径双键存档恢复失败；游戏操作已锁定，请勿刷新或覆盖存档');
    }else if(result.status==='rolled_back'){
