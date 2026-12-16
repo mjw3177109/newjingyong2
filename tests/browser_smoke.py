@@ -128,7 +128,7 @@ def main():
                 }
             """)
             no_save_page.locator('#interact').click()
-            assert '村庄入口快照保存失败' in no_save_page.locator('#toast').inner_text()
+            assert '竹径存档提交失败，旧存档已恢复；未进入山径' in no_save_page.locator('#toast').inner_text()
             assert '竹风山径' not in no_save_page.locator('#quest-desc').inner_text()
             assert no_save_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
