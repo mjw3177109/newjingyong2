@@ -320,12 +320,12 @@ def main():
                 }
             """)
             bamboo_page.locator('#interact').click()
-            assert '山径位置保存失败' in bamboo_page.locator('#toast').inner_text()
+            assert '竹径存档提交失败，旧存档已恢复' in bamboo_page.locator('#toast').inner_text()
             assert '竹风山径' not in bamboo_page.locator('#quest-desc').inner_text()
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) is None
-            # Failed region entry must also roll back its private village snapshot.
+            # The two-key compensating transaction must also remove its private village snapshot.
             # Otherwise a stale snapshot can outlive a rejected travel attempt.
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-entry:v1')"
