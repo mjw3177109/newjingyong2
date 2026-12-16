@@ -3,6 +3,10 @@ import { BAMBOO_SESSION_STORAGE_KEY } from './bamboo-session-storage.js';
 import { decodeBambooSession } from './bamboo-session-codec.js';
 import { MULTI_ENEMY_SESSION_KEY, decodeMultiEnemySession } from './multi-enemy-session-storage.js';
 import { decodeBambooEntry, BAMBOO_ENTRY_STORAGE_KEY } from './bamboo-entry-validation.js';
+import { decodeDemoProgressCheckpoint } from './demo-progress-checkpoint.js';
+import { parseMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
+import { isApprovedMultiEnemyEncounter } from './multi-enemy-encounter-catalog.js';
+import { ACTORS } from './demo-data.js';
 
 // Re-export the canonical key for startup consumers and focused preflight tests.
 export { BAMBOO_ENTRY_STORAGE_KEY };
@@ -48,7 +52,19 @@ export function inspectLegacyRecoveryStorage(storage) {
   if (classified.sources.multiEnemy) {
     const session = decodeMultiEnemySession(multiEnemySessionRaw);
     if (!session) return blocked('invalid-multi-enemy-payload', raw);
-    candidates.multiEnemy = session;
+    const checkpoint = decodeDemoProgressCheckpoint(session.checkpoint);
+    const combatSave = parseMultiEnemyCombatSave(session.combatSave);
+    if (!checkpoint || !combatSave || !isApprovedMultiEnemyEncounter(combatSave.encounter) ||
+        checkpoint.game.player.hp !== combatSave.playerHp ||
+        checkpoint.game.combat !== null || checkpoint.game.dialog !== '' ||
+        !['active', 'completed'].includes(checkpoint.game.quest)) {
+      return blocked('invalid-multi-enemy-business-state', raw);
+    }
+    const gate = checkpoint.game.quest === 'active' ? ACTORS.bandit : ACTORS.elder;
+    const distance = Math.abs(checkpoint.game.player.x - gate.x) +
+      Math.abs(checkpoint.game.player.y - gate.y);
+    if (distance !== 1) return blocked('invalid-multi-enemy-entry-position', raw);
+    candidates.multiEnemy = Object.freeze({ session, checkpoint, combatSave });
   }
   return Object.freeze({ status: 'candidate', reason: null, preserveStoredData: true,
     sources: classified.sources, raw, candidates: Object.freeze(candidates) });
