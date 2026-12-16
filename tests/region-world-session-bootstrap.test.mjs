@@ -46,3 +46,18 @@ test('fails closed when browser storage cannot be inspected',()=>{
   s.getItem=()=>{throw Error('storage blocked');};
   assert.equal(bootstrapWorldSessionRuntime({storage:s,world,keys,initial}),null);
 });
+
+test('rejects colliding or blank storage keys before reading or writing',()=>{
+  const invalid=[
+    {...keys,checkpointKey:keys.regionKey},
+    {...keys,worldKey:keys.regionKey},
+    {...keys,worldKey:keys.checkpointKey},
+    {...keys,worldKey:'   '}
+  ];
+  for (const candidate of invalid) {
+    const s=storage({[keys.regionKey]:'keep-me'});
+    assert.equal(bootstrapWorldSessionRuntime({storage:s,world,keys:candidate,initial}),null);
+    assert.equal(s.getItem(keys.regionKey),'keep-me');
+    assert.equal(s.getItem(keys.worldKey),null);
+  }
+});
