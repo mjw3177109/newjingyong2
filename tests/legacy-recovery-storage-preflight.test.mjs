@@ -5,7 +5,7 @@ import { BAMBOO_SESSION_STORAGE_KEY } from '../src/bamboo-session-storage.js';
 import { MULTI_ENEMY_SESSION_KEY } from '../src/multi-enemy-session-storage.js';
 import { initialState } from '../src/engine.js';
 import { createApprovedDemoEncounter } from '../src/multi-enemy-encounter-catalog.js';
-import { createMultiEnemyCombatSave } from '../src/multi-enemy-combat-save.js';
+import { createMultiEnemyCombatSave, serializeMultiEnemyCombatSave } from '../src/multi-enemy-combat-save.js';
 import { encodeDemoProgressCheckpoint } from '../src/demo-progress-checkpoint.js';
 import { createDemoTechniqueProgression } from '../src/demo-technique-progression.js';
 
@@ -115,7 +115,7 @@ test('malformed multi-enemy envelope is rejected from the captured snapshot', ()
 test('a structurally valid multi-enemy envelope with an illegal quest state is blocked before Canvas recovery', () => {
   const game = initialState();
   const checkpoint = encodeDemoProgressCheckpoint(game, {}, createDemoTechniqueProgression());
-  const combatSave = createMultiEnemyCombatSave(game.player.hp, createApprovedDemoEncounter());
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(game.player.hp, createApprovedDemoEncounter()));
   assert.ok(checkpoint);
   assert.ok(combatSave);
   const rawSession = JSON.stringify({ version: 1, checkpoint, combatSave });
