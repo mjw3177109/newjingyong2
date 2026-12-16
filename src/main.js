@@ -23,6 +23,7 @@ import {saveBambooSession,clearBambooSession} from './bamboo-session-storage.js'
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
 import {decodeBambooSession,encodeBambooSession} from './bamboo-session-codec.js';
 import {commitBambooRecoveryPair} from './bamboo-entry-session-transaction.js';
+import {installBambooRecoveryRuntimeLock} from './bamboo-recovery-runtime-lock.js';
 import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
@@ -196,7 +197,8 @@ function action(){
   const result=persistBambooRecoveryPair(entered);
   if(result.status!=='saved'){
    if(result.status==='rollback_failed'){
-    toast('竹径双键存档恢复失败；本次启动已停止进入，请勿刷新或覆盖存档');
+    installBambooRecoveryRuntimeLock(document);
+    toast('竹径双键存档恢复失败；游戏操作已锁定，请勿刷新或覆盖存档');
    }else if(result.status==='rolled_back'){
     toast('竹径存档提交失败，旧存档已恢复；未进入山径');
    }else{
