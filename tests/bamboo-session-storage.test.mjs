@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {saveBambooSession, loadBambooSession, clearBambooSession, BAMBOO_SESSION_STORAGE_KEY} from '../src/bamboo-session-storage.js';
+import {saveBambooSession, saveBambooSessionWithResult, loadBambooSession, clearBambooSession, BAMBOO_SESSION_STORAGE_KEY} from '../src/bamboo-session-storage.js';
 
 function memoryStorage() {
   const data = new Map();
@@ -64,15 +64,15 @@ test('silent, altered, or unreadable deletes cannot claim a cleared checkpoint',
   assert.equal(storage.getItem(key), null);
 });
 
-test('readback exceptions after a write or delete fail closed', () => {
+test('a failed pre-write snapshot read prevents mutation; delete readback still fails closed', () => {
   const valid = {regionId:'bamboo-pass',position:{x:2,y:4}};
-  let written = false;
+  let writes = 0;
   const writeUnreadable = {
-    setItem() { written = true; },
+    setItem() { writes += 1; },
     getItem() { throw Error('read access revoked'); },
   };
   assert.equal(saveBambooSession(writeUnreadable, valid), false);
-  assert.equal(written, true);
+  assert.equal(writes, 0);
   let deleted = false;
   const deleteUnreadable = {
     removeItem() { deleted = true; },
@@ -90,7 +90,6 @@ test('region operations do not touch an unrelated V2 save key', () => {
   assert.equal(clearBambooSession(storage), true);
   assert.equal(storage.getItem('newjingyong2:save:v2'), 'opaque-v2-save');
 });
-
 
 test('storage method failures preserve an existing checkpoint and unrelated save', () => {
   const key = BAMBOO_SESSION_STORAGE_KEY;
@@ -130,4 +129,121 @@ test('missing storage methods and throwing property getters fail closed', () => 
   assert.equal(saveBambooSession(throwingGetters, valid), false);
   assert.equal(loadBambooSession(throwingGetters), null);
   assert.equal(clearBambooSession(throwingGetters), false);
+});
+
+
+test('write-after-apply exceptions roll back the exact previous checkpoint', () => {
+  const storage = memoryStorage();
+  const oldSession = {regionId:'bamboo-pass',position:{x:2,y:4}};
+  const nextSession = {regionId:'bamboo-pass',position:{x:3,y:4}};
+  assert.equal(saveBambooSession(storage, oldSession), true);
+  const before = storage.getItem(BAMBOO_SESSION_STORAGE_KEY);
+  let failOnce = true;
+  const adapter = {
+    getItem: key => storage.getItem(key),
+    setItem(key, value) {
+      storage.setItem(key, value);
+      if (failOnce) { failOnce = false; throw Error('write applied then quota error'); }
+    },
+    removeItem: key => storage.removeItem(key),
+  };
+  assert.equal(saveBambooSession(adapter, nextSession), false);
+  assert.equal(storage.getItem(BAMBOO_SESSION_STORAGE_KEY), before);
+  assert.deepEqual(loadBambooSession(storage), oldSession);
+});
+
+test('readback mismatch rolls back a newly written checkpoint', () => {
+  const storage = memoryStorage();
+  const oldSession = {regionId:'bamboo-pass',position:{x:2,y:4}};
+  assert.equal(saveBambooSession(storage, oldSession), true);
+  const before = storage.getItem(BAMBOO_SESSION_STORAGE_KEY);
+  let reads = 0;
+  const adapter = {
+    getItem(key) {
+      reads += 1;
+      return reads === 1 ? storage.getItem(key) : 'mismatched-readback';
+    },
+    setItem: (key, value) => storage.setItem(key, value),
+    removeItem: key => storage.removeItem(key),
+  };
+  assert.equal(saveBambooSession(adapter, {regionId:'bamboo-pass',position:{x:3,y:4}}), false);
+  assert.equal(storage.getItem(BAMBOO_SESSION_STORAGE_KEY), before);
+});
+
+test('a failed initial snapshot read never attempts a write', () => {
+  let writes = 0;
+  const adapter = {
+    getItem() { throw Error('snapshot unavailable'); },
+    setItem() { writes += 1; },
+    removeItem() {},
+  };
+  assert.equal(saveBambooSession(adapter, {regionId:'bamboo-pass',position:{x:3,y:4}}), false);
+  assert.equal(writes, 0);
+});
+
+test('rollback restores absence when no prior checkpoint existed', () => {
+  const storage = memoryStorage();
+  let failOnce = true;
+  const adapter = {
+    getItem: key => storage.getItem(key),
+    setItem(key, value) {
+      storage.setItem(key, value);
+      if (failOnce) { failOnce = false; throw Error('post-write failure'); }
+    },
+    removeItem: key => storage.removeItem(key),
+  };
+  assert.equal(saveBambooSession(adapter, {regionId:'bamboo-pass',position:{x:3,y:4}}), false);
+  assert.equal(storage.getItem(BAMBOO_SESSION_STORAGE_KEY), null);
+});
+
+
+test('detailed save outcomes distinguish success, safe rollback, and unavailable snapshot', () => {
+  const storage = memoryStorage();
+  const first = {regionId:'bamboo-pass',position:{x:2,y:4}};
+  const next = {regionId:'bamboo-pass',position:{x:3,y:4}};
+  assert.deepEqual(saveBambooSessionWithResult(storage, first), {status:'saved'});
+
+  let failOnce = true;
+  const writeThenThrow = {
+    getItem: key => storage.getItem(key),
+    setItem(key, value) {
+      storage.setItem(key, value);
+      if (failOnce) { failOnce = false; throw Error('write applied then failed'); }
+    },
+    removeItem: key => storage.removeItem(key),
+  };
+  assert.deepEqual(saveBambooSessionWithResult(writeThenThrow, next), {status:'rolled_back'});
+  assert.deepEqual(loadBambooSession(storage), first);
+
+  let writes = 0;
+  const unreadable = {
+    getItem() { throw Error('snapshot denied'); },
+    setItem() { writes += 1; },
+  };
+  assert.deepEqual(saveBambooSessionWithResult(unreadable, next), {status:'snapshot_unavailable'});
+  assert.equal(writes, 0);
+  assert.deepEqual(saveBambooSessionWithResult(storage, null), {status:'invalid_session'});
+});
+
+test('detailed save outcome reports rollback_failed when compensation cannot be verified', () => {
+  const storage = memoryStorage();
+  const original = {regionId:'bamboo-pass',position:{x:2,y:4}};
+  assert.equal(saveBambooSession(storage, original), true);
+  let writes = 0;
+  const brokenCompensation = {
+    getItem: key => storage.getItem(key),
+    setItem(key, value) {
+      writes += 1;
+      if (writes === 1) {
+        storage.setItem(key, value);
+        throw Error('primary write applied then failed');
+      }
+      throw Error('rollback denied');
+    },
+    removeItem: key => storage.removeItem(key),
+  };
+  assert.deepEqual(
+    saveBambooSessionWithResult(brokenCompensation, {regionId:'bamboo-pass',position:{x:3,y:4}}),
+    {status:'rollback_failed'}
+  );
 });

@@ -4,17 +4,51 @@ import {encodeBambooSession, decodeBambooSession} from './bamboo-session-codec.j
 
 export const BAMBOO_SESSION_STORAGE_KEY = 'newjingyong2:bamboo-session:v1';
 
-export function saveBambooSession(storage, session) {
-  const encoded = encodeBambooSession(session);
-  if (encoded === null || !storage) return false;
+function restorePreviousValue(storage, previous) {
   try {
-    if (typeof storage.setItem !== 'function') return false;
-    storage.setItem(BAMBOO_SESSION_STORAGE_KEY, encoded);
-    // A Storage-like adapter may silently drop writes; only report success on readback.
-    return typeof storage.getItem === 'function' && storage.getItem(BAMBOO_SESSION_STORAGE_KEY) === encoded;
+    if (previous === null) storage.removeItem(BAMBOO_SESSION_STORAGE_KEY);
+    else storage.setItem(BAMBOO_SESSION_STORAGE_KEY, previous);
+    return storage.getItem(BAMBOO_SESSION_STORAGE_KEY) === previous;
   } catch {
     return false;
   }
+}
+
+// Detailed contract for startup/UI callers that must distinguish a safe rollback
+// from a storage state that may now require recovery. Never claims rollback success
+// without an exact readback of the captured value.
+export function saveBambooSessionWithResult(storage, session) {
+  const encoded = encodeBambooSession(session);
+  if (encoded === null) return Object.freeze({status:'invalid_session'});
+  if (!storage) return Object.freeze({status:'snapshot_unavailable'});
+  let previous;
+  try {
+    if (typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
+      return Object.freeze({status:'snapshot_unavailable'});
+    }
+    previous = storage.getItem(BAMBOO_SESSION_STORAGE_KEY);
+  } catch {
+    return Object.freeze({status:'snapshot_unavailable'});
+  }
+
+  try {
+    storage.setItem(BAMBOO_SESSION_STORAGE_KEY, encoded);
+    if (storage.getItem(BAMBOO_SESSION_STORAGE_KEY) === encoded) {
+      return Object.freeze({status:'saved'});
+    }
+  } catch {
+    // A Storage adapter can throw after applying a write. Always compensate.
+  }
+
+  return Object.freeze({
+    status: restorePreviousValue(storage, previous) ? 'rolled_back' : 'rollback_failed'
+  });
+}
+
+// Backward-compatible boolean facade; callers can migrate to the detailed API
+// independently without changing the existing Canvas controls in this PR.
+export function saveBambooSession(storage, session) {
+  return saveBambooSessionWithResult(storage, session).status === 'saved';
 }
 
 export function loadBambooSession(storage) {
