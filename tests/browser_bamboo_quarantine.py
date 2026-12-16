@@ -25,19 +25,18 @@ def open_page(browser, marker=None, deny_read=False):
     context = browser.new_context(viewport={"width": 1280, "height": 800})
     if marker is not None:
         context.add_init_script(
-            """([key, value]) => localStorage.setItem(key, value)""",
-            [KEY, marker],
+            f"localStorage.setItem({KEY!r}, {marker!r});"
         )
     if deny_read:
         context.add_init_script(
-            """(key) => {
+            f"""(() => {{
+                const key = {KEY!r};
                 const original = Storage.prototype.getItem;
-                Storage.prototype.getItem = function (name) {
+                Storage.prototype.getItem = function (name) {{
                     if (name === key) throw new DOMException("injected storage denial", "SecurityError");
                     return original.call(this, name);
-                };
-            }""",
-            KEY,
+                }};
+            }})();"""
         )
     page = context.new_page()
     errors = []
