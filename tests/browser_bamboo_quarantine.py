@@ -25,7 +25,7 @@ def open_page(browser, marker=None, deny_read=False):
     context = browser.new_context(viewport={"width": 1280, "height": 800})
     if marker is not None:
         context.add_init_script(
-            f"localStorage.setItem({KEY!r}, {marker!r});"
+            f"if (location.protocol === 'http:') localStorage.setItem({KEY!r}, {marker!r});"
         )
     if deny_read:
         context.add_init_script(
