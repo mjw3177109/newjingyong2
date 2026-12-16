@@ -183,7 +183,12 @@ function action(){
    // rather than silently returning to the village with stale recovery data.
    if(!clearBambooEntry()){
     const restored=saveBambooSession(localStorage,bambooSession);
-    toast(restored?'入口快照清理失败，已恢复山径记录；仍留在山径':'入口快照清理失败且山径记录恢复失败；请勿刷新页面');
+    if(!restored){
+     installBambooRecoveryRuntimeLock(document);
+     toast('入口快照清理与山径记录恢复均失败；游戏操作已锁定，请勿刷新或覆盖存档');
+    }else{
+     toast('入口快照清理失败，已恢复山径记录；仍留在山径');
+    }
     return;
    }
    bambooSession=null;update(returned);
