@@ -5,7 +5,7 @@ import {installBambooRecoveryRuntimeLock} from '../src/bamboo-recovery-runtime-l
 function fakeDocument() {
   const listeners = new Map();
   const make = tag => ({tag, attributes:{}, style:{}, dataset:{}, children:[],
-    setAttribute(k,v){this.attributes[k]=v;}, append(...nodes){this.children.push(...nodes);}});
+    setAttribute(k,v){this.attributes[k]=v;}, append(...nodes){this.children.push(...nodes);}, appendChild(node){this.children.push(node);}});
   const body=make('body');
   return {body, listeners,
     createElement:make,
