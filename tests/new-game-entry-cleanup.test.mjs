@@ -32,7 +32,6 @@ test('load and import abort before replacing progress when bamboo entry cleanup 
  assert.ok(importBody.indexOf('if(!clearBambooEntry())')<importBody.indexOf('update(imported)'));
 });
 
-
 test('leaving bamboo region restores session and aborts exit when entry cleanup fails',()=>{
  const start=main.indexOf('function action(){');
  const end=main.indexOf('const DEMO_FIRST_VICTORY_MARKER',start);
@@ -40,7 +39,8 @@ test('leaving bamboo region restores session and aborts exit when entry cleanup 
  const body=main.slice(start,end);
  assert.match(body,/if\(!clearBambooEntry\(\)\)\{/);
  assert.match(body,/const restored=saveBambooSession\(localStorage,bambooSession\)/);
- assert.match(body,/入口快照清理失败且山径记录恢复失败；请勿刷新页面/);
+ assert.match(body,/installBambooRecoveryRuntimeLock\(document\)/);
+ assert.match(body,/入口快照清理与山径记录恢复均失败；游戏操作已锁定，请勿刷新或覆盖存档/);
  const guard=body.indexOf('if(!clearBambooEntry())');
  const restore=body.indexOf('saveBambooSession(localStorage,bambooSession)',guard);
  const abort=body.indexOf('return;',restore);
