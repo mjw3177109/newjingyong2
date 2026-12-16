@@ -45,22 +45,15 @@ function persistMultiEnemySession(){
  const serialized=serializeMultiEnemyCombatSave(combatSave);
  return Boolean(checkpoint&&serialized&&saveMultiEnemySession(multiEnemyStorage(),checkpoint,serialized));
 }
-function restoreMultiEnemySession(stored){
- if(!stored)return;
- const checkpoint=decodeDemoProgressCheckpoint(stored.checkpoint);
- const combatSave=parseMultiEnemyCombatSave(stored.combatSave);
- if(!checkpoint||!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)||
-    checkpoint.game.player.hp!==combatSave.playerHp||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
-    !['active','completed'].includes(checkpoint.game.quest)){
-  return;
- }
- const gate=checkpoint.game.quest==='active'?ACTORS.bandit:ACTORS.elder;
- const distance=Math.abs(checkpoint.game.player.x-gate.x)+Math.abs(checkpoint.game.player.y-gate.y);
- if(distance!==1){return;}
- state=checkpoint.game;eventHistory=checkpoint.eventHistory;
- techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
+// Multi-enemy candidates reach the Canvas only after storage, checkpoint,
+// combat roster, HP consistency, quest/dialog state and entry position all pass preflight.
+if (recoveryPlan.status === 'candidate' && recoveryPlan.candidates.multiEnemy) {
+ const validated = recoveryPlan.candidates.multiEnemy;
+ state = validated.checkpoint.game;
+ eventHistory = validated.checkpoint.eventHistory;
+ techniqueProgression = validated.checkpoint.techniqueProgression;
+ multiEnemyEncounter = validated.combatSave.encounter;
 }
-if(recoveryPlan.status==='candidate' && recoveryPlan.candidates.multiEnemy) restoreMultiEnemySession(recoveryPlan.candidates.multiEnemy);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 // A malformed or unreadable legacy recovery source must not fall through to a
 // playable fresh game. Preserve the raw keys and lock all game input for this launch.
