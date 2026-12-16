@@ -3,6 +3,11 @@ import assert from 'node:assert/strict';
 import { inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY } from '../src/legacy-recovery-storage-preflight.js';
 import { BAMBOO_SESSION_STORAGE_KEY } from '../src/bamboo-session-storage.js';
 import { MULTI_ENEMY_SESSION_KEY } from '../src/multi-enemy-session-storage.js';
+import { initialState } from '../src/engine.js';
+import { createApprovedDemoEncounter } from '../src/multi-enemy-encounter-catalog.js';
+import { createMultiEnemyCombatSave } from '../src/multi-enemy-combat-save.js';
+import { encodeDemoProgressCheckpoint } from '../src/demo-progress-checkpoint.js';
+import { createDemoTechniqueProgression } from '../src/demo-technique-progression.js';
 
 function memoryStorage(values = {}) {
   const map = new Map(Object.entries(values));
@@ -105,4 +110,20 @@ test('malformed multi-enemy envelope is rejected from the captured snapshot', ()
   assert.equal(plan.reason, 'invalid-multi-enemy-payload');
   assert.equal(plan.preserveStoredData, true);
   assert.equal(reads, 3);
+});
+
+test('a structurally valid multi-enemy envelope with an illegal quest state is blocked before Canvas recovery', () => {
+  const game = initialState();
+  const checkpoint = encodeDemoProgressCheckpoint(game, {}, createDemoTechniqueProgression());
+  const combatSave = createMultiEnemyCombatSave(game.player.hp, createApprovedDemoEncounter());
+  assert.ok(checkpoint);
+  assert.ok(combatSave);
+  const rawSession = JSON.stringify({ version: 1, checkpoint, combatSave });
+  const storage = memoryStorage({ [MULTI_ENEMY_SESSION_KEY]: rawSession });
+  const before = storage.snapshot();
+  const plan = inspectLegacyRecoveryStorage(storage);
+  assert.equal(plan.status, 'blocked');
+  assert.equal(plan.reason, 'invalid-multi-enemy-business-state');
+  assert.equal(plan.preserveStoredData, true);
+  assert.deepEqual(storage.snapshot(), before);
 });
