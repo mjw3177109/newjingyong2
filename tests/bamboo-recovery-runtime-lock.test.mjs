@@ -1,0 +1,39 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {installBambooRecoveryRuntimeLock} from '../src/bamboo-recovery-runtime-lock.js';
+
+function fakeDocument() {
+  const listeners = new Map();
+  const make = tag => ({tag, attributes:{}, style:{}, dataset:{}, children:[],
+    setAttribute(k,v){this.attributes[k]=v;}, append(...nodes){this.children.push(...nodes);}});
+  const body=make('body');
+  return {body, listeners,
+    createElement:make,
+    addEventListener(type,fn,capture){listeners.set(type,{fn,capture});}};
+}
+
+test('runtime recovery lock overlays the game and captures every input class',()=>{
+  const doc=fakeDocument();
+  assert.equal(installBambooRecoveryRuntimeLock(doc),true);
+  assert.equal(doc.body.children.length,1);
+  assert.equal(doc.body.children[0].dataset.recoveryLock,'bamboo');
+  for(const type of ['click','keydown','pointerdown','submit']){
+    const listener=doc.listeners.get(type);
+    assert.equal(listener.capture,true);
+    let prevented=false,stopped=false;
+    listener.fn({preventDefault(){prevented=true;},stopImmediatePropagation(){stopped=true;}});
+    assert.equal(prevented,true);assert.equal(stopped,true);
+  }
+});
+
+test('runtime recovery lock is idempotent',()=>{
+  const doc=fakeDocument();
+  assert.equal(installBambooRecoveryRuntimeLock(doc),true);
+  assert.equal(installBambooRecoveryRuntimeLock(doc),true);
+  assert.equal(doc.body.children.length,1);
+  assert.equal(doc.listeners.size,4);
+});
+
+test('missing document fails closed without throwing',()=>{
+  assert.equal(installBambooRecoveryRuntimeLock(null),false);
+});
