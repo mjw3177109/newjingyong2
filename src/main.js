@@ -21,7 +21,8 @@ import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
 import {saveBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
-import {decodeBambooSession} from './bamboo-session-codec.js';
+import {decodeBambooSession,encodeBambooSession} from './bamboo-session-codec.js';
+import {commitBambooRecoveryPair} from './bamboo-entry-session-transaction.js';
 import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
@@ -83,13 +84,16 @@ for(const id of ['hero','elder','merchant','herb','bandit']){
 const keyName = 'jianghu-q-save-v1';
 // Private region entry snapshot: independent of the user's manually saved V2 checkpoint.
 function clearBambooEntry(){try{localStorage.removeItem(bambooEntryKey);return localStorage.getItem(bambooEntryKey)===null;}catch{return false;}}
-function persistBambooEntry(){
+function persistBambooRecoveryPair(session){
  try{
-  const raw=encodeCheckpoint(state,eventHistory);
-  if(!raw||new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)return false;
-  localStorage.setItem(bambooEntryKey,raw);
-  return localStorage.getItem(bambooEntryKey)===raw;
- }catch{return false;}
+  const entryRaw=encodeCheckpoint(state,eventHistory);
+  const sessionRaw=encodeBambooSession(session);
+  if(!entryRaw||new TextEncoder().encode(entryRaw).byteLength>MAX_SAVE_FILE_BYTES||
+     !sessionRaw||new TextEncoder().encode(sessionRaw).byteLength>256){
+   return Object.freeze({status:'invalid_payload'});
+  }
+  return commitBambooRecoveryPair(localStorage,entryRaw,sessionRaw);
+ }catch{return Object.freeze({status:'snapshot_unavailable'});}
 }
 
 // A restored bamboo session must retain its matching village gate checkpoint.
@@ -188,8 +192,20 @@ function action(){
   toast(talk?.dialog||'山径中暂无可交互目标；到达东侧出口按 E 返回');return;
  }
  const entered=enterBambooPass(state);
- if(entered){if(!persistBambooEntry()){toast('村庄入口快照保存失败，未进入山径');return;}
- if(!saveBambooSession(localStorage,entered)){clearBambooEntry();toast('山径位置保存失败，未进入山径');return;}bambooSession=entered;paint();toast('进入竹风山径（独立记录位置，不写入 V2 存档）');return;}
+ if(entered){
+  const result=persistBambooRecoveryPair(entered);
+  if(result.status!=='saved'){
+   if(result.status==='rollback_failed'){
+    toast('竹径双键存档恢复失败；本次启动已停止进入，请勿刷新或覆盖存档');
+   }else if(result.status==='rolled_back'){
+    toast('竹径存档提交失败，旧存档已恢复；未进入山径');
+   }else{
+    toast('竹径存档预检或编码失败，未进入山径');
+   }
+   return;
+  }
+  bambooSession=entered;paint();toast('进入竹风山径（双键存档已验证）');return;
+ }
  const previous=state;
  const next=interact(previous);
  if(previous.quest==='active' && next.quest==='completed'){
