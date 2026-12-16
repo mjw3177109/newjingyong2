@@ -64,15 +64,15 @@ test('silent, altered, or unreadable deletes cannot claim a cleared checkpoint',
   assert.equal(storage.getItem(key), null);
 });
 
-test('readback exceptions after a write or delete fail closed', () => {
+test('a failed pre-write snapshot read prevents mutation; delete readback still fails closed', () => {
   const valid = {regionId:'bamboo-pass',position:{x:2,y:4}};
-  let written = false;
+  let writes = 0;
   const writeUnreadable = {
-    setItem() { written = true; },
+    setItem() { writes += 1; },
     getItem() { throw Error('read access revoked'); },
   };
   assert.equal(saveBambooSession(writeUnreadable, valid), false);
-  assert.equal(written, true);
+  assert.equal(writes, 0);
   let deleted = false;
   const deleteUnreadable = {
     removeItem() { deleted = true; },
@@ -90,7 +90,6 @@ test('region operations do not touch an unrelated V2 save key', () => {
   assert.equal(clearBambooSession(storage), true);
   assert.equal(storage.getItem('newjingyong2:save:v2'), 'opaque-v2-save');
 });
-
 
 test('storage method failures preserve an existing checkpoint and unrelated save', () => {
   const key = BAMBOO_SESSION_STORAGE_KEY;
