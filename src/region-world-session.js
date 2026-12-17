@@ -24,6 +24,9 @@ const isJsonSafeFiniteValue = (value, active = new WeakSet()) => {
   active.add(value);
   let valid = true;
   if (isArray) {
+    // JSON.stringify arrays ignores enumerable named properties; reject them so the
+    // accepted structured-clone snapshot cannot contain data that JSON persistence drops.
+    if (Object.keys(value).length !== value.length) valid = false;
     for (let index = 0; index < value.length && valid; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       valid = Boolean(descriptor && descriptor.enumerable && 'value' in descriptor &&

@@ -39,6 +39,12 @@ test('world session rejects non-JSON player containers and cyclic state',()=>{
  assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:cyclic}}),null);
 });
 
+test('world session rejects enumerable named properties on arrays',()=>{
+ const modifiers=[1,2];
+ modifiers.extra=3;
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers}}),null);
+});
+
 test('world session rejects undefined, sparse arrays and accessor-backed player state',()=>{
  assert.equal(createWorldSession(world,{...base(),player:{...base().player,extension:undefined}}),null);
  assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers:Array(1)}}),null);
