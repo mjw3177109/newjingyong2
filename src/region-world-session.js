@@ -20,20 +20,23 @@ const isJsonSafeFiniteValue = (value, active = new WeakSet()) => {
   const isArray = Array.isArray(value);
   if (isArray ? prototype !== Array.prototype :
       prototype !== Object.prototype && prototype !== null) return false;
-  if (Object.getOwnPropertySymbols(value).length) return false;
   active.add(value);
   let valid = true;
   if (isArray) {
-    // JSON.stringify arrays ignores enumerable named properties; reject them so the
-    // accepted structured-clone snapshot cannot contain data that JSON persistence drops.
-    if (Object.keys(value).length !== value.length) valid = false;
+    // JSON serialization ignores non-index array properties. Require exactly the
+    // standard length slot plus every dense enumerable data index.
+    const keys = Reflect.ownKeys(value);
+    if (keys.length !== value.length + 1 || !keys.includes('length')) valid = false;
     for (let index = 0; index < value.length && valid; index++) {
       const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
       valid = Boolean(descriptor && descriptor.enumerable && 'value' in descriptor &&
         isJsonSafeFiniteValue(descriptor.value, active));
     }
   } else {
-    for (const key of Object.keys(value)) {
+    // Non-enumerable own properties are also state: structuredClone/JSON can
+    // omit them, so accepting them would make the persisted snapshot lossy.
+    for (const key of Reflect.ownKeys(value)) {
+      if (typeof key !== 'string') { valid = false; break; }
       const descriptor = Object.getOwnPropertyDescriptor(value, key);
       if (!descriptor || !descriptor.enumerable || !('value' in descriptor) ||
           !isJsonSafeFiniteValue(descriptor.value, active)) {
