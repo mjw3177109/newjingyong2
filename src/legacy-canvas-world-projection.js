@@ -68,10 +68,22 @@ export function projectLegacyCanvasVillage({
   }
   if (!isRecord(worldSession)) return null;
 
-  // A constructor can return a plain object that still contains functions,
-  // accessors or other structured-clone-incompatible values. Never report a
-  // successful projection with a null/partial session.
+  // Validate the constructor result against the exact projection request.
+  // A merely cloneable object is not proof that the requested state survived.
   const safeWorldSession = clone(worldSession);
-  if (!isRecord(safeWorldSession)) return null;
+  const expectedKeys = ['schemaVersion','activeRegionId','position','player','inventory','flags','regionStates'];
+  const sameJson = (left, right) => {
+    try { return JSON.stringify(left) === JSON.stringify(right); } catch { return false; }
+  };
+  if (!isRecord(safeWorldSession) ||
+      Object.keys(safeWorldSession).length !== expectedKeys.length ||
+      !expectedKeys.every(key => Object.hasOwn(safeWorldSession, key)) ||
+      safeWorldSession.schemaVersion !== 1 ||
+      safeWorldSession.activeRegionId !== regionId ||
+      !sameJson(safeWorldSession.position, position) ||
+      !sameJson(safeWorldSession.player, player) ||
+      !sameJson(safeWorldSession.inventory, inventory) ||
+      !sameJson(safeWorldSession.flags, flags) ||
+      !sameJson(safeWorldSession.regionStates, states)) return null;
   return {worldSession:safeWorldSession, extension};
 }

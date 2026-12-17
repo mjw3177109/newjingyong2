@@ -93,6 +93,17 @@ test('rejects constructor output with an unsupported top-level shape',()=>{
   }
 });
 
+test('rejects cloneable constructor output that drops or changes projected state',()=>{
+  const input={game:game(),eventHistory:history(),techniqueProgression:progression(),
+    regionId:'demo-village',regionStates:regions(),validatePosition,createSession};
+  const alteredPlayer=source=>({...createSession(source),player:{...source.player,hp:1}});
+  const extraField=source=>({...createSession(source),unmapped:true});
+  const wrongRegion=source=>({...createSession(source),activeRegionId:'other-region'});
+  for(const create of [()=>({}),alteredPlayer,extraField,wrongRegion]){
+    assert.equal(projectLegacyCanvasVillage({...input,createSession:create}),null);
+  }
+});
+
 
 test('requires a registry-backed position validator and rejects unknown regions or out-of-bounds coordinates',()=>{
   const input={game:game(),eventHistory:history(),techniqueProgression:progression(),
