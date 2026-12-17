@@ -74,7 +74,7 @@ export function inspectLegacyRuntimeStorage(storage) {
     available: true,
     records: Object.freeze([village, bambooEntry, bambooSession, multiEnemy]),
     pairing: Object.freeze({ bamboo: bambooPaired, multiEnemy: multiPaired }),
-    safeToMigrate: [village, bambooEntry, bambooSession, multiEnemy].every(item => item.readable) &&
+    safeToMigrate: [village, bambooEntry, bambooSession, multiEnemy].every(item => item.readable && (!item.present || item.valid)) &&
       bambooPaired && multiPaired
   });
 }
