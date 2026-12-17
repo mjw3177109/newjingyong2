@@ -38,7 +38,16 @@ function record(storage, key, validate) {
 
 export function inspectLegacyRuntimeStorage(storage) {
   if (!storage || typeof storage.getItem !== 'function') {
-    return Object.freeze({ schemaVersion: 1, available: false, records: Object.freeze([]), pairing: Object.freeze({ bamboo: false, multiEnemy: false }) });
+    return Object.freeze({
+      schemaVersion: 1,
+      available: false,
+      records: Object.freeze([]),
+      pairing: Object.freeze({ bamboo: false, multiEnemy: false }),
+      coverageComplete: false,
+      validRecordCount: 0,
+      migrationReady: false,
+      safeToMigrate: false
+    });
   }
 
   const village = record(storage, LEGACY_VILLAGE_STORAGE_KEY, raw =>
@@ -62,19 +71,31 @@ export function inspectLegacyRuntimeStorage(storage) {
     valid: multiValid
   });
 
+  const records = [village, bambooEntry, bambooSession, multiEnemy];
   const bambooPaired = bambooSession.present === bambooEntry.present &&
     (!bambooSession.present || (bambooSession.valid && bambooEntry.valid));
   const multiPaired = !multiEnemy.present || (multiValid &&
     multiCheckpoint.game.player.hp === multiCombat.playerHp &&
     multiCheckpoint.game.combat === null && multiCheckpoint.game.dialog === '' &&
     ['active', 'completed'].includes(multiCheckpoint.game.quest));
+  const pairing = Object.freeze({ bamboo: bambooPaired, multiEnemy: multiPaired });
+  const coverageComplete = records.every(item => item.readable);
+  const validRecordCount = records.filter(item => item.present && item.valid).length;
+  const allPresentRecordsValid = records.every(item => !item.present || item.valid);
+  // Empty storage proves only that reads succeeded. It is not evidence that a
+  // player save exists, that all recovery paths were exercised, or that migration is safe.
+  const migrationReady = coverageComplete && validRecordCount > 0 &&
+    allPresentRecordsValid && bambooPaired && multiPaired;
 
   return Object.freeze({
     schemaVersion: 1,
     available: true,
-    records: Object.freeze([village, bambooEntry, bambooSession, multiEnemy]),
-    pairing: Object.freeze({ bamboo: bambooPaired, multiEnemy: multiPaired }),
-    safeToMigrate: [village, bambooEntry, bambooSession, multiEnemy].every(item => item.readable && (!item.present || item.valid)) &&
-      bambooPaired && multiPaired
+    records: Object.freeze(records),
+    pairing,
+    coverageComplete,
+    validRecordCount,
+    migrationReady,
+    // Backward-compatible alias; readiness now requires at least one valid save.
+    safeToMigrate: migrationReady
   });
 }
