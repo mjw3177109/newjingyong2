@@ -49,9 +49,15 @@ const isJsonSafeFiniteValue = (value, active = new WeakSet()) => {
   return valid;
 };
 
+const isJsonSafeFiniteInput = value => {
+  // Proxies can throw from getPrototypeOf/ownKeys/getOwnPropertyDescriptor traps.
+  // Untrusted state must fail closed rather than escaping the Session factory.
+  try { return isJsonSafeFiniteValue(value); } catch { return false; }
+};
+
 export function createWorldSession(world, input) {
   if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
-      !isRecord(input) || !isJsonSafeFiniteValue(input) || input.combat || input.dialog ||
+      !isRecord(input) || !isJsonSafeFiniteInput(input) || input.combat || input.dialog ||
       typeof input.regionId !== 'string' || !isRecord(input.player) ||
       !Array.isArray(input.inventory) || !isRecord(input.flags) ||
       (input.regionStates !== undefined && !isRecord(input.regionStates))) return null;
