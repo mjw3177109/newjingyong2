@@ -70,3 +70,15 @@ test('world session rejects malformed location, active combat/dialog and unknown
  assert.equal(createWorldSession(world,{...base(),regionId:'missing'}),null);
  assert.equal(createWorldSession(world,{...base(),regionStates:{ghost:{}}}),null);
 });
+
+test('world session rejects non-enumerable object properties that persistence would omit',()=>{
+ const stats={strength:10};
+ Object.defineProperty(stats,'hidden',{value:99,enumerable:false});
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats}}),null);
+});
+
+test('world session rejects non-enumerable named array properties',()=>{
+ const modifiers=[1,2];
+ Object.defineProperty(modifiers,'hidden',{value:3,enumerable:false});
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers}}),null);
+});
