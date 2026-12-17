@@ -13,15 +13,27 @@ function memoryStorage(initial = {}) {
   };
 }
 
-test('empty legacy storage is inventoried without writes or deletes', () => {
+test('empty legacy storage is readable but is not migration-ready', () => {
   const storage = memoryStorage();
   const result = inspectLegacyRuntimeStorage(storage);
   assert.equal(result.available, true);
   assert.equal(result.records.length, 4);
   assert.ok(result.records.every(record => record.readable && !record.present && !record.valid && record.bytes === 0));
   assert.deepEqual(result.pairing, { bamboo: true, multiEnemy: true });
-  assert.equal(result.safeToMigrate, true);
+  assert.equal(result.coverageComplete, true);
+  assert.equal(result.validRecordCount, 0);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
   assert.equal(storage.mutationCount(), 0);
+});
+
+test('unavailable storage is neither covered nor migration-ready', () => {
+  const result = inspectLegacyRuntimeStorage(null);
+  assert.equal(result.available, false);
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.validRecordCount, 0);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
 });
 
 test('malformed legacy records are reported and never repaired', () => {
@@ -35,6 +47,9 @@ test('malformed legacy records are reported and never repaired', () => {
   assert.ok(result.records.every(record => record.present && !record.valid));
   assert.equal(result.pairing.bamboo, false);
   assert.equal(result.pairing.multiEnemy, false);
+  assert.equal(result.coverageComplete, true);
+  assert.equal(result.validRecordCount, 0);
+  assert.equal(result.migrationReady, false);
   assert.equal(result.safeToMigrate, false);
   assert.equal(storage.mutationCount(), 0);
 });
