@@ -10,8 +10,13 @@ const inside = (region, p) => p && Number.isInteger(p.x) && Number.isInteger(p.y
   p.x >= 0 && p.y >= 0 && p.x < region.width && p.y < region.height;
 const walkable = (region, p) => inside(region,p) &&
   !region.blocks.includes(p.x+','+p.y) && !(region.npc.x===p.x && region.npc.y===p.y);
-const finitePlayerNumbers = player => Object.values(player).every(value =>
-  typeof value !== 'number' || Number.isFinite(value));
+const finitePlayerNumbers = (value, seen = new WeakSet()) => {
+  if (typeof value === 'number') return Number.isFinite(value);
+  if (value === null || typeof value !== 'object') return true;
+  if (seen.has(value)) return true;
+  seen.add(value);
+  return Object.values(value).every(item => finitePlayerNumbers(item, seen));
+};
 
 export function createWorldSession(world, input) {
   if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
