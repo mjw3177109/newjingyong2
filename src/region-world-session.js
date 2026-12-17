@@ -1,5 +1,5 @@
 // Versioned authoritative world-session envelope for original demo regions only.
-// Callers migrate legacy bamboo state explicitly; this module never reads storage.
+ // Callers migrate legacy bamboo state explicitly; this module never reads storage.
 import {getWorldRegion} from './region-world.js';
 import {validateRegion} from './bamboo-pass.js';
 
@@ -10,19 +10,44 @@ const inside = (region, p) => p && Number.isInteger(p.x) && Number.isInteger(p.y
   p.x >= 0 && p.y >= 0 && p.x < region.width && p.y < region.height;
 const walkable = (region, p) => inside(region,p) &&
   !region.blocks.includes(p.x+','+p.y) && !(region.npc.x===p.x && region.npc.y===p.y);
-const finitePlayerNumbers = (value, seen = new WeakSet()) => {
+
+// Player snapshots must remain JSON-safe because the game persists them as JSON.
+const isJsonSafeFiniteValue = (value, active = new WeakSet()) => {
+  if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
-  if (value === null || typeof value !== 'object') return true;
-  if (seen.has(value)) return true;
-  seen.add(value);
-  return Object.values(value).every(item => finitePlayerNumbers(item, seen));
+  if (typeof value !== 'object' || active.has(value)) return false;
+  const prototype = Object.getPrototypeOf(value);
+  const isArray = Array.isArray(value);
+  if (isArray ? prototype !== Array.prototype :
+      prototype !== Object.prototype && prototype !== null) return false;
+  if (Object.getOwnPropertySymbols(value).length) return false;
+  active.add(value);
+  let valid = true;
+  if (isArray) {
+    for (let index = 0; index < value.length && valid; index++) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, String(index));
+      valid = Boolean(descriptor && descriptor.enumerable && 'value' in descriptor &&
+        isJsonSafeFiniteValue(descriptor.value, active));
+    }
+  } else {
+    for (const key of Object.keys(value)) {
+      const descriptor = Object.getOwnPropertyDescriptor(value, key);
+      if (!descriptor || !descriptor.enumerable || !('value' in descriptor) ||
+          !isJsonSafeFiniteValue(descriptor.value, active)) {
+        valid = false;
+        break;
+      }
+    }
+  }
+  active.delete(value);
+  return valid;
 };
 
 export function createWorldSession(world, input) {
   if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
       !isRecord(input) || input.combat || input.dialog ||
       typeof input.regionId !== 'string' || !isRecord(input.player) ||
-      !finitePlayerNumbers(input.player) ||
+      !isJsonSafeFiniteValue(input.player) ||
       !Array.isArray(input.inventory) || !isRecord(input.flags) ||
       (input.regionStates !== undefined && !isRecord(input.regionStates))) return null;
   const region = getWorldRegion(world,input.regionId);
