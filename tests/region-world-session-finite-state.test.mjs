@@ -30,6 +30,23 @@ test('world session rejects non-finite values nested in player stats and arrays'
  assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers:[1,Infinity]}}),null);
 });
 
+test('world session rejects non-JSON player containers and cyclic state',()=>{
+ for (const value of [new Map([['strength',Infinity]]),new Set([Infinity]),new Date()]) {
+  assert.equal(createWorldSession(world,{...base(),player:{...base().player,extension:value}}),null);
+ }
+ const cyclic={strength:10};
+ cyclic.self=cyclic;
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:cyclic}}),null);
+});
+
+test('world session rejects undefined, sparse arrays and accessor-backed player state',()=>{
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,extension:undefined}}),null);
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers:Array(1)}}),null);
+ const accessor={};
+ Object.defineProperty(accessor,'strength',{enumerable:true,get(){return 10;}});
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:accessor}}),null);
+});
+
 test('world session rejects malformed location, active combat/dialog and unknown region state',()=>{
  assert.equal(createWorldSession(world,{...base(),position:{x:4,y:1}}),null);
  assert.equal(createWorldSession(world,{...base(),combat:{active:true}}),null);
