@@ -91,3 +91,10 @@ test('world session rejects revoked proxies and proxy traps without throwing',()
  const hostile=new Proxy({strength:10},{ownKeys(){throw new Error('blocked');}});
  assert.doesNotThrow(()=>assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:hostile}}),null));
 });
+
+
+test('world session rejects a revoked top-level proxy without throwing',()=>{
+ const revoked=Proxy.revocable(base(),{});
+ revoked.revoke();
+ assert.doesNotThrow(()=>assert.equal(createWorldSession(world,revoked.proxy),null));
+});
