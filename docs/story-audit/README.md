@@ -163,3 +163,12 @@
 - 专属 Chromium 脚本 `tests/browser_multi_enemy_flee.py` 覆盖：`Storage.removeItem` 抛错、删除成功后读回抛错并恢复旧序列化 session、正常撤离后 session 清除、刷新后不复活；同时检查撤离失败时旧 combatSave/checkpoint 保持一致。
 - FFDec Java 8 Job 本轮实际运行原始 SWF 的私有临时导出步骤并成功；SWF Inventory Job 完成 IF 6607 结构探针、Push 操作数类型/前驱结构、偏移一致性及相关脱敏检查。以上只证明工具执行和结构检查通过，不证明 IF 6607 条件栈或真假分支语义。
 - 本轮新增浏览器验收仅针对原创 HTML5 演示撤离与本机 session 存储事务，不代表原作 SWF 撤退机制。原作已语义核实剧情事件仍为 **0**，不得映射为原作剧情或计入原作复刻率。
+
+
+## 2026-12-17 PR #41 最新 Head 的双事件 CI 与 SWF/FFDec 结构复核（非剧情语义验收）
+
+- 本次复核固定在 Head `ed5b745b07f9cef7a0e17b85784040cf1ef0675d`（PR #41，Base `fix/bamboo-quarantine-startup-gate-v1`）。[Push Actions #49967430093](https://github.com/mjw3177109/newjingyong2/actions/runs/49967430093) 与 [PR Actions #49967436203](https://github.com/mjw3177109/newjingyong2/actions/runs/49967436203) 均为 `completed/success`；各自四个 Job（`html5-tests`、`browser-smoke`、`swf-inventory`、`ffdec-java8-probe`）全部成功。
+- 两套 Chromium Job 均实际执行 `Exercise persistent Bamboo quarantine startup gate and refresh`，且成功；同一 browser-smoke 还执行原创试玩的 NPC 点击、群战目标/击败/防御/服药/撤离、武功与范围技能刷新测试。Storage 写入故障单元场景由该 Head 的测试脚本覆盖；不能据此声称浏览器拒绝写入后 marker 可跨刷新持久化。
+- 两套 `ffdec-java8-probe` 均实际执行 `Check legacy FFDec CLI on original SWF (private ephemeral export)` 并成功，后续仅上传 source-free 证据。两套 `swf-inventory` 均执行 IF 6607 实际 SWF 结构探针、Push 类型/前驱指令、偏移交叉核对、局部控制流与匿名复核队列等步骤并成功。
+- 这些结果证明本 Head 的测试和结构取证流水线执行成功，不等于 IF 6607 条件栈、变量语义、真/假分支效果或具体地图/人物/战斗规则已被解释。审计表中的原作事件行仍为“暂无”；**已语义核实原作剧情事件仍为 0，ready_for_html5_mapping=0**。原创试玩数据不计入原作映射。
+- 后续必须在获准的隔离审查环境中完成 IF 6607 的完整栈溯源、操作数与变量读写副作用核验、真假两路状态差分和独立复核；在证据齐备前保持 `unverified`，不填造剧情/地图/数值/战斗摘要。
