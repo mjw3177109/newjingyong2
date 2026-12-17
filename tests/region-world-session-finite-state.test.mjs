@@ -47,6 +47,16 @@ test('world session rejects undefined, sparse arrays and accessor-backed player 
  assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:accessor}}),null);
 });
 
+test('world session rejects JSON-unsafe values in every persisted input section',()=>{
+ const cases=[
+  {...base(),inventory:[new Map([['item',1]])]},
+  {...base(),flags:{quest:undefined}},
+  {...base(),regionStates:{'bamboo-pass':{npcs:{guide:new Set(['seen'])}}}},
+  {...base(),position:{x:2,y:4,extra:Infinity}}
+ ];
+ for (const input of cases) assert.equal(createWorldSession(world,input),null);
+});
+
 test('world session rejects malformed location, active combat/dialog and unknown region state',()=>{
  assert.equal(createWorldSession(world,{...base(),position:{x:4,y:1}}),null);
  assert.equal(createWorldSession(world,{...base(),combat:{active:true}}),null);
