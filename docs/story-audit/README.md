@@ -172,3 +172,12 @@
 - 两套 `ffdec-java8-probe` 均实际执行 `Check legacy FFDec CLI on original SWF (private ephemeral export)` 并成功，后续仅上传 source-free 证据。两套 `swf-inventory` 均执行 IF 6607 实际 SWF 结构探针、Push 类型/前驱指令、偏移交叉核对、局部控制流与匿名复核队列等步骤并成功。
 - 这些结果证明本 Head 的测试和结构取证流水线执行成功，不等于 IF 6607 条件栈、变量语义、真/假分支效果或具体地图/人物/战斗规则已被解释。审计表中的原作事件行仍为“暂无”；**已语义核实原作剧情事件仍为 0，ready_for_html5_mapping=0**。原创试玩数据不计入原作映射。
 - 后续必须在获准的隔离审查环境中完成 IF 6607 的完整栈溯源、操作数与变量读写副作用核验、真假两路状态差分和独立复核；在证据齐备前保持 `unverified`，不填造剧情/地图/数值/战斗摘要。
+
+
+## 2026-12-17 提交 `4ac4cd5` 的双事件 CI 验收（仅审计文档）
+
+- 审计文档提交：`4ac4cd5ae6afd42d9dcadbc2ed81faaa3a84a523`，仅更新本文件，不修改游戏运行代码或 `main`。
+- 同一 Head 的 Push Actions [#49991175353](https://github.com/mjw3177109/newjingyong2/actions/runs/49991175353) 与 Pull Request Actions [#49991182056](https://github.com/mjw3177109/newjingyong2/actions/runs/49991182056) 均已返回 `completed/success`。
+- 此次验收只确认该文档提交触发的两种事件工作流成功；不把它外推为新剧情解析成果，也不替代逐 Job/Step 的独立复核。
+- `jin.swf` 的文件身份仍以 main 上既有 blob SHA `7ac95c272a71c06a86dc7dc772c647a0d1410f60` 为锚点。本轮 GitHub 文件读取接口对 SWF 二进制返回非 UTF-8 响应，未能在当前会话下载并重新运行 FFDec；本条不声称本轮重新执行了 Java 8 导出。
+- 已语义核实原作剧情事件仍为 **0**，`ready_for_html5_mapping=0`。DoAction/FrameLabel/DefineSprite 数量、IF 6607 的位置与 opcode 窗口仍只是结构证据；条件栈和真假分支副作用未核实，不得映射为原作事件。
