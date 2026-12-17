@@ -97,6 +97,32 @@ def main():
             assert_blocked(page)
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
+
+            # Storage write denial: exercise the real quarantine module with a
+            # browser-side Storage-shaped object whose setItem throws. This
+            # verifies the API fails closed, but deliberately does not claim
+            # cross-refresh persistence when the browser refuses the write.
+            context, page, errors = open_page(browser)
+            page.goto(url, wait_until="networkidle")
+            result = page.evaluate("""async () => {
+                const { persistBambooRecoveryQuarantine } =
+                    await import('./src/bamboo-persistent-quarantine.js');
+                const denied = {
+                    getItem() { return null; },
+                    setItem() { throw new DOMException('quota denied', 'QuotaExceededError'); }
+                };
+                const missing = { getItem() { return null; } };
+                return {
+                    denied: persistBambooRecoveryQuarantine(denied, 'rollback-failed'),
+                    missing: persistBambooRecoveryQuarantine(missing, 'rollback-failed')
+                };
+            }""")
+            assert result["denied"]["status"] == "blocked"
+            assert result["denied"]["reason"] == "storage-write-failed"
+            assert result["missing"]["status"] == "blocked"
+            assert result["missing"]["reason"] == "storage-unavailable"
+            assert not errors, f"browser JavaScript errors: {errors}"
+            context.close()
             browser.close()
     finally:
         server.shutdown()
