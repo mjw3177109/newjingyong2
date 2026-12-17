@@ -82,3 +82,12 @@ test('world session rejects non-enumerable named array properties',()=>{
  Object.defineProperty(modifiers,'hidden',{value:3,enumerable:false});
  assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers}}),null);
 });
+
+
+test('world session rejects revoked proxies and proxy traps without throwing',()=>{
+ const revoked=Proxy.revocable({strength:10},{});
+ revoked.revoke();
+ assert.doesNotThrow(()=>assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:revoked.proxy}}),null));
+ const hostile=new Proxy({strength:10},{ownKeys(){throw new Error('blocked');}});
+ assert.doesNotThrow(()=>assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:hostile}}),null));
+});
