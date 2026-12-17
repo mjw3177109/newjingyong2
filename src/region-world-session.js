@@ -1,5 +1,5 @@
 // Versioned authoritative world-session envelope for original demo regions only.
- // Callers migrate legacy bamboo state explicitly; this module never reads storage.
+// Callers migrate legacy bamboo state explicitly; this module never reads storage.
 import {getWorldRegion} from './region-world.js';
 import {validateRegion} from './bamboo-pass.js';
 
@@ -11,7 +11,7 @@ const inside = (region, p) => p && Number.isInteger(p.x) && Number.isInteger(p.y
 const walkable = (region, p) => inside(region,p) &&
   !region.blocks.includes(p.x+','+p.y) && !(region.npc.x===p.x && region.npc.y===p.y);
 
-// Player snapshots must remain JSON-safe because the game persists them as JSON.
+// Session input is persisted as JSON; reject values whose JSON representation is lossy.
 const isJsonSafeFiniteValue = (value, active = new WeakSet()) => {
   if (value === null || typeof value === 'string' || typeof value === 'boolean') return true;
   if (typeof value === 'number') return Number.isFinite(value);
@@ -45,9 +45,8 @@ const isJsonSafeFiniteValue = (value, active = new WeakSet()) => {
 
 export function createWorldSession(world, input) {
   if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
-      !isRecord(input) || input.combat || input.dialog ||
+      !isRecord(input) || !isJsonSafeFiniteValue(input) || input.combat || input.dialog ||
       typeof input.regionId !== 'string' || !isRecord(input.player) ||
-      !isJsonSafeFiniteValue(input.player) ||
       !Array.isArray(input.inventory) || !isRecord(input.flags) ||
       (input.regionStates !== undefined && !isRecord(input.regionStates))) return null;
   const region = getWorldRegion(world,input.regionId);
