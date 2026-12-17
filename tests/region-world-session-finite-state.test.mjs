@@ -25,6 +25,11 @@ test('world session rejects NaN and infinities in player numeric fields',()=>{
  }
 });
 
+test('world session rejects non-finite values nested in player stats and arrays',()=>{
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,stats:{strength:NaN}}}),null);
+ assert.equal(createWorldSession(world,{...base(),player:{...base().player,modifiers:[1,Infinity]}}),null);
+});
+
 test('world session rejects malformed location, active combat/dialog and unknown region state',()=>{
  assert.equal(createWorldSession(world,{...base(),position:{x:4,y:1}}),null);
  assert.equal(createWorldSession(world,{...base(),combat:{active:true}}),null);
