@@ -5,6 +5,10 @@ import {validateRegion} from './bamboo-pass.js';
 
 const isRecord = value => value !== null && typeof value === 'object' &&
   !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
+const isRecordSafe = value => {
+  // isRecord performs reflective operations too; revoked or hostile proxies may throw.
+  try { return isRecord(value); } catch { return false; }
+};
 const clone = value => structuredClone(value);
 const inside = (region, p) => p && Number.isInteger(p.x) && Number.isInteger(p.y) &&
   p.x >= 0 && p.y >= 0 && p.x < region.width && p.y < region.height;
@@ -57,10 +61,10 @@ const isJsonSafeFiniteInput = value => {
 
 export function createWorldSession(world, input) {
   if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
-      !isRecord(input) || !isJsonSafeFiniteInput(input) || input.combat || input.dialog ||
-      typeof input.regionId !== 'string' || !isRecord(input.player) ||
-      !Array.isArray(input.inventory) || !isRecord(input.flags) ||
-      (input.regionStates !== undefined && !isRecord(input.regionStates))) return null;
+      !isJsonSafeFiniteInput(input) || !isRecordSafe(input) || input.combat || input.dialog ||
+      typeof input.regionId !== 'string' || !isRecordSafe(input.player) ||
+      !Array.isArray(input.inventory) || !isRecordSafe(input.flags) ||
+      (input.regionStates !== undefined && !isRecordSafe(input.regionStates))) return null;
   const region = getWorldRegion(world,input.regionId);
   if (!region || !validateRegion(region) || !walkable(region,input.position)) return null;
   const regionIds = new Set(world.regions.map(item=>item.id));
@@ -70,8 +74,8 @@ export function createWorldSession(world, input) {
     const regionStates = {};
     for (const item of world.regions) {
       const state = supplied[item.id] ?? {};
-      if (!isRecord(state) || (state.npcs !== undefined && !isRecord(state.npcs)) ||
-          (state.pickups !== undefined && !isRecord(state.pickups))) return null;
+      if (!isRecordSafe(state) || (state.npcs !== undefined && !isRecordSafe(state.npcs)) ||
+          (state.pickups !== undefined && !isRecordSafe(state.pickups))) return null;
       regionStates[item.id] = {npcs:clone(state.npcs ?? {}),pickups:clone(state.pickups ?? {})};
     }
     return {
