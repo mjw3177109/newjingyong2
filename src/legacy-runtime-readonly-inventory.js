@@ -3,7 +3,8 @@
 import { decodeCheckpoint } from './browser-checkpoint.js';
 import { decodeDemoProgressCheckpoint } from './demo-progress-checkpoint.js';
 import { decodeBambooSession, BAMBOO_SESSION_STORAGE_KEY } from './bamboo-session-codec.js';
-import { BAMBOO_ENTRY_STORAGE_KEY } from './bamboo-entry-validation.js';
+import { decodeBambooEntry } from './bamboo-entry-validation.js';
+export const BAMBOO_ENTRY_STORAGE_KEY = 'newjingyong2:bamboo-entry:v1';
 import { MULTI_ENEMY_SESSION_KEY, loadMultiEnemySession } from './multi-enemy-session-storage.js';
 import { parseMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
 
@@ -50,7 +51,7 @@ export function inspectLegacyRuntimeStorage(storage) {
     catch { multiLoaded = null; }
   }
   const multiCheckpoint = multiLoaded ? decodeDemoProgressCheckpoint(multiLoaded.checkpoint) : null;
-  const multiCombat = multiLoaded ? parseMultiEnemyCombatSave(multiLoaded.combatSave) : null;
+  const multiCombat = multiLoaded ? parseMultiEnemyCombatSave(JSON.stringify(multiLoaded.combatSave)) : null;
   const multiValid = Boolean(multiLoaded && multiCheckpoint && multiCombat);
   const multiEnemy = Object.freeze({
     key: MULTI_ENEMY_SESSION_KEY,
