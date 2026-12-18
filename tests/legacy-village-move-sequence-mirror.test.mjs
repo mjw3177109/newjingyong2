@@ -63,3 +63,29 @@ test('rejects empty, malformed and blocked-to-forged sequences',()=>{
   assert.equal(blocked.movedCount,0);
   assert.deepEqual(blocked.session.position,{x:6,y:6});
 });
+
+test('rejects snapshots with JSON-lossy undefined fields between commands',()=>{
+  const f=fixture(),s0=structuredClone(f.state),s1=move(s0,1,0);
+  const lossyBefore=structuredClone(s1);
+  lossyBefore.unpersistable=undefined;
+  const lossyAfter=move(lossyBefore,0,1);
+  const result=mirrorLegacyVillageMoveSequence(f.world,f.session,[
+    {before:s0,after:s1},{before:lossyBefore,after:lossyAfter}
+  ]);
+  assert.equal(result,null);
+});
+
+test('rejects non-finite, sparse and accessor-bearing snapshot data',()=>{
+  const f=fixture(),s0=structuredClone(f.state),s1=move(s0,1,0);
+  const nonFinite=structuredClone(s1);
+  nonFinite.player.mp=Number.NaN;
+  const sparse=structuredClone(s1);
+  sparse.inventory=new Array(1);
+  const accessor=structuredClone(s1);
+  Object.defineProperty(accessor,'hiddenState',{enumerable:true,get(){return 'side effect';}});
+  for (const invalid of [nonFinite,sparse,accessor]) {
+    assert.equal(mirrorLegacyVillageMoveSequence(f.world,f.session,[
+      {before:s0,after:invalid}
+    ]),null);
+  }
+});
