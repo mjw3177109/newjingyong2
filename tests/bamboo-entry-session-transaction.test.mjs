@@ -44,3 +44,41 @@ test('invalid payload does not read or mutate storage',()=>{
  let reads=0;const s={getItem(){reads++;return null;},setItem(){},removeItem(){}};
  assert.deepEqual(commitBambooRecoveryPair(s,'',nextSession),{status:'invalid_payload'});assert.equal(reads,0);
 });
+
+test('second-key write that applies and then throws restores both original values',()=>{
+ const s=storage({[ENTRY]:'old-entry',[SESSION]:'old-session'});
+ let failedAfterApply=false;
+ const wrapped={
+  getItem:key=>s.getItem(key),
+  setItem(key,value){
+   s.setItem(key,value);
+   if(key===SESSION && value===nextSession && !failedAfterApply){
+    failedAfterApply=true;
+    throw new Error('session write applied before quota error');
+   }
+  },
+  removeItem:key=>s.removeItem(key)
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rolled_back',sessionRestored:true,entryRestored:true
+ });
+ assert.equal(s.raw(ENTRY),'old-entry');
+ assert.equal(s.raw(SESSION),'old-session');
+});
+
+test('second-key read-back mismatch compensates both keys before reporting rollback',()=>{
+ const s=storage({[ENTRY]:'old-entry',[SESSION]:'old-session'});
+ const wrapped={
+  getItem(key){
+   if(key===SESSION && s.raw(SESSION)===nextSession) return '{"session":"corrupt"}';
+   return s.getItem(key);
+  },
+  setItem:(key,value)=>s.setItem(key,value),
+  removeItem:key=>s.removeItem(key)
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rolled_back',sessionRestored:true,entryRestored:true
+ });
+ assert.equal(s.raw(ENTRY),'old-entry');
+ assert.equal(s.raw(SESSION),'old-session');
+});
