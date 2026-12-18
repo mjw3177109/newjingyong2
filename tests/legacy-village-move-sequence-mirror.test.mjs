@@ -37,6 +37,18 @@ test('rejects the whole sequence when a later snapshot is discontinuous',()=>{
   assert.equal(result,null);
 });
 
+test('rejects non-position state changes between adjacent movement snapshots',()=>{
+  const f=fixture(),s0=structuredClone(f.state),s1=move(s0,1,0),s2=move(s1,1,0);
+  const discontinuousBefore=structuredClone(s1);
+  discontinuousBefore.inventory.push('unexpected pickup between commands');
+  const discontinuousAfter=move(discontinuousBefore,0,1);
+  const result=mirrorLegacyVillageMoveSequence(f.world,f.session,[
+    {before:s0,after:s1},
+    {before:discontinuousBefore,after:discontinuousAfter}
+  ]);
+  assert.equal(result,null);
+});
+
 test('rejects empty, malformed and blocked-to-forged sequences',()=>{
   const f=fixture(),s0=structuredClone(f.state);
   const blockedBefore={...s0,player:{...s0.player,x:6,y:6}};
