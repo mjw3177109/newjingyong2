@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {BAMBOO_PASS} from '../src/bamboo-pass.js';
 import {VILLAGE_GATE} from '../src/region-travel.js';
 import {createRegionWorld} from '../src/region-world.js';
-import {encodeCheckpoint} from '../src/browser-checkpoint.js';
+import {encodeDemoProgressCheckpoint} from '../src/demo-progress-checkpoint.js';
 import {initialState} from '../src/engine.js';
 import {migrateWorldSessionStorage} from '../src/region-world-session-storage-migration.js';
 
@@ -14,11 +14,12 @@ const world=createRegionWorld([BAMBOO_PASS,courtyard],[
  {from:'stone-courtyard',to:'bamboo-pass',at:courtyard.exit,arrive:BAMBOO_PASS.entry}
 ]);
 const game=()=>{const state=initialState();state.player.x=VILLAGE_GATE.x;state.player.y=VILLAGE_GATE.y;return state;};
-function fixture(){const data=new Map([[keys.regionKey,JSON.stringify({regionId:'bamboo-pass',position:{x:2,y:4}})],[keys.checkpointKey,encodeCheckpoint(game(),{introSeen:true})]]);return {data,getItem(k){return data.has(k)?data.get(k):null;},setItem(k,v){data.set(k,String(v));},removeItem(k){data.delete(k);}};}
+function fixture(){const data=new Map([[keys.regionKey,JSON.stringify({regionId:'bamboo-pass',position:{x:2,y:4}})],[keys.checkpointKey,encodeDemoProgressCheckpoint(game(),{introSeen:true},{learned:['bamboo_thrust']})]]);return {data,getItem(k){return data.has(k)?data.get(k):null;},setItem(k,v){data.set(k,String(v));},removeItem(k){data.delete(k);}};}
 
-test('writes and verifies V1 before removing both legacy checkpoints',()=>{
+test('writes and verifies V1 before removing both legacy checkpoints while preserving technique progress',()=>{
  const s=fixture();assert.equal(migrateWorldSessionStorage(s,world,keys),true);
  const v=JSON.parse(s.getItem(keys.worldKey));assert.equal(v.schemaVersion,1);assert.equal(v.activeRegionId,'bamboo-pass');assert.deepEqual(v.position,{x:2,y:4});
+ assert.deepEqual(v.flags.techniqueProgression,{learned:['bamboo_thrust']});
  assert.equal(s.getItem(keys.regionKey),null);assert.equal(s.getItem(keys.checkpointKey),null);
 });
 
