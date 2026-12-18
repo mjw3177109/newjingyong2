@@ -9,9 +9,6 @@ import {createRegionWorld} from './region-world.js';
 const point = value => ({x:value.x,y:value.y});
 
 export function createDemoWorldRegistry() {
-  const staticActors = Object.values(ACTORS)
-    .filter(actor => actor !== ACTORS.elder)
-    .map(actor => actor.x + ',' + actor.y);
   const village = {
     id: 'qingzhu-village',
     name: '青竹村',
@@ -19,7 +16,13 @@ export function createDemoWorldRegistry() {
     height: HEIGHT,
     entry: point(VILLAGE_RETURN),
     exit: point(VILLAGE_GATE),
-    blocks: [...new Set([...BLOCKS, ...staticActors])],
+    // Terrain only. Actor occupancy is state-dependent and lives in actors below.
+    blocks: [...BLOCKS],
+    actors: [
+      {id:'merchant',x:ACTORS.merchant.x,y:ACTORS.merchant.y},
+      {id:'herb',x:ACTORS.herb.x,y:ACTORS.herb.y,releaseFlag:'herbTaken'},
+      {id:'bandit',x:ACTORS.bandit.x,y:ACTORS.bandit.y,releaseFlag:'banditBeaten'}
+    ],
     npc: {
       id: 'village-elder',
       name: ACTORS.elder.name,
