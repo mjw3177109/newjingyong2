@@ -36,6 +36,28 @@ test('unavailable storage is neither covered nor migration-ready', () => {
   assert.equal(result.safeToMigrate, false);
 });
 
+test('a single failed key read makes inventory coverage incomplete', () => {
+  let mutations = 0;
+  const storage = {
+    getItem(key) {
+      if (key === 'newjingyong2:bamboo-entry:v1') throw new Error('storage access denied');
+      return null;
+    },
+    setItem() { mutations++; throw new Error('read-only test storage'); },
+    removeItem() { mutations++; throw new Error('read-only test storage'); }
+  };
+  const result = inspectLegacyRuntimeStorage(storage);
+  assert.equal(result.available, true);
+  assert.equal(result.records.length, 4);
+  assert.equal(result.records[0].readable, true);
+  assert.equal(result.records[1].readable, false);
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.validRecordCount, 0);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
+  assert.equal(mutations, 0);
+});
+
 test('malformed legacy records are reported and never repaired', () => {
   const storage = memoryStorage({
     'jianghu-q-save-v1': '{broken',
