@@ -38,7 +38,7 @@ test('rejects the whole sequence when a later snapshot is discontinuous',()=>{
 });
 
 test('rejects non-position state changes between adjacent movement snapshots',()=>{
-  const f=fixture(),s0=structuredClone(f.state),s1=move(s0,1,0),s2=move(s1,1,0);
+  const f=fixture(),s0=structuredClone(f.state),s1=move(s0,1,0);
   const discontinuousBefore=structuredClone(s1);
   discontinuousBefore.inventory.push('unexpected pickup between commands');
   const discontinuousAfter=move(discontinuousBefore,0,1);
@@ -88,4 +88,24 @@ test('rejects non-finite, sparse and accessor-bearing snapshot data',()=>{
       {before:s0,after:invalid}
     ]),null);
   }
+});
+
+test('validates the sequence container and accepts arrays with double-digit indexes',()=>{
+  const f=fixture(),s0=structuredClone(f.state),s1=move(s0,1,0);
+  s0.inventory=Array.from({length:12},(_,index)=>`item-${index}`);
+  s1.inventory=[...s0.inventory];
+  const valid=mirrorLegacyVillageMoveSequence(f.world,f.session,[{before:s0,after:s1}]);
+  assert.ok(valid);
+  assert.equal(valid.movedCount,1);
+
+  const accessorSteps=[{before:s0,after:s1}];
+  Object.defineProperty(accessorSteps,'metadata',{enumerable:true,get(){throw new Error('must not execute');}});
+  assert.equal(mirrorLegacyVillageMoveSequence(f.world,f.session,accessorSteps),null);
+
+  const symbolSteps=[{before:s0,after:s1}];
+  symbolSteps[Symbol('hidden')]=true;
+  assert.equal(mirrorLegacyVillageMoveSequence(f.world,f.session,symbolSteps),null);
+
+  const sparseSteps=new Array(1);
+  assert.equal(mirrorLegacyVillageMoveSequence(f.world,f.session,sparseSteps),null);
 });
