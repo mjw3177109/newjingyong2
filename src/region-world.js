@@ -11,12 +11,24 @@ const deepFreeze = value => {
   return value;
 };
 const same = (a,b) => a?.x === b?.x && a?.y === b?.y;
+const validActors = actors => actors === undefined || (
+  Array.isArray(actors) &&
+  actors.every(actor => actor && typeof actor.id === 'string' && actor.id.trim() &&
+    Number.isInteger(actor.x) && Number.isInteger(actor.y) &&
+    (actor.releaseFlag === undefined || ['herbTaken','banditBeaten'].includes(actor.releaseFlag))) &&
+  new Set(actors.map(actor=>actor.id)).size === actors.length &&
+  new Set(actors.map(actor=>actor.x+','+actor.y)).size === actors.length
+);
 
 export function createRegionWorld(regions, links) {
   if (!Array.isArray(regions) || !Array.isArray(links) || regions.length === 0) return null;
   const byId = new Map();
   for (const input of regions) {
-    if (!validateRegion(input) || byId.has(input.id)) return null;
+    if (!validateRegion(input) || !validActors(input.actors) || byId.has(input.id)) return null;
+    if ((input.actors || []).some(actor => actor.x<0 || actor.y<0 ||
+        actor.x>=input.width || actor.y>=input.height ||
+        input.blocks.includes(actor.x+','+actor.y) ||
+        (actor.x===input.npc.x && actor.y===input.npc.y))) return null;
     byId.set(input.id, copy(input));
   }
   const exits = new Map();
@@ -42,17 +54,23 @@ export function getWorldRegion(world, regionId) {
   return region ? copy(region) : null;
 }
 
-// Only createRegionWorld() results are authoritative. Clones and caller-built
-// registry-shaped objects must not be accepted by session or travel code.
-export function validateWorldPosition(world, {regionId, position} = {}) {
+// When flags are omitted, every dynamic actor remains blocking (fail closed).
+// Only the two explicitly declared demo lifecycle flags can release an actor.
+export function validateWorldPosition(world, {regionId, position, flags} = {}) {
   if (!trustedRegistries.has(world) || typeof regionId !== 'string' ||
       !position || !Number.isInteger(position.x) || !Number.isInteger(position.y)) return false;
+  if (flags !== undefined && (!flags || typeof flags !== 'object' ||
+      typeof flags.herbTaken !== 'boolean' || typeof flags.banditBeaten !== 'boolean')) return false;
   const region = world.regions.find(item => item.id === regionId);
   if (!region || !validateRegion(region)) return false;
   const {x,y} = position;
   if (x < 0 || y < 0 || x >= region.width || y >= region.height) return false;
   if (region.blocks.includes(x+','+y)) return false;
   if (region.npc.x === x && region.npc.y === y) return false;
+  for (const actor of region.actors || []) {
+    const released = actor.releaseFlag && flags?.[actor.releaseFlag] === true;
+    if (!released && actor.x === x && actor.y === y) return false;
+  }
   return true;
 }
 

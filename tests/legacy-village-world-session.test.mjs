@@ -38,3 +38,30 @@ test('fails closed for dialog, combat and missing progression fields',()=>{
   assert.equal(projectTrustedVillageSession({...input,techniqueProgression:null}),null);
   assert.equal(projectTrustedVillageSession({...input,eventHistory:null}),null);
 });
+
+
+test('dynamic actor cells follow the original demo lifecycle flags without weakening other blockers',()=>{
+  const {world}=fixture();
+  const valid=(x,y,flags)=>import('../src/region-world.js').then(({validateWorldPosition})=>
+    validateWorldPosition(world,{regionId:'qingzhu-village',position:{x,y},flags}));
+  return Promise.all([
+    valid(12,10,{herbTaken:false,banditBeaten:false}),
+    valid(12,10,{herbTaken:true,banditBeaten:false}),
+    valid(19,7,{herbTaken:false,banditBeaten:false}),
+    valid(19,7,{herbTaken:false,banditBeaten:true}),
+    valid(16,9,{herbTaken:true,banditBeaten:true}),
+    valid(7,6,{herbTaken:true,banditBeaten:true}),
+    valid(13,2,{herbTaken:true,banditBeaten:true}),
+    valid(12,10,{herbTaken:'yes',banditBeaten:false})
+  ]).then(results=>assert.deepEqual(results,[false,true,false,true,false,false,false,false]));
+});
+
+test('projects a legitimate post-herb and post-trialist position using legacy flags',()=>{
+  const input=fixture();
+  const herbState={...input.state,player:{...input.state.player,x:12,y:10},
+    inventory:['清心草'],flags:{herbTaken:true,banditBeaten:false}};
+  const banditState={...input.state,player:{...input.state.player,x:19,y:7},
+    flags:{herbTaken:false,banditBeaten:true}};
+  assert.ok(projectTrustedVillageSession({...input,state:herbState}));
+  assert.ok(projectTrustedVillageSession({...input,state:banditState}));
+});

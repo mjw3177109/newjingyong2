@@ -17,13 +17,15 @@ export function projectTrustedVillageSession({
         !isRecord(state.player) || !Number.isInteger(state.player.x) ||
         !Number.isInteger(state.player.y) || !Array.isArray(state.inventory) ||
         typeof state.quest !== 'string' || !isRecord(state.flags) ||
+        typeof state.flags.herbTaken !== 'boolean' ||
+        typeof state.flags.banditBeaten !== 'boolean' ||
         !isRecord(state.equipment) || !Array.isArray(state.journal) ||
         !isRecord(eventHistory) || !isRecord(techniqueProgression) ||
         !Array.isArray(techniqueProgression.learned) || !isRecord(regionStates)) return null;
 
     const position = {x:state.player.x,y:state.player.y};
     const regionId = 'qingzhu-village';
-    if (!validateWorldPosition(world,{regionId,position})) return null;
+    if (!validateWorldPosition(world,{regionId,position,flags:state.flags})) return null;
     const player = structuredClone(state.player);
     delete player.x;
     delete player.y;
