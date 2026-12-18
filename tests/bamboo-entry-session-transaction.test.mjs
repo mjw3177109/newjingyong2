@@ -82,3 +82,22 @@ test('second-key read-back mismatch compensates both keys before reporting rollb
  assert.equal(s.raw(ENTRY),'old-entry');
  assert.equal(s.raw(SESSION),'old-session');
 });
+
+test('session-key compensation failure is reported while entry compensation still runs',()=>{
+ const s=storage({[ENTRY]:'old-entry',[SESSION]:'old-session'});
+ let sessionWrites=0;
+ const wrapped={
+  getItem:key=>s.getItem(key),
+  setItem(key,value){
+   if(key===SESSION && ++sessionWrites===1) throw new Error('primary session write failed');
+   if(key===SESSION && value==='old-session') throw new Error('session compensation denied');
+   s.setItem(key,value);
+  },
+  removeItem:key=>s.removeItem(key)
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rollback_failed',sessionRestored:false,entryRestored:true
+ });
+ assert.equal(s.raw(ENTRY),'old-entry');
+ assert.equal(s.raw(SESSION),'old-session');
+});
