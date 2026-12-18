@@ -1,7 +1,8 @@
 // Verified browser-storage migration for the original demo checkpoints only.
 // New data is written and read back before legacy keys are removed.
 import {decodeBambooSession} from './bamboo-session-codec.js';
-import {decodeBambooEntry} from './bamboo-entry-validation.js';
+import {decodeDemoProgressCheckpoint} from './demo-progress-checkpoint.js';
+import {VILLAGE_GATE} from './region-travel.js';
 import {migrateBambooCheckpointsToWorldSession} from './region-world-legacy-migration.js';
 
 const isRecord = value => value !== null && typeof value === 'object' && !Array.isArray(value);
@@ -22,8 +23,10 @@ export function migrateWorldSessionStorage(storage, world, keys) {
   } catch { return false; }
   if (typeof regionRaw !== 'string' || typeof checkpointRaw !== 'string' || existingWorld !== null) return false;
   const region = decodeBambooSession(regionRaw);
-  const checkpoint = decodeBambooEntry(checkpointRaw);
-  if (!region || !checkpoint) return false;
+  const checkpoint = decodeDemoProgressCheckpoint(checkpointRaw);
+  if (!region || !checkpoint || checkpoint.game.combat || checkpoint.game.dialog ||
+      checkpoint.game.player.x !== VILLAGE_GATE.x ||
+      checkpoint.game.player.y !== VILLAGE_GATE.y) return false;
   const migrated = migrateBambooCheckpointsToWorldSession(world, region, checkpoint);
   if (!migrated) return false;
   let serialized;
