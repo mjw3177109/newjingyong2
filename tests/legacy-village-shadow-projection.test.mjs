@@ -24,7 +24,7 @@ test('projects idle village state without mutating its legacy source',()=>{
   assert.deepEqual(session.player,{hp:100,maxHp:100,mp:40,maxMp:40,silver:10});
   assert.deepEqual(session.inventory,['清心草']);
   assert.deepEqual(session.flags,{
-    quest:'active',gameFlags:{herbTaken:true===false,banditBeaten:false},
+    quest:'active',gameFlags:{herbTaken:false,banditBeaten:false},
     equipment:{weapon:null},journal:['抵达青竹村，江湖之路由此开始。'],
     eventHistory:{introSeen:true},techniqueProgression:{learned:['bamboo_thrust']}
   });
