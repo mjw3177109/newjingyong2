@@ -11,8 +11,9 @@ export function migrateBambooCheckpointsToWorldSession(world, regionSession, vil
   const region = normalizeBambooCheckpoint(regionSession);
   if (!region || region.regionId !== 'bamboo-pass' || !isRecord(villageCheckpoint) ||
       !isRecord(villageCheckpoint.game) || !isRecord(villageCheckpoint.game.player) ||
-      !isRecord(villageCheckpoint.eventHistory) || villageCheckpoint.game.combat ||
-      villageCheckpoint.game.dialog || villageCheckpoint.game.player.x !== VILLAGE_GATE.x ||
+      !isRecord(villageCheckpoint.eventHistory) || !isRecord(villageCheckpoint.techniqueProgression) ||
+      villageCheckpoint.game.combat || villageCheckpoint.game.dialog ||
+      villageCheckpoint.game.player.x !== VILLAGE_GATE.x ||
       villageCheckpoint.game.player.y !== VILLAGE_GATE.y ||
       !Array.isArray(villageCheckpoint.game.inventory) || !isRecord(villageCheckpoint.game.flags)) return null;
 
@@ -29,7 +30,8 @@ export function migrateBambooCheckpointsToWorldSession(world, regionSession, vil
       gameFlags: game.flags,
       equipment: game.equipment,
       journal: game.journal,
-      eventHistory: villageCheckpoint.eventHistory
+      eventHistory: villageCheckpoint.eventHistory,
+      techniqueProgression: villageCheckpoint.techniqueProgression
     },
     regionStates: {}
   });

@@ -17,9 +17,9 @@ const checkpoint=()=>({game:{
   player:{x:VILLAGE_GATE.x,y:VILLAGE_GATE.y,hp:76,maxHp:100,mp:22,maxMp:40,silver:31},
   inventory:['回春散'],flags:{herbTaken:true,banditBeaten:false},equipment:{weapon:null},
   quest:'active',journal:['已到村口'],combat:null,dialog:''
-},eventHistory:{introSeen:true}});
+},eventHistory:{introSeen:true},techniqueProgression:{learned:['bamboo_thrust']}});
 
-test('migration combines validated region and matching village progress without losing fields',()=>{
+test('migration preserves player, event history, and technique progression without losing fields',()=>{
   const cp=checkpoint();
   const result=migrateBambooCheckpointsToWorldSession(world,legacyRegion,cp);
   assert.ok(result);
@@ -31,7 +31,8 @@ test('migration combines validated region and matching village progress without 
   assert.equal(Object.hasOwn(result.player,'y'),false);
   assert.deepEqual(result.inventory,['回春散']);
   assert.deepEqual(result.flags,{quest:'active',gameFlags:cp.game.flags,equipment:cp.game.equipment,
-    journal:cp.game.journal,eventHistory:cp.eventHistory});
+    journal:cp.game.journal,eventHistory:cp.eventHistory,
+    techniqueProgression:cp.techniqueProgression});
   assert.deepEqual(legacyRegion,{regionId:'bamboo-pass',position:{x:2,y:4}});
   assert.equal(cp.game.player.x,VILLAGE_GATE.x);
 });
@@ -42,6 +43,8 @@ test('migration rejects missing, mismatched, active-combat, or invalid legacy ch
   assert.equal(migrateBambooCheckpointsToWorldSession(world,legacyRegion,wrong),null);
   const fighting=checkpoint();fighting.game.combat={active:true};
   assert.equal(migrateBambooCheckpointsToWorldSession(world,legacyRegion,fighting),null);
+  const missingProgression=checkpoint();delete missingProgression.techniqueProgression;
+  assert.equal(migrateBambooCheckpointsToWorldSession(world,legacyRegion,missingProgression),null);
   assert.equal(migrateBambooCheckpointsToWorldSession(world,{...legacyRegion,position:{x:4,y:1}},checkpoint()),null);
   assert.equal(migrateBambooCheckpointsToWorldSession(world,{...legacyRegion,regionId:'other'},checkpoint()),null);
 });
