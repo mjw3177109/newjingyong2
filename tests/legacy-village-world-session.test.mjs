@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {initialState} from '../src/engine.js';
+import {initialState,move} from '../src/engine.js';
+import {validateWorldPosition} from '../src/region-world.js';
 import {createDemoWorldRegistry} from '../src/demo-world-registry.js';
 import {projectTrustedVillageSession} from '../src/legacy-village-world-session.js';
 
@@ -64,4 +65,29 @@ test('projects a legitimate post-herb and post-trialist position using legacy fl
     flags:{herbTaken:false,banditBeaten:true}};
   assert.ok(projectTrustedVillageSession({...input,state:herbState}));
   assert.ok(projectTrustedVillageSession({...input,state:banditState}));
+});
+
+
+test('legacy move and trusted registry agree on dynamic actor cells for every lifecycle state',()=>{
+  const world=createDemoWorldRegistry();
+  const cases=[
+    {id:'herb',x:12,y:10,from:{x:11,y:10},flag:'herbTaken'},
+    {id:'bandit',x:19,y:7,from:{x:18,y:7},flag:'banditBeaten'},
+    {id:'merchant',x:16,y:9,from:{x:15,y:9},flag:null},
+    {id:'elder',x:7,y:6,from:{x:6,y:6},flag:null}
+  ];
+  for(const herbTaken of [false,true]){
+    for(const banditBeaten of [false,true]){
+      const flags={herbTaken,banditBeaten};
+      for(const actor of cases){
+        const state={...initialState(),player:{...initialState().player,...actor.from},flags};
+        const next=move(state,1,0);
+        const legacyAllows=next.player.x===actor.x&&next.player.y===actor.y;
+        const registryAllows=validateWorldPosition(world,{
+          regionId:'qingzhu-village',position:{x:actor.x,y:actor.y},flags
+        });
+        assert.equal(registryAllows,legacyAllows,`${actor.id} occupancy mismatch for ${JSON.stringify(flags)}`);
+      }
+    }
+  }
 });
