@@ -11,7 +11,7 @@ function isJsonSafe(value, seen = new Set()) {
     if (prototype !== Array.prototype) return false;
     const keys = Reflect.ownKeys(value);
     if (keys.some(key => key !== 'length' &&
-        (typeof key !== 'string' || !/^(0|[1-9]\\d*)$/.test(key)))) return false;
+        (typeof key !== 'string' || !/^(0|[1-9]\d*)$/.test(key)))) return false;
     if (keys.length !== value.length + 1) return false;
     seen.add(value);
     for (let index = 0; index < value.length; index += 1) {
@@ -45,7 +45,9 @@ const sameSnapshot = (a, b) =>
  */
 export function mirrorLegacyVillageMoveSequence(world, initialSession, steps) {
   try {
-    if (!isJsonSafe(initialSession) || !Array.isArray(steps) || steps.length === 0) return null;
+    // Validate the container itself before iteration: otherwise sparse entries,
+    // symbol keys, accessors, or custom array properties could bypass snapshot checks.
+    if (!isJsonSafe(initialSession) || !isJsonSafe(steps) || steps.length === 0) return null;
     let candidate = structuredClone(initialSession);
     let previousAfter = null;
     let movedCount = 0;
