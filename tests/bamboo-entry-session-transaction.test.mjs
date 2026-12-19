@@ -165,3 +165,25 @@ test('session restoration that applies and then throws is verified by read-back'
  assert.equal(s.raw(ENTRY),'old-entry');
  assert.equal(s.raw(SESSION),'old-session');
 });
+
+
+test('unverifiable session compensation remains rollback_failed when read-back throws',()=>{
+ const s=storage({[ENTRY]:'old-entry',[SESSION]:'old-session'});
+ let sessionReads=0;
+ const wrapped={
+  getItem(key){
+   if(key===SESSION && ++sessionReads===2) throw new Error('session read-back unavailable');
+   return s.getItem(key);
+  },
+  setItem(key,value){
+   if(key===SESSION && value===nextSession) throw new Error('primary session write denied');
+   s.setItem(key,value);
+  },
+  removeItem:key=>s.removeItem(key)
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rollback_failed',sessionRestored:false,entryRestored:true
+ });
+ assert.equal(s.raw(ENTRY),'old-entry');
+ assert.equal(s.raw(SESSION),'old-session');
+});
