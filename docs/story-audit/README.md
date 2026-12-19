@@ -163,3 +163,12 @@
 - 专属 Chromium 脚本 `tests/browser_multi_enemy_flee.py` 覆盖：`Storage.removeItem` 抛错、删除成功后读回抛错并恢复旧序列化 session、正常撤离后 session 清除、刷新后不复活；同时检查撤离失败时旧 combatSave/checkpoint 保持一致。
 - FFDec Java 8 Job 本轮实际运行原始 SWF 的私有临时导出步骤并成功；SWF Inventory Job 完成 IF 6607 结构探针、Push 操作数类型/前驱结构、偏移一致性及相关脱敏检查。以上只证明工具执行和结构检查通过，不证明 IF 6607 条件栈或真假分支语义。
 - 本轮新增浏览器验收仅针对原创 HTML5 演示撤离与本机 session 存储事务，不代表原作 SWF 撤退机制。原作已语义核实剧情事件仍为 **0**，不得映射为原作剧情或计入原作复刻率。
+
+
+## 2026-12-19 PR #72 最新集成提交 CI 复核（结构/工具执行，不是剧情语义验收）
+
+- PR #72 head `7baece59801a59ceae198e048db60e6cf52a298a` 对应 Push Actions [#50529494014](https://github.com/mjw3177109/newjingyong2/actions/runs/50529494014) 已完成，结论 `success`。
+- 四个 Job 均成功：`html5-tests`、`browser-smoke`、`swf-inventory`、`ffdec-java8-probe`。Chromium Job 明确执行了 Storage getter 抛出 `SecurityError` 的 fail-closed 启动测试，以及 NPC 点击/刷新、群战目标选择、失败恢复、防御、服药回滚、撤离回滚、武功目标隔离、范围武功内力与刷新恢复等现有浏览器回归步骤。
+- SWF Inventory Job 成功执行 IF 6607 结构探针、Push 操作数类型、前驱结构、偏移一致性及脱敏证据上传；FFDec Java 8 Job 对原始 `jin.swf` 执行私有临时导出并成功。上述只证明该提交上的测试与审计工具执行成功，不代表条件栈来源、真假分支效果或剧情语义已核实。
+- PR #72 仍为 Open / Draft，目标分支为 `fix/bamboo-quarantine-startup-gate-v1`，head 为 `fix/integrate-storage-getter-guards-into-canvas-v1`；尚未合并。该 CI 运行对应提交 `7baece5`，不得外推为之后新提交或整个 main 的验收。
+- 本次审计表没有新增任何原作事件：`verified_story_events=0`、`ready_for_html5_mapping=0` 继续保持。原创试玩流程和浏览器测试不计入原作剧情复刻。
