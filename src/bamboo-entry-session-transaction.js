@@ -4,8 +4,15 @@ function restore(storage, key, previous) {
   try {
     if (previous === null) storage.removeItem(key);
     else storage.setItem(key, previous);
+  } catch {
+    // A storage adapter may apply the mutation and then throw. Verify the
+    // resulting state before deciding that compensation failed.
+  }
+  try {
     return storage.getItem(key) === previous;
-  } catch { return false; }
+  } catch {
+    return false;
+  }
 }
 
 export function commitBambooRecoveryPair(storage, entryRaw, sessionRaw) {
