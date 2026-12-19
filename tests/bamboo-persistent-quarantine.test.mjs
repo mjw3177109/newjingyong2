@@ -30,9 +30,22 @@ test('storage read failure fails closed', () => {
   assert.equal(readBambooRecoveryQuarantine({getItem(){throw new Error('denied');}}).reason, 'storage-read-failed');
 });
 
+test('throwing getItem accessor fails closed without escaping', () => {
+  const storage = Object.defineProperty({}, 'getItem', {get(){throw new Error('getter denied');}});
+  assert.equal(readBambooRecoveryQuarantine(storage).reason, 'storage-read-failed');
+});
+
 test('write failure fails closed', () => {
   const storage = {getItem(){return null;}, setItem(){throw new Error('quota');}};
   assert.equal(persistBambooRecoveryQuarantine(storage, 'rollback-failed', 1).reason, 'storage-write-failed');
+});
+
+test('throwing storage method accessors fail closed without escaping', () => {
+  const getDenied = Object.defineProperty({}, 'getItem', {get(){throw new Error('getter denied');}});
+  assert.equal(persistBambooRecoveryQuarantine(getDenied, 'rollback-failed', 1).reason, 'storage-write-failed');
+  const setDenied = {getItem(){return null;}};
+  Object.defineProperty(setDenied, 'setItem', {get(){throw new Error('setter getter denied');}});
+  assert.equal(persistBambooRecoveryQuarantine(setDenied, 'rollback-failed', 1).reason, 'storage-write-failed');
 });
 
 test('invalid reason cannot be persisted', () => {

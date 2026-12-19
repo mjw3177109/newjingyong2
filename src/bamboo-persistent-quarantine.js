@@ -6,9 +6,12 @@ const REASONS = new Set(['rollback-failed', 'snapshot-unavailable', 'verificatio
 const blocked = reason => Object.freeze({ status: 'blocked', reason, preserveStoredData: true });
 
 export function readBambooRecoveryQuarantine(storage) {
-  if (!storage || typeof storage.getItem !== 'function') return blocked('storage-unavailable');
+  if (!storage) return blocked('storage-unavailable');
   try {
-    const raw = storage.getItem(BAMBOO_QUARANTINE_KEY);
+    // Storage method properties can themselves be throwing accessors in restricted adapters.
+    const getItem = storage.getItem;
+    if (typeof getItem !== 'function') return blocked('storage-unavailable');
+    const raw = getItem.call(storage, BAMBOO_QUARANTINE_KEY);
     if (raw === null) return Object.freeze({ status: 'clear', preserveStoredData: true });
     const record = JSON.parse(raw);
     if (!record || record.schema !== 1 || record.quarantined !== true ||
@@ -22,14 +25,16 @@ export function readBambooRecoveryQuarantine(storage) {
 }
 
 export function persistBambooRecoveryQuarantine(storage, reason = 'unknown', now = Date.now()) {
-  if (!storage || typeof storage.getItem !== 'function' || typeof storage.setItem !== 'function') {
-    return blocked('storage-unavailable');
-  }
+  if (!storage) return blocked('storage-unavailable');
   if (!REASONS.has(reason) || !Number.isSafeInteger(now) || now < 0) return blocked('invalid-marker-input');
   const record = JSON.stringify({ schema: 1, quarantined: true, reason, createdAt: now });
   try {
-    storage.setItem(BAMBOO_QUARANTINE_KEY, record);
-    if (storage.getItem(BAMBOO_QUARANTINE_KEY) !== record) return blocked('write-verification-failed');
+    // Resolve both methods inside the guard; do not let an accessor escape the fail-closed path.
+    const getItem = storage.getItem;
+    const setItem = storage.setItem;
+    if (typeof getItem !== 'function' || typeof setItem !== 'function') return blocked('storage-unavailable');
+    setItem.call(storage, BAMBOO_QUARANTINE_KEY, record);
+    if (getItem.call(storage, BAMBOO_QUARANTINE_KEY) !== record) return blocked('write-verification-failed');
     return readBambooRecoveryQuarantine(storage);
   } catch {
     return blocked('storage-write-failed');
