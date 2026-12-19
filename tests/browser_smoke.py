@@ -431,7 +431,7 @@ def main():
                 "() => localStorage.setItem('newjingyong2:bamboo-session:v1', '{broken-json')"
             )
             bamboo_page.reload(wait_until='networkidle')
-            assert '旧存档恢复已暂停' in bamboo_page.get_by_role('alert').inner_text()
+            assert '竹径存档状态不安全' in bamboo_page.get_by_role('alert').inner_text()
             assert bamboo_page.locator('#save').is_enabled()
             corrupt_legacy_raw = bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"

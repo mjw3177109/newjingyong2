@@ -25,10 +25,20 @@ import {decodeBambooSession,encodeBambooSession} from './bamboo-session-codec.js
 import {commitBambooRecoveryPair} from './bamboo-entry-session-transaction.js';
 import {installBambooRecoveryRuntimeLock} from './bamboo-recovery-runtime-lock.js';
 import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
+import {readBambooRecoveryQuarantine, persistBambooRecoveryQuarantine} from './bamboo-persistent-quarantine.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
 const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
-const recoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
+const quarantinePlan=readBambooRecoveryQuarantine(recoveryStorage);
+const legacyRecoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
+// Persistent quarantine takes precedence over every legacy loader and new-game fallback.
+const recoveryPlan=quarantinePlan.status==='blocked'
+ ? Object.freeze({status:'blocked',reason:`persistent-quarantine:${quarantinePlan.reason||'active'}`})
+ : legacyRecoveryPlan;
+function persistQuarantineAfterRecoveryFailure(reason){
+ const result=persistBambooRecoveryQuarantine(recoveryStorage,reason);
+ return result.status==='blocked';
+}
 // Optional original-demo region recovery; never changes the V2 save schema.
 let bambooSession=recoveryPlan.status==='candidate' && recoveryPlan.candidates.bamboo
  ? recoveryPlan.candidates.bamboo.session : null;
@@ -61,22 +71,9 @@ const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext(
 // playable fresh game. Preserve the raw keys and lock all game input for this launch.
 const recoveryStartupBlocked = recoveryPlan.status === 'blocked';
 if (recoveryStartupBlocked) {
- const gate = document.createElement('section');
- gate.setAttribute('role', 'alert');
- gate.setAttribute('aria-live', 'assertive');
- gate.style.cssText = 'position:fixed;inset:0;z-index:9999;display:grid;place-content:center;gap:12px;padding:24px;background:rgba(12,18,16,.96);color:#fff;text-align:center;font:16px/1.6 system-ui';
- const heading = document.createElement('h1');
- heading.textContent = '旧存档恢复已暂停';
- const detail = document.createElement('p');
- detail.textContent = `原因：${recoveryPlan.reason || '旧存档无法安全读取'}。原始存档未删除；为避免覆盖进度，本次启动不会进入新游戏。请先备份并修复浏览器存储中的旧存档，再重新载入页面。`;
- gate.append(heading, detail);
- document.body.appendChild(gate);
- const blockInput = event => {
-  event.preventDefault();
-  event.stopImmediatePropagation();
- };
- document.addEventListener('click', blockInput, true);
- document.addEventListener('keydown', blockInput, true);
+ // Reuse the same fail-closed input barrier as the in-session rollback path.
+ // It captures click, keydown, pointerdown and submit before showing the gate.
+ installBambooRecoveryRuntimeLock(document);
 }
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
@@ -184,6 +181,7 @@ function action(){
    if(!clearBambooEntry()){
     const restored=saveBambooSession(localStorage,bambooSession);
     if(!restored){
+     persistQuarantineAfterRecoveryFailure('rollback-failed');
      installBambooRecoveryRuntimeLock(document);
      toast('入口快照清理与山径记录恢复均失败；游戏操作已锁定，请勿刷新或覆盖存档');
     }else{
@@ -202,6 +200,7 @@ function action(){
   const result=persistBambooRecoveryPair(entered);
   if(result.status!=='saved'){
    if(result.status==='rollback_failed'){
+    persistQuarantineAfterRecoveryFailure('rollback-failed');
     installBambooRecoveryRuntimeLock(document);
     toast('竹径双键存档恢复失败；游戏操作已锁定，请勿刷新或覆盖存档');
    }else if(result.status==='rolled_back'){
