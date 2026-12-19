@@ -55,17 +55,27 @@ def main():
             assert button_box is not None
             click_x = button_box["x"] + button_box["width"] / 2
             click_y = button_box["y"] + button_box["height"] / 2
-            assert page.evaluate(
-                "([x, y]) => document.elementFromPoint(x, y)?.dataset.recoveryLock === 'bamboo'",
-                [click_x, click_y],
-            ), "the full-screen recovery gate must cover the game control"
+            gate_box = overlay.bounding_box()
+            viewport = page.evaluate("({width: innerWidth, height: innerHeight})")
+            assert gate_box is not None
+            assert gate_box["x"] <= 0 and gate_box["y"] <= 0
+            assert gate_box["width"] >= viewport["width"]
+            assert gate_box["height"] >= viewport["height"], (
+                "the recovery gate must cover the full browser viewport"
+            )
             button.evaluate(
                 "(el) => el.addEventListener('click', () => { window.__gameButtonClicked = true; })"
             )
-            page.mouse.click(click_x, click_y)
+            # Dispatch from the underlying control: document capture must stop
+            # propagation even when the control's layout box is below the viewport.
+            button.evaluate(
+                "(el) => el.dispatchEvent(new MouseEvent('click', {bubbles:true, cancelable:true}))"
+            )
             assert page.evaluate("window.__gameButtonClicked !== true"), (
                 "the capture-phase recovery barrier must prevent game input"
             )
+            page.mouse.click(viewport["width"] / 2, viewport["height"] / 2)
+
             assert page.locator("#toast").inner_text() == before, (
                 "blocked input must not change the recovery state"
             )
