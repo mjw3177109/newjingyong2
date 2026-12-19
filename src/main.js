@@ -28,7 +28,8 @@ import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-r
 import {readBambooRecoveryQuarantine, persistBambooRecoveryQuarantine} from './bamboo-persistent-quarantine.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
-const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
+function getBrowserStorage(){try{return typeof localStorage==='undefined'?null:localStorage;}catch{return null;}}
+const recoveryStorage=getBrowserStorage();
 const quarantinePlan=readBambooRecoveryQuarantine(recoveryStorage);
 const legacyRecoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
 // Persistent quarantine takes precedence over every legacy loader and new-game fallback.
@@ -49,7 +50,7 @@ let multiEnemyTechniqueMode=false;
 let eventHistory={};
 // Original-demo technique progress is now part of the player's manual save flow.
 let techniqueProgression=createDemoTechniqueProgression();
-const multiEnemyStorage=()=>typeof localStorage==='undefined'?null:localStorage;
+const multiEnemyStorage=getBrowserStorage;
 function persistMultiEnemySession(){
  if(!multiEnemyEncounter)return clearMultiEnemySession(multiEnemyStorage());
  const checkpoint=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);
