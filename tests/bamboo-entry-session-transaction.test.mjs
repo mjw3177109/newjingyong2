@@ -101,3 +101,24 @@ test('session-key compensation failure is reported while entry compensation stil
  assert.equal(s.raw(ENTRY),'old-entry');
  assert.equal(s.raw(SESSION),'old-session');
 });
+
+
+test('failed removal of a newly-created entry key is reported while session absence is restored',()=>{
+ const s=storage();
+ const wrapped={
+  getItem:key=>s.getItem(key),
+  setItem(key,value){
+   if(key===SESSION) throw new Error('session write denied');
+   s.setItem(key,value);
+  },
+  removeItem(key){
+   if(key===ENTRY) throw new Error('entry compensation remove denied');
+   s.removeItem(key);
+  }
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rollback_failed',sessionRestored:true,entryRestored:false
+ });
+ assert.equal(s.raw(ENTRY),nextEntry);
+ assert.equal(s.raw(SESSION),null);
+});
