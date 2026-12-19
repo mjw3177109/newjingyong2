@@ -28,7 +28,8 @@ import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-r
 import {readBambooRecoveryQuarantine, persistBambooRecoveryQuarantine} from './bamboo-persistent-quarantine.js';
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
-const recoveryStorage=typeof localStorage==='undefined'?null:localStorage;
+// Accessing the localStorage property itself can throw in sandboxed or privacy-restricted contexts.
+const recoveryStorage=(()=>{try{return typeof localStorage==='undefined'?null:localStorage;}catch{return null;}})();
 const quarantinePlan=readBambooRecoveryQuarantine(recoveryStorage);
 const legacyRecoveryPlan=inspectLegacyRecoveryStorage(recoveryStorage);
 // Persistent quarantine takes precedence over every legacy loader and new-game fallback.
