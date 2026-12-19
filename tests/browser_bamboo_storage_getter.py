@@ -50,17 +50,21 @@ def main():
             overlay = page.locator('[data-recovery-lock="bamboo"]')
             assert overlay.is_visible()
             assert overlay.evaluate("(el) => getComputedStyle(el).pointerEvents !== 'none'")
-            overlay.evaluate(
-                "(el) => el.addEventListener('click', () => { window.__recoveryOverlayClicked = true; })"
-            )
-            button_box = page.locator("#interact").bounding_box()
+            button = page.locator("#interact")
+            button_box = button.bounding_box()
             assert button_box is not None
-            page.mouse.click(
-                button_box["x"] + button_box["width"] / 2,
-                button_box["y"] + button_box["height"] / 2,
+            click_x = button_box["x"] + button_box["width"] / 2
+            click_y = button_box["y"] + button_box["height"] / 2
+            assert page.evaluate(
+                "([x, y]) => document.elementFromPoint(x, y)?.dataset.recoveryLock === 'bamboo'",
+                [click_x, click_y],
+            ), "the full-screen recovery gate must cover the game control"
+            button.evaluate(
+                "(el) => el.addEventListener('click', () => { window.__gameButtonClicked = true; })"
             )
-            assert page.evaluate("window.__recoveryOverlayClicked === true"), (
-                "the recovery overlay must receive the attempted game click"
+            page.mouse.click(click_x, click_y)
+            assert page.evaluate("window.__gameButtonClicked !== true"), (
+                "the capture-phase recovery barrier must prevent game input"
             )
             assert page.locator("#toast").inner_text() == before, (
                 "blocked input must not change the recovery state"
