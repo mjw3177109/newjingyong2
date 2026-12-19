@@ -45,9 +45,25 @@ def main():
             )
             assert page.locator("#quest-desc").is_visible()
             before = page.locator("#toast").inner_text()
-            page.locator("#interact").click()
+
+            # The recovery overlay is supposed to intercept real pointer input.
+            overlay = page.locator('[data-recovery-lock="bamboo"]')
+            assert overlay.is_visible()
+            assert overlay.evaluate("(el) => getComputedStyle(el).pointerEvents !== 'none'")
+            overlay.evaluate(
+                "(el) => el.addEventListener('click', () => { window.__recoveryOverlayClicked = true; })"
+            )
+            button_box = page.locator("#interact").bounding_box()
+            assert button_box is not None
+            page.mouse.click(
+                button_box["x"] + button_box["width"] / 2,
+                button_box["y"] + button_box["height"] / 2,
+            )
+            assert page.evaluate("window.__recoveryOverlayClicked === true"), (
+                "the recovery overlay must receive the attempted game click"
+            )
             assert page.locator("#toast").inner_text() == before, (
-                "the startup recovery lock must swallow game input"
+                "blocked input must not change the recovery state"
             )
             assert not errors, f"unexpected browser errors: {errors}"
             context.close()
