@@ -122,3 +122,42 @@ test('failed removal of a newly-created entry key is reported while session abse
  assert.equal(s.raw(ENTRY),nextEntry);
  assert.equal(s.raw(SESSION),null);
 });
+
+
+test('entry removal that applies and then throws is verified as restored',()=>{
+ const s=storage();
+ const wrapped={
+  getItem:key=>s.getItem(key),
+  setItem(key,value){
+   if(key===SESSION) throw new Error('session write denied');
+   s.setItem(key,value);
+  },
+  removeItem(key){
+   s.removeItem(key);
+   if(key===ENTRY) throw new Error('entry removal reported late failure');
+  }
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rolled_back',sessionRestored:true,entryRestored:true
+ });
+ assert.equal(s.raw(ENTRY),null);
+ assert.equal(s.raw(SESSION),null);
+});
+
+test('session restoration that applies and then throws is verified by read-back',()=>{
+ const s=storage({[ENTRY]:'old-entry',[SESSION]:'old-session'});
+ const wrapped={
+  getItem:key=>s.getItem(key),
+  setItem(key,value){
+   if(key===SESSION && value===nextSession) throw new Error('primary session write denied');
+   s.setItem(key,value);
+   if(key===SESSION && value==='old-session') throw new Error('session restore reported late failure');
+  },
+  removeItem:key=>s.removeItem(key)
+ };
+ assert.deepEqual(commitBambooRecoveryPair(wrapped,nextEntry,nextSession),{
+  status:'rolled_back',sessionRestored:true,entryRestored:true
+ });
+ assert.equal(s.raw(ENTRY),'old-entry');
+ assert.equal(s.raw(SESSION),'old-session');
+});
