@@ -11,6 +11,19 @@ import { parseMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
 export const BAMBOO_ENTRY_STORAGE_KEY = 'newjingyong2:bamboo-entry:v1';
 export const LEGACY_VILLAGE_STORAGE_KEY = 'jianghu-q-save-v1';
 
+function unavailableInventory() {
+  return Object.freeze({
+    schemaVersion: 1,
+    available: false,
+    records: Object.freeze([]),
+    pairing: Object.freeze({ bamboo: false, multiEnemy: false }),
+    coverageComplete: false,
+    validRecordCount: 0,
+    migrationReady: false,
+    safeToMigrate: false
+  });
+}
+
 function readRaw(storage, key) {
   try {
     const raw = storage?.getItem?.(key);
@@ -37,24 +50,26 @@ function record(storage, key, validate) {
 }
 
 export function inspectLegacyRuntimeStorage(storage) {
-  if (!storage || typeof storage.getItem !== 'function') {
-    return Object.freeze({
-      schemaVersion: 1,
-      available: false,
-      records: Object.freeze([]),
-      pairing: Object.freeze({ bamboo: false, multiEnemy: false }),
-      coverageComplete: false,
-      validRecordCount: 0,
-      migrationReady: false,
-      safeToMigrate: false
-    });
-  }
+  if (!storage) return unavailableInventory();
 
-  const village = record(storage, LEGACY_VILLAGE_STORAGE_KEY, raw =>
+  // Resolve the method once inside the exception boundary. A hostile or
+  // privacy-restricted Storage getter can throw before readRaw() is reached.
+  let getItem;
+  try { getItem = storage.getItem; }
+  catch { return unavailableInventory(); }
+  if (typeof getItem !== 'function') return unavailableInventory();
+
+  // Preserve the original Storage receiver while preventing later property
+  // getter re-entry. Calls still run through readRaw()'s per-record try/catch.
+  const reader = Object.freeze({
+    getItem(key) { return Reflect.apply(getItem, storage, [key]); }
+  });
+
+  const village = record(reader, LEGACY_VILLAGE_STORAGE_KEY, raw =>
     Boolean(decodeDemoProgressCheckpoint(raw) || decodeCheckpoint(raw)));
-  const bambooEntry = record(storage, BAMBOO_ENTRY_STORAGE_KEY, raw => Boolean(decodeBambooEntry(raw)));
-  const bambooSession = record(storage, BAMBOO_SESSION_STORAGE_KEY, raw => Boolean(decodeBambooSession(raw)));
-  const multiRaw = readRaw(storage, MULTI_ENEMY_SESSION_KEY);
+  const bambooEntry = record(reader, BAMBOO_ENTRY_STORAGE_KEY, raw => Boolean(decodeBambooEntry(raw)));
+  const bambooSession = record(reader, BAMBOO_SESSION_STORAGE_KEY, raw => Boolean(decodeBambooSession(raw)));
+  const multiRaw = readRaw(reader, MULTI_ENEMY_SESSION_KEY);
   let multiLoaded = null;
   if (multiRaw.readable && multiRaw.raw !== null) {
     try { multiLoaded = loadMultiEnemySession({ getItem: key => key === MULTI_ENEMY_SESSION_KEY ? multiRaw.raw : null }); }

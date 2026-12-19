@@ -36,6 +36,33 @@ test('unavailable storage is neither covered nor migration-ready', () => {
   assert.equal(result.safeToMigrate, false);
 });
 
+test('throwing getItem property getter fails closed without escaping', () => {
+  const storage = {};
+  Object.defineProperty(storage, 'getItem', {
+    configurable: true,
+    get() { throw new DOMException('Storage access denied', 'SecurityError'); }
+  });
+  const result = inspectLegacyRuntimeStorage(storage);
+  assert.equal(result.available, false);
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
+});
+
+test('getItem invocation failures are reported as incomplete read coverage', () => {
+  const storage = {
+    getItem() { throw new DOMException('Storage access denied', 'SecurityError'); }
+  };
+  const result = inspectLegacyRuntimeStorage(storage);
+  assert.equal(result.available, true);
+  assert.equal(result.records.length, 4);
+  assert.ok(result.records.every(record => !record.readable && !record.present && !record.valid));
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.validRecordCount, 0);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
+});
+
 test('malformed legacy records are reported and never repaired', () => {
   const storage = memoryStorage({
     'jianghu-q-save-v1': '{broken',
