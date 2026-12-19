@@ -49,6 +49,17 @@ def main():
             errors = []
             page.on('pageerror', lambda error: errors.append(str(error)))
             page.goto(url, wait_until='networkidle')
+            # Access to the localStorage property itself may throw before any
+            # Storage method can be guarded. Startup must still fail closed.
+            denied_context = browser.new_context()
+            denied_context.add_init_script("Object.defineProperty(window, 'localStorage', { configurable: true, get() { throw new DOMException('storage property denied', 'SecurityError'); } });")
+            denied_page = denied_context.new_page()
+            denied_errors = []
+            denied_page.on('pageerror', lambda error: denied_errors.append(str(error)))
+            denied_page.goto(url, wait_until='networkidle')
+            assert '竹径存档状态不安全' in denied_page.get_by_role('alert').inner_text()
+            assert not denied_errors, f'localStorage getter denial crashed startup: {denied_errors}'
+            denied_context.close()
             page.wait_for_function("document.querySelector('#quest-desc').textContent.includes('下一步：')")
             page.wait_for_function("document.querySelector('.portrait img').naturalWidth > 0")
             assert page.locator('#silver').inner_text() == '10'
