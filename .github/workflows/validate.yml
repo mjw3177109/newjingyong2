@@ -1,7 +1,7 @@
 name: HTML5 foundation CI
 on:
   push:
-    branches: [main, 'feature/**', 'fix/**', 'feat/**']
+    branches: [main, 'feature/**', 'fix/**', 'feat/**', 'test/**']
   pull_request:
   workflow_dispatch:
 jobs:
@@ -44,6 +44,8 @@ jobs:
         run: python tests/browser_multi_enemy_drink.py
       - name: Exercise real multi-enemy retreat, storage rollback and refresh
         run: python tests/browser_multi_enemy_flee.py
+      - name: Exercise persistent Bamboo quarantine startup gate and refresh
+        run: python tests/browser_bamboo_quarantine.py
       - name: Exercise learned multi-enemy technique, target isolation and refresh
         run: python tests/browser_multi_enemy_technique.py
       - name: Exercise all-living and frontline area techniques, MP and refresh
@@ -333,7 +335,7 @@ jobs:
           if-no-files-found: error
 
   ffdec-java8-probe:
-    if: ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (startsWith(github.ref, 'refs/heads/feature/') || startsWith(github.ref, 'refs/heads/fix/') || startsWith(github.ref, 'refs/heads/feat/'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'feat/')))
+    if: ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (startsWith(github.ref, 'refs/heads/feature/') || startsWith(github.ref, 'refs/heads/fix/') || startsWith(github.ref, 'refs/heads/feat/') || startsWith(github.ref, 'refs/heads/test/'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'fix/') || startsWith(github.head_ref, 'feat/') || startsWith(github.head_ref, 'test/')))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:
