@@ -237,16 +237,23 @@ def main():
             )
             # A route click must not advance live or persisted position when
             # the browser silently discards the bamboo session write.
-            route_page.evaluate("""
-                () => {
+            # The game captures Storage method references during startup.
+            # Install the one-shot fault before reloading so the facade captures it.
+            route_page.add_init_script("""
+                (() => {
                     const original = Storage.prototype.setItem;
+                    let dropNextSessionWrite = true;
                     window.__restoreRouteSet = () => { Storage.prototype.setItem = original; };
                     Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
+                        if (key === 'newjingyong2:bamboo-session:v1' && dropNextSessionWrite) {
+                            dropNextSessionWrite = false;
+                            return;
+                        }
                         return original.call(this, key, value);
                     };
-                }
+                })();
             """)
+            route_page.reload(wait_until='networkidle')
             route_page.locator('#step-route').click()
             assert '山径位置保存失败' in route_page.locator('#toast').inner_text()
             assert route_page.evaluate(
