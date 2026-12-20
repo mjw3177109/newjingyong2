@@ -70,3 +70,29 @@ Inspected source refs:
 The inspected story-audit table contains no verified original story event. Its structural counts (DoAction, FrameLabel, DefineSprite) are not story mappings. This audit adds **zero** original story events and does not infer any source plot, map, battle value, or condition.
 
 Any future story mapping must retain the SWF hash, FFDec/Java 8 export batch, script hash and offset/line locator, condition-stack origin, both branch effects, independent review, HTML5 regression test, and rights evidence. Until those exist, the event remains unverified and cannot be treated as publication-ready.
+
+
+## 2026-12-20 follow-up: existing migration/projection branches
+
+A follow-up repository audit found that several Gate 0 / Gate 1 building blocks already exist on separate, unmerged draft branches. The next implementation must reconcile these existing contracts rather than create a second mapper.
+
+| PR | Head branch | Base branch | Existing capability | Latest PR workflow |
+|---|---|---|---|---|
+| #21 | `feat/world-session-legacy-migration-v1` | `feat/region-route-navigation-e2e-v1` | Pure paired bamboo/village checkpoint mapper and transactional storage migration | #49071456800 success |
+| #24 | `feat/world-session-legacy-bootstrap-v1` | `feat/world-session-runtime-controller-v1` | Fail-closed World Session startup bootstrap | #49454186550 success |
+| #28 | `feat/canvas-v2-world-projection-v1` | `feat/region-route-navigation-e2e-v1` | V2 village projection, extension sidecar, save bundle | #49218301719 success |
+| #57 | `feat/legacy-village-shadow-projection-v1` | `feat/canvas-v2-world-projection-v1` | Read-only village shadow projection | #50275834065 success |
+| #58 | `feat/trusted-village-session-projection-v1` | `feat/demo-world-registry-factory-v1` | Village projection through trusted demo registry | #50295202437 success |
+
+These are distinct draft branches with different base commits. Their individual CI successes do not establish that the modules coexist or that Canvas uses them. The inspected production entry `src/main.js` on `feature/html5-qstyle-foundation` still directly owns `bambooSession`, `state`, and `eventHistory`, and blocks manual saving while the bamboo region is active. It does not instantiate the World Session runtime.
+
+PR #76's own Actions run #50688279960 passed `browser-smoke`, `swf-inventory`, and `html5-tests`; `ffdec-java8-probe` was skipped by the pull_request workflow. Do not describe that PR run as a fresh FFDec export. The latest separate FFDec evidence remains the successful push-triggered run associated with the storage-fix work, not this documentation PR.
+
+### Revised next step
+
+1. Reconcile PR #21's paired-region migration contract with PR #28/#57/#58's V2 village projection and sidecar contract on one common branch base.
+2. Add a read-only parity adapter at the actual Canvas entry. It must not write storage, clear legacy keys, or become authoritative.
+3. Prove parity for village idle state and bamboo paired-checkpoint state; reject partial/contradictory sources and active combat/dialogue/encounter modes.
+4. Only after that parity is proven should transactional persistence and browser round-trip/rollback tests be enabled.
+
+This follow-up adds no original-SWF story mapping. The inspected `docs/story-audit/README.md` still records zero semantically verified original events; IF 6607 structural evidence remains insufficient to infer event meaning.
