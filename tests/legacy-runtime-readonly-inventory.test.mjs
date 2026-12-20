@@ -73,3 +73,29 @@ test('malformed legacy records are reported and never repaired', () => {
   assert.equal(result.safeToMigrate, false);
   assert.equal(storage.mutationCount(), 0);
 });
+
+test('throwing Storage getItem getter fails closed without escaping', () => {
+  const storage = {};
+  Object.defineProperty(storage, 'getItem', {
+    get() { throw new DOMException('Storage access denied', 'SecurityError'); }
+  });
+  const result = inspectLegacyRuntimeStorage(storage);
+  assert.equal(result.available, false);
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
+  assert.deepEqual(result.records, []);
+});
+
+test('Storage getItem invocation failures produce incomplete read coverage', () => {
+  const storage = {
+    getItem() { throw new DOMException('Storage access denied', 'SecurityError'); }
+  };
+  const result = inspectLegacyRuntimeStorage(storage);
+  assert.equal(result.available, true);
+  assert.equal(result.records.length, 4);
+  assert.ok(result.records.every(record => !record.readable && !record.present && !record.valid));
+  assert.equal(result.coverageComplete, false);
+  assert.equal(result.migrationReady, false);
+  assert.equal(result.safeToMigrate, false);
+});
