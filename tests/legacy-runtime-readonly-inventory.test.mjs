@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { inspectLegacyRuntimeStorage } from '../src/legacy-runtime-readonly-inventory.js';
+import { initialState } from '../src/engine.js';
+import { createDemoTechniqueProgression } from '../src/demo-technique-progression.js';
+import { encodeDemoProgressCheckpoint } from '../src/demo-progress-checkpoint.js';
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -20,8 +23,17 @@ test('empty legacy storage is inventoried without writes or deletes', () => {
   assert.equal(result.records.length, 4);
   assert.ok(result.records.every(record => record.readable && !record.present && !record.valid && record.bytes === 0));
   assert.deepEqual(result.pairing, { bamboo: true, multiEnemy: true });
-  assert.equal(result.safeToMigrate, true);
+  assert.equal(result.safeToMigrate, false);
   assert.equal(storage.mutationCount(), 0);
+});
+
+test('a valid village checkpoint is required before migration can be considered safe', () => {
+  const village = encodeDemoProgressCheckpoint(initialState(), {}, createDemoTechniqueProgression());
+  assert.equal(typeof village, 'string');
+  const result = inspectLegacyRuntimeStorage(memoryStorage({ 'jianghu-q-save-v1': village }));
+  assert.equal(result.records[0].present, true);
+  assert.equal(result.records[0].valid, true);
+  assert.equal(result.safeToMigrate, true);
 });
 
 test('malformed legacy records are reported and never repaired', () => {
