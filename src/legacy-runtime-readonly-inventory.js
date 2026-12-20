@@ -82,10 +82,10 @@ export function inspectLegacyRuntimeStorage(storage) {
   const coverageComplete = records.every(item => item.readable);
   const validRecordCount = records.filter(item => item.present && item.valid).length;
   const allPresentRecordsValid = records.every(item => !item.present || item.valid);
-  // Empty storage proves only that reads succeeded. It is not evidence that a
-  // player save exists, that all recovery paths were exercised, or that migration is safe.
-  const migrationReady = coverageComplete && validRecordCount > 0 &&
-    allPresentRecordsValid && bambooPaired && multiPaired;
+  // A valid village checkpoint is the required recovery anchor. Optional region
+  // or combat records alone cannot establish a complete player save.
+  const migrationReady = coverageComplete && village.present && village.valid &&
+    validRecordCount > 0 && allPresentRecordsValid && bambooPaired && multiPaired;
 
   return Object.freeze({
     schemaVersion: 1,
@@ -95,7 +95,7 @@ export function inspectLegacyRuntimeStorage(storage) {
     coverageComplete,
     validRecordCount,
     migrationReady,
-    // Backward-compatible alias; readiness now requires at least one valid save.
+    // Backward-compatible alias; readiness requires a valid village save anchor.
     safeToMigrate: migrationReady
   });
 }
