@@ -335,17 +335,23 @@ def main():
             )
             bamboo_page.once('dialog', lambda dialog: dialog.accept())
             bamboo_page.locator('#load').click()
-            # Reject entry when localStorage silently discards the region checkpoint.
-            bamboo_page.evaluate("""
+            # Install the wrapper before app startup so resolveBrowserStorage captures it.
+            # Arm the one-shot failure only after seeding the village checkpoint.
+            bamboo_context.add_init_script("""
                 () => {
                     const original = Storage.prototype.setItem;
-                    window.__restoreBambooSet = () => { Storage.prototype.setItem = original; };
+                    window.__dropNextBambooSessionWrite = false;
                     Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key, value);
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__dropNextBambooSessionWrite) {
+                            window.__dropNextBambooSessionWrite = false;
+                            return;
+                        }
+                        return Reflect.apply(original, this, [key, value]);
                     };
                 }
             """)
+            bamboo_page.evaluate("window.__dropNextBambooSessionWrite = true")
             bamboo_page.locator('#interact').click()
             assert '山径位置保存失败' in bamboo_page.locator('#toast').inner_text()
             assert '竹风山径' not in bamboo_page.locator('#quest-desc').inner_text()
