@@ -327,10 +327,15 @@ def main():
             # Storage method references once, so later prototype patches are ineffective.
             bamboo_context.add_init_script("""
                 (() => {
-                    const original = Storage.prototype.setItem;
+                    const originalSet = Storage.prototype.setItem;
+                    const originalRemove = Storage.prototype.removeItem;
                     window.__bambooSetFailureMode = 'pass';
+                    window.__bambooRemoveFailure = false;
                     window.__setBambooSetFailureMode = mode => {
                         window.__bambooSetFailureMode = mode;
+                    };
+                    window.__setBambooRemoveFailure = enabled => {
+                        window.__bambooRemoveFailure = Boolean(enabled);
                     };
                     Storage.prototype.setItem = function(key, value) {
                         if (key === 'newjingyong2:bamboo-session:v1' &&
@@ -340,7 +345,12 @@ def main():
                         }
                         if (key === 'newjingyong2:bamboo-session:v1' &&
                             window.__bambooSetFailureMode === 'block') return;
-                        return Reflect.apply(original, this, [key, value]);
+                        return Reflect.apply(originalSet, this, [key, value]);
+                    };
+                    Storage.prototype.removeItem = function(key) {
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__bambooRemoveFailure) return;
+                        return Reflect.apply(originalRemove, this, [key]);
                     };
                 })();
             """)
@@ -422,16 +432,7 @@ def main():
             for _ in range(6):
                 bamboo_page.keyboard.press('ArrowRight')
             # A silent storage deletion failure must not exit the live region.
-            bamboo_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.removeItem;
-                    window.__restoreExitRemove = () => { Storage.prototype.removeItem = original; };
-                    Storage.prototype.removeItem = function(key) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key);
-                    };
-                }
-            """)
+            bamboo_page.evaluate("window.__setBambooRemoveFailure(true)")
             before_failed_exit = bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             )
@@ -442,7 +443,7 @@ def main():
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) == before_failed_exit
-            bamboo_page.evaluate("window.__restoreExitRemove()")
+            bamboo_page.evaluate("window.__setBambooRemoveFailure(false)")
             bamboo_page.keyboard.press('e')
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
