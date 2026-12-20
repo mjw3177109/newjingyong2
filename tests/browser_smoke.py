@@ -97,7 +97,7 @@ def main():
             # Install the silent-drop fault before the game module resolves and
             # captures Storage.prototype.setItem into its guarded facade.
             no_save_page.add_init_script("""
-                () => {
+                (() => {
                     const original = Storage.prototype.setItem;
                     window.__restoreEntrySet = () => {
                         Storage.prototype.setItem = original;
@@ -106,7 +106,7 @@ def main():
                         if (key === 'newjingyong2:bamboo-entry:v1') return;
                         return original.call(this, key, value);
                     };
-                }
+                })();
             """)
             no_save_page.goto(url, wait_until='networkidle')
             unsaved_gate = json.loads(json.dumps(upgraded))
