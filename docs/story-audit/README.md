@@ -172,3 +172,8 @@
 - SWF Inventory Job 成功执行 IF 6607 结构探针、Push 操作数类型、前驱结构、偏移一致性及脱敏证据上传；FFDec Java 8 Job 对原始 `jin.swf` 执行私有临时导出并成功。上述只证明该提交上的测试与审计工具执行成功，不代表条件栈来源、真假分支效果或剧情语义已核实。
 - PR #72 仍为 Open / Draft，目标分支为 `fix/bamboo-quarantine-startup-gate-v1`，head 为 `fix/integrate-storage-getter-guards-into-canvas-v1`；尚未合并。该 CI 运行对应提交 `7baece5`，不得外推为之后新提交或整个 main 的验收。
 - 本次审计表没有新增任何原作事件：`verified_story_events=0`、`ready_for_html5_mapping=0` 继续保持。原创试玩流程和浏览器测试不计入原作剧情复刻。
+
+
+## 最新工程检查点
+
+- [2026-12-19 16:21 PST 工程与来源审计检查点](REVIEW_CHECKPOINT_20261219.md)：记录 main / PR / 分支检查、PR #73 四项 CI 验收、原始 jin.swf 文件存在性及 IF 6607 仍未核实的语义边界。该记录不增加原作已核实事件数量。
