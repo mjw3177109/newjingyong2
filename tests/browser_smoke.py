@@ -94,6 +94,20 @@ def main():
             no_save_context = browser.new_context()
             no_save_page = no_save_context.new_page()
             no_save_page.on('pageerror', lambda error: errors.append(str(error)))
+            # Install the silent-drop fault before the game module resolves and
+            # captures Storage.prototype.setItem into its guarded facade.
+            no_save_page.add_init_script("""
+                () => {
+                    const original = Storage.prototype.setItem;
+                    window.__restoreEntrySet = () => {
+                        Storage.prototype.setItem = original;
+                    };
+                    Storage.prototype.setItem = function(key, value) {
+                        if (key === 'newjingyong2:bamboo-entry:v1') return;
+                        return original.call(this, key, value);
+                    };
+                }
+            """)
             no_save_page.goto(url, wait_until='networkidle')
             unsaved_gate = json.loads(json.dumps(upgraded))
             unsaved_gate['game']['player']['x'] = 24
@@ -112,18 +126,6 @@ def main():
             )
             # A silently dropped entry snapshot must block travel, even if
             # the independent bamboo-session storage would otherwise succeed.
-            no_save_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.setItem;
-                    window.__restoreEntrySet = () => {
-                        Storage.prototype.setItem = original;
-                    };
-                    Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-entry:v1') return;
-                        return original.call(this, key, value);
-                    };
-                }
-            """)
             no_save_page.locator('#interact').click()
             assert '村庄入口快照保存失败' in no_save_page.locator('#toast').inner_text()
             assert '竹风山径' not in no_save_page.locator('#quest-desc').inner_text()
