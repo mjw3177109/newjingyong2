@@ -94,6 +94,24 @@ def main():
             no_save_context = browser.new_context()
             no_save_page = no_save_context.new_page()
             no_save_page.on('pageerror', lambda error: errors.append(str(error)))
+            # Install the silent-drop fault before the game module resolves and
+            # captures Storage.prototype.setItem into its guarded facade.
+            no_save_page.add_init_script("""
+                (() => {
+                    const original = Storage.prototype.setItem;
+                    let dropNextEntrySnapshot = true;
+                    Storage.prototype.setItem = function(key, value) {
+                        // Drop exactly the first entry checkpoint write. The facade
+                        // captures this wrapper at startup, so restoring the prototype
+                        // later would not restore the already-captured method reference.
+                        if (key === 'newjingyong2:bamboo-entry:v1' && dropNextEntrySnapshot) {
+                            dropNextEntrySnapshot = false;
+                            return;
+                        }
+                        return original.call(this, key, value);
+                    };
+                })();
+            """)
             no_save_page.goto(url, wait_until='networkidle')
             unsaved_gate = json.loads(json.dumps(upgraded))
             unsaved_gate['game']['player']['x'] = 24
@@ -112,21 +130,15 @@ def main():
             )
             # A silently dropped entry snapshot must block travel, even if
             # the independent bamboo-session storage would otherwise succeed.
-            no_save_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.setItem;
-                    window.__restoreEntrySet = () => {
-                        Storage.prototype.setItem = original;
-                    };
-                    Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-entry:v1') return;
-                        return original.call(this, key, value);
-                    };
-                }
-            """)
             no_save_page.locator('#interact').click()
-            assert '村庄入口快照保存失败' in no_save_page.locator('#toast').inner_text()
-            assert '竹风山径' not in no_save_page.locator('#quest-desc').inner_text()
+            entry_failure_toast = no_save_page.locator('#toast').inner_text()
+            assert '村庄入口快照保存失败' in entry_failure_toast, (
+                f'expected entry-snapshot rejection, got toast={entry_failure_toast!r}, '
+                f'player={no_save_page.locator("#quest-desc").inner_text()!r}'
+            )
+            assert no_save_page.locator('.scene-name').inner_text() == '青竹村', (
+                'rejected entry must leave the active scene in the village'
+            )
             assert no_save_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) is None
@@ -136,9 +148,10 @@ def main():
             assert no_save_page.evaluate(
                 "localStorage.getItem('jianghu-q-save-v1')"
             ) is None
-            no_save_page.evaluate("window.__restoreEntrySet()")
             no_save_page.locator('#interact').click()
-            assert '竹风山径' in no_save_page.locator('#quest-desc').inner_text()
+            assert no_save_page.locator('.scene-name').inner_text() == '竹风山径', (
+                'successful entry must switch the active scene to the bamboo pass'
+            )
             assert no_save_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-entry:v1')"
             ) is not None
@@ -146,7 +159,9 @@ def main():
                 "localStorage.getItem('jianghu-q-save-v1')"
             ) is None
             no_save_page.reload(wait_until='networkidle')
-            assert '竹风山径' in no_save_page.locator('#quest-desc').inner_text()
+            assert no_save_page.locator('.scene-name').inner_text() == '竹风山径', (
+                'successful entry must switch the active scene to the bamboo pass'
+            )
             for _ in range(9):
                 no_save_page.keyboard.press('ArrowRight')
             no_save_page.keyboard.press('e')
@@ -161,20 +176,23 @@ def main():
             # A Storage adapter may silently ignore removal of the manual save.
             # Reset must not discard the live run while the old save remains.
             reset_context = browser.new_context()
+            reset_context.add_init_script("""
+                (() => {
+                    const original = Storage.prototype.removeItem;
+                    let failOnce = true;
+                    Storage.prototype.removeItem = function(key) {
+                        if (key === 'jianghu-q-save-v1' && failOnce) {
+                            failOnce = false;
+                            return;
+                        }
+                        return original.call(this, key);
+                    };
+                })();
+            """)
             reset_page = reset_context.new_page()
             reset_page.goto(url, wait_until='networkidle')
             reset_page.locator('#save').click()
             reset_page.keyboard.press('ArrowRight')
-            reset_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.removeItem;
-                    window.__restoreResetRemove = () => { Storage.prototype.removeItem = original; };
-                    Storage.prototype.removeItem = function(key) {
-                        if (key === 'jianghu-q-save-v1') return;
-                        return original.call(this, key);
-                    };
-                }
-            """)
             reset_page.once('dialog', lambda dialog: dialog.accept())
             reset_page.locator('#new-game').click()
             assert '本机存档未能清除' in reset_page.locator('#toast').inner_text()
@@ -185,7 +203,6 @@ def main():
             assert reset_page.evaluate(
                 "JSON.parse(localStorage.getItem('jianghu-q-save-v1')).game.player.x"
             ) == 6, 'failed reset discarded live progress'
-            reset_page.evaluate("window.__restoreResetRemove()")
             reset_page.once('dialog', lambda dialog: dialog.accept())
             reset_page.locator('#new-game').click()
             assert reset_page.evaluate(
@@ -220,16 +237,29 @@ def main():
             )
             # A route click must not advance live or persisted position when
             # the browser silently discards the bamboo session write.
-            route_page.evaluate("""
-                () => {
+            # The game captures Storage method references during startup.
+            # Install the one-shot fault before reloading so the facade captures it.
+            route_page.add_init_script("""
+                (() => {
+                    // add_init_script runs on every reload. Keep this fault injection
+                    // scoped to the first page load so the later recovery reload is clean.
+                    const marker = '__newjingyong2_route_write_fault_installed__';
+                    if (sessionStorage.getItem(marker) === '1') return;
+                    sessionStorage.setItem(marker, '1');
                     const original = Storage.prototype.setItem;
+                    let dropNextSessionWrite = true;
                     window.__restoreRouteSet = () => { Storage.prototype.setItem = original; };
                     Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
+                        if (key === 'newjingyong2:bamboo-session:v1' && dropNextSessionWrite) {
+                            dropNextSessionWrite = false;
+                            Storage.prototype.setItem = original;
+                            return;
+                        }
                         return original.call(this, key, value);
                     };
-                }
+                })();
             """)
+            route_page.reload(wait_until='networkidle')
             route_page.locator('#step-route').click()
             assert '山径位置保存失败' in route_page.locator('#toast').inner_text()
             assert route_page.evaluate(
@@ -293,6 +323,37 @@ def main():
             # Exercise the independent bamboo scene in real Chromium, not merely
             # its source-level wiring. This is original demo content, not SWF fidelity.
             bamboo_context = browser.new_context()
+            # Install one stable wrapper before application startup. The app captures
+            # Storage method references once, so later prototype patches are ineffective.
+            bamboo_context.add_init_script("""
+                (() => {
+                    const originalSet = Storage.prototype.setItem;
+                    const originalRemove = Storage.prototype.removeItem;
+                    window.__bambooSetFailureMode = 'pass';
+                    window.__bambooRemoveFailure = false;
+                    window.__setBambooSetFailureMode = mode => {
+                        window.__bambooSetFailureMode = mode;
+                    };
+                    window.__setBambooRemoveFailure = enabled => {
+                        window.__bambooRemoveFailure = Boolean(enabled);
+                    };
+                    Storage.prototype.setItem = function(key, value) {
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__bambooSetFailureMode === 'drop-next') {
+                            window.__bambooSetFailureMode = 'pass';
+                            return;
+                        }
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__bambooSetFailureMode === 'block') return;
+                        return Reflect.apply(originalSet, this, [key, value]);
+                    };
+                    Storage.prototype.removeItem = function(key) {
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__bambooRemoveFailure) return;
+                        return Reflect.apply(originalRemove, this, [key]);
+                    };
+                })();
+            """)
             bamboo_page = bamboo_context.new_page()
             bamboo_page.on('pageerror', lambda error: errors.append(str(error)))
             bamboo_page.goto(url, wait_until='networkidle')
@@ -305,17 +366,8 @@ def main():
             )
             bamboo_page.once('dialog', lambda dialog: dialog.accept())
             bamboo_page.locator('#load').click()
-            # Reject entry when localStorage silently discards the region checkpoint.
-            bamboo_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.setItem;
-                    window.__restoreBambooSet = () => { Storage.prototype.setItem = original; };
-                    Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key, value);
-                    };
-                }
-            """)
+            # Arm the wrapper already captured by resolveBrowserStorage at startup.
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('drop-next')")
             bamboo_page.locator('#interact').click()
             assert '山径位置保存失败' in bamboo_page.locator('#toast').inner_text()
             assert '竹风山径' not in bamboo_page.locator('#quest-desc').inner_text()
@@ -327,26 +379,17 @@ def main():
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-entry:v1')"
             ) is None, 'failed region entry left an orphan village snapshot'
-            bamboo_page.evaluate("window.__restoreBambooSet()")
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('pass')")
             bamboo_page.locator('#interact').click()
             assert '竹风山径' in bamboo_page.locator('#quest-desc').inner_text()
             # Failed movement writes must preserve the previous persisted position.
-            bamboo_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.setItem;
-                    window.__restoreBambooSet = () => { Storage.prototype.setItem = original; };
-                    Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key, value);
-                    };
-                }
-            """)
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('block')")
             bamboo_page.keyboard.press('ArrowRight')
             assert '山径位置保存失败' in bamboo_page.locator('#toast').inner_text()
             assert bamboo_page.evaluate(
                 "JSON.parse(localStorage.getItem('newjingyong2:bamboo-session:v1')).position"
             ) == {'x': 1, 'y': 4}
-            bamboo_page.evaluate("window.__restoreBambooSet()")
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('pass')")
             assert bamboo_page.locator('#save').is_disabled()
             assert bamboo_page.locator('#export-save').is_disabled()
             for _ in range(2):
@@ -389,16 +432,7 @@ def main():
             for _ in range(6):
                 bamboo_page.keyboard.press('ArrowRight')
             # A silent storage deletion failure must not exit the live region.
-            bamboo_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.removeItem;
-                    window.__restoreExitRemove = () => { Storage.prototype.removeItem = original; };
-                    Storage.prototype.removeItem = function(key) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key);
-                    };
-                }
-            """)
+            bamboo_page.evaluate("window.__setBambooRemoveFailure(true)")
             before_failed_exit = bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             )
@@ -409,7 +443,7 @@ def main():
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) == before_failed_exit
-            bamboo_page.evaluate("window.__restoreExitRemove()")
+            bamboo_page.evaluate("window.__setBambooRemoveFailure(false)")
             bamboo_page.keyboard.press('e')
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
@@ -453,16 +487,9 @@ def main():
             assert '竹风山径' in bamboo_page.locator('#quest-desc').inner_text()
             # A storage adapter that silently ignores region deletion must not
             # reset the live game or discard its village save.
-            bamboo_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.removeItem;
-                    window.__restoreRegionRemove = () => { Storage.prototype.removeItem = original; };
-                    Storage.prototype.removeItem = function(key) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key);
-                    };
-                }
-            """)
+            # Toggle the init-time wrapper captured by resolveBrowserStorage.
+            # Replacing Storage.prototype after startup cannot affect the captured facade.
+            bamboo_page.evaluate("window.__setBambooRemoveFailure(true)")
             village_before_failed_reset = bamboo_page.evaluate(
                 "localStorage.getItem('jianghu-q-save-v1')"
             )
@@ -498,7 +525,7 @@ def main():
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) == before_cancel
-            bamboo_page.evaluate("window.__restoreRegionRemove()")
+            bamboo_page.evaluate("window.__setBambooRemoveFailure(false)")
             bamboo_page.once('dialog', lambda dialog: dialog.accept())
             bamboo_page.locator('#new-game').click()
             assert bamboo_page.evaluate(
