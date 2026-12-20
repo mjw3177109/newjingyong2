@@ -241,12 +241,18 @@ def main():
             # Install the one-shot fault before reloading so the facade captures it.
             route_page.add_init_script("""
                 (() => {
+                    // add_init_script runs on every reload. Keep this fault injection
+                    // scoped to the first page load so the later recovery reload is clean.
+                    const marker = '__newjingyong2_route_write_fault_installed__';
+                    if (sessionStorage.getItem(marker) === '1') return;
+                    sessionStorage.setItem(marker, '1');
                     const original = Storage.prototype.setItem;
                     let dropNextSessionWrite = true;
                     window.__restoreRouteSet = () => { Storage.prototype.setItem = original; };
                     Storage.prototype.setItem = function(key, value) {
                         if (key === 'newjingyong2:bamboo-session:v1' && dropNextSessionWrite) {
                             dropNextSessionWrite = false;
+                            Storage.prototype.setItem = original;
                             return;
                         }
                         return original.call(this, key, value);
