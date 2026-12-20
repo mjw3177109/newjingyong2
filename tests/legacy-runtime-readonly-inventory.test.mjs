@@ -1,6 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { inspectLegacyRuntimeStorage } from '../src/legacy-runtime-readonly-inventory.js';
+import { inspectLegacyRuntimeStorage, LEGACY_VILLAGE_STORAGE_KEY } from '../src/legacy-runtime-readonly-inventory.js';
+import { initialState } from '../src/engine.js';
+import { createDemoTechniqueProgression } from '../src/demo-technique-progression.js';
+import { encodeDemoProgressCheckpoint } from '../src/demo-progress-checkpoint.js';
 
 function memoryStorage(initial = {}) {
   const values = new Map(Object.entries(initial));
@@ -24,6 +27,23 @@ test('empty legacy storage is readable but is not migration-ready', () => {
   assert.equal(result.validRecordCount, 0);
   assert.equal(result.migrationReady, false);
   assert.equal(result.safeToMigrate, false);
+  assert.equal(storage.mutationCount(), 0);
+});
+
+test('a valid village checkpoint is the required migration anchor', () => {
+  const villageSave = encodeDemoProgressCheckpoint(
+    initialState(),
+    {},
+    createDemoTechniqueProgression()
+  );
+  assert.equal(typeof villageSave, 'string');
+  const storage = memoryStorage({ [LEGACY_VILLAGE_STORAGE_KEY]: villageSave });
+  const result = inspectLegacyRuntimeStorage(storage);
+  assert.equal(result.records[0].present, true);
+  assert.equal(result.records[0].valid, true);
+  assert.equal(result.validRecordCount, 1);
+  assert.equal(result.migrationReady, true);
+  assert.equal(result.safeToMigrate, true);
   assert.equal(storage.mutationCount(), 0);
 });
 
