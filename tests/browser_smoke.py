@@ -146,7 +146,9 @@ def main():
             ) is None
             no_save_page.evaluate("window.__restoreEntrySet()")
             no_save_page.locator('#interact').click()
-            assert no_save_page.locator('.scene-name').inner_text() == '竹风山径', (\n                'successful entry must switch the active scene to the bamboo pass'\n            )
+            assert no_save_page.locator('.scene-name').inner_text() == '竹风山径', (
+                'successful entry must switch the active scene to the bamboo pass'
+            )
             assert no_save_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-entry:v1')"
             ) is not None
