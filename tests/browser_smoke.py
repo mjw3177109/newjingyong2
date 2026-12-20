@@ -132,7 +132,9 @@ def main():
                 f'expected entry-snapshot rejection, got toast={entry_failure_toast!r}, '
                 f'player={no_save_page.locator("#quest-desc").inner_text()!r}'
             )
-            assert '竹风山径' not in no_save_page.locator('#quest-desc').inner_text()
+            assert no_save_page.locator('.scene-name').inner_text() == '青竹村', (
+                'rejected entry must leave the active scene in the village'
+            )
             assert no_save_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) is None
@@ -152,7 +154,9 @@ def main():
                 "localStorage.getItem('jianghu-q-save-v1')"
             ) is None
             no_save_page.reload(wait_until='networkidle')
-            assert '竹风山径' in no_save_page.locator('#quest-desc').inner_text()
+            assert no_save_page.locator('.scene-name').inner_text() == '竹风山径', (
+                'successful entry must switch the active scene to the bamboo pass'
+            )
             for _ in range(9):
                 no_save_page.keyboard.press('ArrowRight')
             no_save_page.keyboard.press('e')
