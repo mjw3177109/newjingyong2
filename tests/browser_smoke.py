@@ -176,20 +176,23 @@ def main():
             # A Storage adapter may silently ignore removal of the manual save.
             # Reset must not discard the live run while the old save remains.
             reset_context = browser.new_context()
+            reset_context.add_init_script("""
+                (() => {
+                    const original = Storage.prototype.removeItem;
+                    let failOnce = true;
+                    Storage.prototype.removeItem = function(key) {
+                        if (key === 'jianghu-q-save-v1' && failOnce) {
+                            failOnce = false;
+                            return;
+                        }
+                        return original.call(this, key);
+                    };
+                })();
+            """)
             reset_page = reset_context.new_page()
             reset_page.goto(url, wait_until='networkidle')
             reset_page.locator('#save').click()
             reset_page.keyboard.press('ArrowRight')
-            reset_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.removeItem;
-                    window.__restoreResetRemove = () => { Storage.prototype.removeItem = original; };
-                    Storage.prototype.removeItem = function(key) {
-                        if (key === 'jianghu-q-save-v1') return;
-                        return original.call(this, key);
-                    };
-                }
-            """)
             reset_page.once('dialog', lambda dialog: dialog.accept())
             reset_page.locator('#new-game').click()
             assert '本机存档未能清除' in reset_page.locator('#toast').inner_text()
@@ -200,7 +203,6 @@ def main():
             assert reset_page.evaluate(
                 "JSON.parse(localStorage.getItem('jianghu-q-save-v1')).game.player.x"
             ) == 6, 'failed reset discarded live progress'
-            reset_page.evaluate("window.__restoreResetRemove()")
             reset_page.once('dialog', lambda dialog: dialog.accept())
             reset_page.locator('#new-game').click()
             assert reset_page.evaluate(
