@@ -323,6 +323,27 @@ def main():
             # Exercise the independent bamboo scene in real Chromium, not merely
             # its source-level wiring. This is original demo content, not SWF fidelity.
             bamboo_context = browser.new_context()
+            # Install one stable wrapper before application startup. The app captures
+            # Storage method references once, so later prototype patches are ineffective.
+            bamboo_context.add_init_script("""
+                (() => {
+                    const original = Storage.prototype.setItem;
+                    window.__bambooSetFailureMode = 'pass';
+                    window.__setBambooSetFailureMode = mode => {
+                        window.__bambooSetFailureMode = mode;
+                    };
+                    Storage.prototype.setItem = function(key, value) {
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__bambooSetFailureMode === 'drop-next') {
+                            window.__bambooSetFailureMode = 'pass';
+                            return;
+                        }
+                        if (key === 'newjingyong2:bamboo-session:v1' &&
+                            window.__bambooSetFailureMode === 'block') return;
+                        return Reflect.apply(original, this, [key, value]);
+                    };
+                })();
+            """)
             bamboo_page = bamboo_context.new_page()
             bamboo_page.on('pageerror', lambda error: errors.append(str(error)))
             bamboo_page.goto(url, wait_until='networkidle')
@@ -335,23 +356,8 @@ def main():
             )
             bamboo_page.once('dialog', lambda dialog: dialog.accept())
             bamboo_page.locator('#load').click()
-            # Install the wrapper before app startup so resolveBrowserStorage captures it.
-            # Arm the one-shot failure only after seeding the village checkpoint.
-            bamboo_context.add_init_script("""
-                () => {
-                    const original = Storage.prototype.setItem;
-                    window.__dropNextBambooSessionWrite = false;
-                    Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1' &&
-                            window.__dropNextBambooSessionWrite) {
-                            window.__dropNextBambooSessionWrite = false;
-                            return;
-                        }
-                        return Reflect.apply(original, this, [key, value]);
-                    };
-                }
-            """)
-            bamboo_page.evaluate("window.__dropNextBambooSessionWrite = true")
+            # Arm the wrapper already captured by resolveBrowserStorage at startup.
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('drop-next')")
             bamboo_page.locator('#interact').click()
             assert '山径位置保存失败' in bamboo_page.locator('#toast').inner_text()
             assert '竹风山径' not in bamboo_page.locator('#quest-desc').inner_text()
@@ -363,26 +369,17 @@ def main():
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-entry:v1')"
             ) is None, 'failed region entry left an orphan village snapshot'
-            bamboo_page.evaluate("window.__restoreBambooSet()")
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('pass')")
             bamboo_page.locator('#interact').click()
             assert '竹风山径' in bamboo_page.locator('#quest-desc').inner_text()
             # Failed movement writes must preserve the previous persisted position.
-            bamboo_page.evaluate("""
-                () => {
-                    const original = Storage.prototype.setItem;
-                    window.__restoreBambooSet = () => { Storage.prototype.setItem = original; };
-                    Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key, value);
-                    };
-                }
-            """)
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('block')")
             bamboo_page.keyboard.press('ArrowRight')
             assert '山径位置保存失败' in bamboo_page.locator('#toast').inner_text()
             assert bamboo_page.evaluate(
                 "JSON.parse(localStorage.getItem('newjingyong2:bamboo-session:v1')).position"
             ) == {'x': 1, 'y': 4}
-            bamboo_page.evaluate("window.__restoreBambooSet()")
+            bamboo_page.evaluate("window.__setBambooSetFailureMode('pass')")
             assert bamboo_page.locator('#save').is_disabled()
             assert bamboo_page.locator('#export-save').is_disabled()
             for _ in range(2):
