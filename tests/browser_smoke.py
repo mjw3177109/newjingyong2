@@ -99,11 +99,15 @@ def main():
             no_save_page.add_init_script("""
                 (() => {
                     const original = Storage.prototype.setItem;
-                    window.__restoreEntrySet = () => {
-                        Storage.prototype.setItem = original;
-                    };
+                    let dropNextEntrySnapshot = true;
                     Storage.prototype.setItem = function(key, value) {
-                        if (key === 'newjingyong2:bamboo-entry:v1') return;
+                        // Drop exactly the first entry checkpoint write. The facade
+                        // captures this wrapper at startup, so restoring the prototype
+                        // later would not restore the already-captured method reference.
+                        if (key === 'newjingyong2:bamboo-entry:v1' && dropNextEntrySnapshot) {
+                            dropNextEntrySnapshot = false;
+                            return;
+                        }
                         return original.call(this, key, value);
                     };
                 })();
@@ -144,7 +148,6 @@ def main():
             assert no_save_page.evaluate(
                 "localStorage.getItem('jianghu-q-save-v1')"
             ) is None
-            no_save_page.evaluate("window.__restoreEntrySet()")
             no_save_page.locator('#interact').click()
             assert no_save_page.locator('.scene-name').inner_text() == '竹风山径', (
                 'successful entry must switch the active scene to the bamboo pass'
