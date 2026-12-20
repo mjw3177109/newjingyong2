@@ -1,5 +1,5 @@
 // Read-only inventory of the original HTML5 demo's legacy recovery records.
-// This adapter reports validity/pairing only; it never repairs, deletes, or writes storage.
+ // This adapter reports validity/pairing only; it never repairs, deletes, or writes storage.
 import { decodeCheckpoint } from './browser-checkpoint.js';
 import { decodeDemoProgressCheckpoint } from './demo-progress-checkpoint.js';
 import { decodeBambooSession } from './bamboo-session-codec.js';
@@ -13,7 +13,7 @@ export const LEGACY_VILLAGE_STORAGE_KEY = 'jianghu-q-save-v1';
 
 function readRaw(storage, key) {
   try {
-    const raw = storage?.getItem?.(key);
+    const raw = storage.getItem(key);
     return { readable: true, raw: typeof raw === 'string' ? raw : null };
   } catch {
     return { readable: false, raw: null };
@@ -36,25 +36,38 @@ function record(storage, key, validate) {
   });
 }
 
-export function inspectLegacyRuntimeStorage(storage) {
-  if (!storage || typeof storage.getItem !== 'function') {
-    return Object.freeze({
-      schemaVersion: 1,
-      available: false,
-      records: Object.freeze([]),
-      pairing: Object.freeze({ bamboo: false, multiEnemy: false }),
-      coverageComplete: false,
-      validRecordCount: 0,
-      migrationReady: false,
-      safeToMigrate: false
-    });
-  }
+function unavailableInventory() {
+  return Object.freeze({
+    schemaVersion: 1,
+    available: false,
+    records: Object.freeze([]),
+    pairing: Object.freeze({ bamboo: false, multiEnemy: false }),
+    coverageComplete: false,
+    validRecordCount: 0,
+    migrationReady: false,
+    safeToMigrate: false
+  });
+}
 
-  const village = record(storage, LEGACY_VILLAGE_STORAGE_KEY, raw =>
+export function inspectLegacyRuntimeStorage(storage) {
+  if (!storage) return unavailableInventory();
+
+  // Storage property access can itself throw in restricted browser contexts.
+  // Resolve getItem once under a guard and retain the original receiver.
+  let getItem;
+  try { getItem = storage.getItem; }
+  catch { return unavailableInventory(); }
+  if (typeof getItem !== 'function') return unavailableInventory();
+
+  const reader = Object.freeze({
+    getItem(key) { return Reflect.apply(getItem, storage, [key]); }
+  });
+
+  const village = record(reader, LEGACY_VILLAGE_STORAGE_KEY, raw =>
     Boolean(decodeDemoProgressCheckpoint(raw) || decodeCheckpoint(raw)));
-  const bambooEntry = record(storage, BAMBOO_ENTRY_STORAGE_KEY, raw => Boolean(decodeBambooEntry(raw)));
-  const bambooSession = record(storage, BAMBOO_SESSION_STORAGE_KEY, raw => Boolean(decodeBambooSession(raw)));
-  const multiRaw = readRaw(storage, MULTI_ENEMY_SESSION_KEY);
+  const bambooEntry = record(reader, BAMBOO_ENTRY_STORAGE_KEY, raw => Boolean(decodeBambooEntry(raw)));
+  const bambooSession = record(reader, BAMBOO_SESSION_STORAGE_KEY, raw => Boolean(decodeBambooSession(raw)));
+  const multiRaw = readRaw(reader, MULTI_ENEMY_SESSION_KEY);
   let multiLoaded = null;
   if (multiRaw.readable && multiRaw.raw !== null) {
     try { multiLoaded = loadMultiEnemySession({ getItem: key => key === MULTI_ENEMY_SESSION_KEY ? multiRaw.raw : null }); }
@@ -82,10 +95,10 @@ export function inspectLegacyRuntimeStorage(storage) {
   const coverageComplete = records.every(item => item.readable);
   const validRecordCount = records.filter(item => item.present && item.valid).length;
   const allPresentRecordsValid = records.every(item => !item.present || item.valid);
-  // Empty storage proves only that reads succeeded. It is not evidence that a
-  // player save exists, that all recovery paths were exercised, or that migration is safe.
-  const migrationReady = coverageComplete && validRecordCount > 0 &&
-    allPresentRecordsValid && bambooPaired && multiPaired;
+  // A valid village checkpoint is the required recovery anchor. Optional region
+  // or combat records alone cannot establish a complete player save.
+  const migrationReady = coverageComplete && village.present && village.valid &&
+    validRecordCount > 0 && allPresentRecordsValid && bambooPaired && multiPaired;
 
   return Object.freeze({
     schemaVersion: 1,
@@ -95,7 +108,7 @@ export function inspectLegacyRuntimeStorage(storage) {
     coverageComplete,
     validRecordCount,
     migrationReady,
-    // Backward-compatible alias; readiness now requires at least one valid save.
+    // Backward-compatible alias; readiness requires a valid village save anchor.
     safeToMigrate: migrationReady
   });
 }
