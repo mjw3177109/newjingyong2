@@ -127,7 +127,11 @@ def main():
             # A silently dropped entry snapshot must block travel, even if
             # the independent bamboo-session storage would otherwise succeed.
             no_save_page.locator('#interact').click()
-            assert '村庄入口快照保存失败' in no_save_page.locator('#toast').inner_text()
+            entry_failure_toast = no_save_page.locator('#toast').inner_text()
+            assert '村庄入口快照保存失败' in entry_failure_toast, (
+                f'expected entry-snapshot rejection, got toast={entry_failure_toast!r}, '
+                f'player={no_save_page.locator("#quest-desc").inner_text()!r}'
+            )
             assert '竹风山径' not in no_save_page.locator('#quest-desc').inner_text()
             assert no_save_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
