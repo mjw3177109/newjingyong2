@@ -2,13 +2,13 @@
 // This adapter reports validity/pairing only; it never repairs, deletes, or writes storage.
 import { decodeCheckpoint } from './browser-checkpoint.js';
 import { decodeDemoProgressCheckpoint } from './demo-progress-checkpoint.js';
-import { decodeBambooSession, BAMBOO_SESSION_STORAGE_KEY } from './bamboo-session-codec.js';
+import { decodeBambooSession } from './bamboo-session-codec.js';
+import { BAMBOO_SESSION_STORAGE_KEY } from './bamboo-session-storage.js';
 import { decodeBambooEntry } from './bamboo-entry-validation.js';
 import { MULTI_ENEMY_SESSION_KEY, loadMultiEnemySession } from './multi-enemy-session-storage.js';
 import { parseMultiEnemyCombatSave } from './multi-enemy-combat-save.js';
 
 export const BAMBOO_ENTRY_STORAGE_KEY = 'newjingyong2:bamboo-entry:v1';
-
 export const LEGACY_VILLAGE_STORAGE_KEY = 'jianghu-q-save-v1';
 
 function readRaw(storage, key) {
