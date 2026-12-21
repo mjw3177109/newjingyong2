@@ -57,3 +57,11 @@ test('manual bamboo save warns when runtime lock explicitly rejects installation
   assert.match(messages[0],/锁定操作未能安装/);
   assert.doesNotMatch(messages[0],/游戏操作已锁定/);
 });
+
+test('manual bamboo save preserves transaction outcome when the UI notifier throws', () => {
+  const throwingNotifier = () => { throw new Error('detached UI'); };
+  assert.equal(saveBambooManualProgress(session, () => ({status:'saved'}), () => true, throwingNotifier), true);
+  assert.equal(saveBambooManualProgress(session, () => ({status:'rolled_back'}), () => true, throwingNotifier), false);
+  assert.equal(saveBambooManualProgress(session, () => ({status:'rollback_failed'}), () => true, throwingNotifier), false);
+  assert.equal(saveBambooManualProgress(session, () => ({status:'invalid_payload'}), () => true, throwingNotifier), false);
+});
