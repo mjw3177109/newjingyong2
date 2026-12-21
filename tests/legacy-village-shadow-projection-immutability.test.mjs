@@ -60,3 +60,49 @@ test('shadow projection rejects accessor-backed legacy state without leaking get
     techniqueProgression:{learned:[]}
   }),null);
 });
+
+test('shadow projection accepts deeply frozen legacy snapshots without mutation',()=>{
+  const world=createRegionWorld([BAMBOO_PASS],[]);
+  const state=initialState();
+  state.player.x=3;state.player.y=2;
+  state.inventory=['清心草'];
+  state.quest='active';
+  const eventHistory={introSeen:true,nested:{counter:4}};
+  const techniqueProgression={learned:['bamboo_thrust'],mastery:{bamboo_thrust:2}};
+  const regionStates={'bamboo-pass':{
+    npcs:{guide:{spoken:true}},
+    pickups:{herb:{taken:true}}
+  }};
+  const before={
+    state:structuredClone(state),
+    eventHistory:structuredClone(eventHistory),
+    techniqueProgression:structuredClone(techniqueProgression),
+    regionStates:structuredClone(regionStates)
+  };
+  const freezeDeep=value=>{
+    if(value && typeof value==='object' && !Object.isFrozen(value)){
+      Object.values(value).forEach(freezeDeep);
+      Object.freeze(value);
+    }
+    return value;
+  };
+  freezeDeep(state);
+  freezeDeep(eventHistory);
+  freezeDeep(techniqueProgression);
+  freezeDeep(regionStates);
+
+  const projected=projectLegacyVillageState({
+    world,regionId:'bamboo-pass',state,eventHistory,
+    techniqueProgression,regionStates
+  });
+  assert.ok(projected);
+  projected.player.hp=1;
+  projected.inventory.push('投影侧测试物品');
+  projected.flags.eventHistory.nested.counter=100;
+  projected.regionStates['bamboo-pass'].npcs.guide.spoken=false;
+
+  assert.deepEqual(state,before.state);
+  assert.deepEqual(eventHistory,before.eventHistory);
+  assert.deepEqual(techniqueProgression,before.techniqueProgression);
+  assert.deepEqual(regionStates,before.regionStates);
+});
