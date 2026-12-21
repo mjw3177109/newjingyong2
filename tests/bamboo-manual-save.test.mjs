@@ -19,7 +19,7 @@ test('manual bamboo save keeps the old recovery pair when the transaction rolls 
 
 test('manual bamboo save locks gameplay when transaction rollback cannot restore storage', () => {
   const messages=[]; let locked=false;
-  const saved=saveBambooManualProgress(session,()=>({status:'rollback_failed'}),()=>{locked=true;},message=>messages.push(message));
+  const saved=saveBambooManualProgress(session,()=>({status:'rollback_failed'}),()=>{locked=true;return true;},message=>messages.push(message));
   assert.equal(saved,false); assert.equal(locked,true); assert.match(messages[0],/游戏操作已锁定/);
 });
 
@@ -40,6 +40,20 @@ test('manual bamboo save contains a throwing lock callback and warns that lock a
   );
   assert.equal(saved,false);
   assert.equal(messages.length,1);
-  assert.match(messages[0],/锁定操作也发生异常/);
+  assert.match(messages[0],/锁定操作未能安装/);
+  assert.doesNotMatch(messages[0],/游戏操作已锁定/);
+});
+
+test('manual bamboo save warns when runtime lock explicitly rejects installation', () => {
+  const messages=[];
+  const saved=saveBambooManualProgress(
+    session,
+    () => ({status:'rollback_failed'}),
+    () => false,
+    message => messages.push(message)
+  );
+  assert.equal(saved,false);
+  assert.equal(messages.length,1);
+  assert.match(messages[0],/锁定操作未能安装/);
   assert.doesNotMatch(messages[0],/游戏操作已锁定/);
 });
