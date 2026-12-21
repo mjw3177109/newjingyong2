@@ -29,3 +29,17 @@ test('manual bamboo save never claims success for invalid or thrown transactions
     assert.equal(saved,false); assert.match(messages[0],/未标记为已保存/);
   }
 });
+
+test('manual bamboo save contains a throwing lock callback and warns that lock application failed', () => {
+  const messages=[];
+  const saved=saveBambooManualProgress(
+    session,
+    () => ({status:'rollback_failed'}),
+    () => {throw new Error('document unavailable');},
+    message => messages.push(message)
+  );
+  assert.equal(saved,false);
+  assert.equal(messages.length,1);
+  assert.match(messages[0],/锁定操作也发生异常/);
+  assert.doesNotMatch(messages[0],/游戏操作已锁定/);
+});
