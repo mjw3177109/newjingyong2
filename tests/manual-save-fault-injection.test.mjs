@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {runInNewContext} from 'node:vm';
+import {saveBambooManualProgress} from '../src/bamboo-manual-save.js';
 
 // Execute the actual browser save function with an injected storage boundary.
 const source=readFileSync(new URL('../src/main.js',import.meta.url),'utf8');
@@ -20,7 +21,10 @@ function exercise(storage, raw='{"version":2}', session=null){
   TextEncoder,
   localStorage:storage,
   keyName:'test-checkpoint',
-  toast:message=>messages.push(message)
+  toast:message=>messages.push(message),
+  saveBambooManualProgress,
+  persistBambooRecoveryPair:()=>({status:'saved'}),
+  installBambooRecoveryRuntimeLock:()=>{}
  };
  runInNewContext(`${saveSource}\nsave();`,context,{timeout:1000});
  return messages;
@@ -57,10 +61,11 @@ test('manual save refuses invalid and oversized checkpoints without writing',()=
 });
 
 
-test('manual save refuses to overwrite village checkpoint while exploring bamboo pass',()=>{
+test('manual save delegates bamboo exploration to the verified recovery-pair transaction',()=>{
  let writes=0,reads=0;
  const storage={setItem:()=>{writes++},getItem:()=>{reads++;return null}};
- assert.deepEqual(exercise(storage,'{"version":2}',{region:'bamboo-pass'}),['请先返回青竹村再保存；山径探索暂不支持存档']);
+ assert.deepEqual(exercise(storage,'{"version":2}',{region:'bamboo-pass'}),['山径进度已保存（入口快照与当前位置均已校验）']);
+ // The in-region path must not write the village-only checkpoint key directly.
  assert.equal(writes,0);
  assert.equal(reads,0);
 });
