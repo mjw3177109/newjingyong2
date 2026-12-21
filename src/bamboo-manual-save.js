@@ -15,9 +15,11 @@ export function saveBambooManualProgress(session, persistPair, lockRuntime, noti
     return false;
   }
   if (result?.status === 'rollback_failed') {
-    try { lockRuntime(); } finally {
-      notify('山径存档恢复失败；游戏操作已锁定，请勿刷新或覆盖存档');
-    }
+    let lockApplied = true;
+    try { lockRuntime(); } catch { lockApplied = false; }
+    notify(lockApplied
+      ? '山径存档恢复失败；游戏操作已锁定，请勿刷新或覆盖存档'
+      : '山径存档恢复失败；锁定操作也发生异常，请勿刷新或覆盖存档');
     return false;
   }
   notify('山径存档预检或写入验证失败；当前进度未标记为已保存');
