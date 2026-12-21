@@ -35,6 +35,9 @@ test('shadow projection deeply detaches every persisted legacy input',()=>{
   projected.player.hp=1;
   projected.inventory.push('伪造物品');
   projected.flags.eventHistory.nested.counter=99;
+  projected.flags.gameFlags.herbTaken=true;
+  projected.flags.equipment.weapon='forged_weapon';
+  projected.flags.journal.push('伪造日志');
   projected.flags.techniqueProgression.mastery.bamboo_thrust=99;
   projected.regionStates['bamboo-pass'].npcs.guide.spoken=true;
   projected.regionStates['bamboo-pass'].pickups.herb.taken=true;
