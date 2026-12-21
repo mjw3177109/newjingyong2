@@ -20,6 +20,7 @@ function exercise(storage, raw='{"version":2}', session=null){
   MAX_SAVE_FILE_BYTES:65536,
   TextEncoder,
   localStorage:storage,
+  browserStorage:storage,
   keyName:'test-checkpoint',
   toast:message=>messages.push(message),
   saveBambooManualProgress,
