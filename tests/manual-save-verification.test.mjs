@@ -9,8 +9,8 @@ test('manual save verifies the stored bytes before showing success',()=>{
  const end=source.indexOf('function load(){',start);
  assert.ok(start>=0 && end>start);
  const body=source.slice(start,end);
- const write=body.indexOf('localStorage.setItem(keyName,raw)');
- const verify=body.indexOf('localStorage.getItem(keyName)!==raw');
+ const write=body.indexOf('browserStorage.setItem(keyName,raw)');
+ const verify=body.indexOf('browserStorage.getItem(keyName)!==raw');
  const success=body.indexOf("toast('进度已存入本机浏览器')");
  assert.ok(write>=0 && verify>write && success>verify);
  assert.match(body,/throw new Error\('checkpoint write not verified'\)/);
