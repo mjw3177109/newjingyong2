@@ -350,7 +350,7 @@ def main():
                 "JSON.parse(localStorage.getItem('newjingyong2:bamboo-session:v1')).position"
             ) == {'x': 1, 'y': 4}
             bamboo_page.evaluate("window.__restoreBambooSet()")
-            assert bamboo_page.locator('#save').is_disabled()
+            assert bamboo_page.locator('#save').is_enabled(), 'manual save must remain enabled in bamboo'
             assert bamboo_page.locator('#export-save').is_disabled()
             for _ in range(2):
                 bamboo_page.keyboard.press('ArrowRight')
@@ -359,7 +359,7 @@ def main():
             )
             assert stored_region['position'] == {'x': 3, 'y': 4}
             bamboo_page.reload(wait_until='networkidle')
-            assert bamboo_page.locator('#save').is_disabled(), 'region did not restore after refresh'
+            assert bamboo_page.locator('#save').is_enabled(), 'manual save was disabled after region restore'
             assert '竹风山径' in bamboo_page.locator('#quest-desc').inner_text()
             # Actual Chromium click-to-route: a distant tile advances exactly
             # one legal step, while an obstacle click never changes the save.
@@ -408,7 +408,7 @@ def main():
             bamboo_page.keyboard.press('e')
             assert '无法清除山径记录' in bamboo_page.locator('#toast').inner_text()
             assert '竹风山径' in bamboo_page.locator('#quest-desc').inner_text()
-            assert bamboo_page.locator('#save').is_disabled()
+            assert bamboo_page.locator('#save').is_enabled(), 'manual save must remain enabled when exit rollback preserves the bamboo session'
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) == before_failed_exit
