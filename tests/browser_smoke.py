@@ -197,8 +197,7 @@ def main():
             reset_context.close()
             # End-to-end exit route: button and G must share one-step movement,
             # survive a reload, and restore village navigation after E.
-            route_context = browser.new_context()
-            route_page = route_context.new_page()
+            route_context = browser.new_context()            route_page = route_context.new_page()
             route_page.on('pageerror', lambda error: errors.append(str(error)))
             route_page.goto(url, wait_until='networkidle')
             route_gate = json.loads(json.dumps(upgraded))
@@ -397,8 +396,7 @@ def main():
                     const original = Storage.prototype.removeItem;
                     window.__restoreExitRemove = () => { Storage.prototype.removeItem = original; };
                     Storage.prototype.removeItem = function(key) {
-                        if (key === 'newjingyong2:bamboo-session:v1') return;
-                        return original.call(this, key);
+                        if (key === 'newjingyong2:bamboo-session:v1') return;                        return original.call(this, key);
                     };
                 }
             """)
@@ -408,7 +406,7 @@ def main():
             bamboo_page.keyboard.press('e')
             assert '无法清除山径记录' in bamboo_page.locator('#toast').inner_text()
             assert '竹风山径' in bamboo_page.locator('#quest-desc').inner_text()
-            assert bamboo_page.locator('#save').is_disabled()
+            assert bamboo_page.locator('#save').is_enabled(), 'manual save must remain enabled when exit rollback preserves the bamboo session'
             assert bamboo_page.evaluate(
                 "localStorage.getItem('newjingyong2:bamboo-session:v1')"
             ) == before_failed_exit
@@ -597,8 +595,7 @@ def main():
             assert reloaded_acceptance['game']['quest'] == 'active'
             assert reloaded_acceptance['eventHistory'] == {'demo_quest_accepted': True}
             page.keyboard.press('Escape')  # dismiss dialogue without activating focused button
-            assert not page.locator('#dialog').is_visible()
-            walk_to_objective(page)
+            assert not page.locator('#dialog').is_visible()            walk_to_objective(page)
             page.locator('#interact').click()
             assert '清心草' in page.locator('#inventory').inner_text()
             page.locator('#interact').click()
@@ -797,8 +794,7 @@ def main():
             # Only original-demo controls are tested; this is not source-SWF fidelity.
             mobile = browser.new_context(
                 viewport={'width': 390, 'height': 844},
-                device_scale_factor=1,
-                is_mobile=True,
+                device_scale_factor=1,                is_mobile=True,
                 has_touch=True,
                 accept_downloads=True,
             )
