@@ -6,21 +6,23 @@ import {createRegionWorld} from '../src/region-world.js';
 import {projectLegacyVillageState} from '../src/legacy-village-shadow-projection.js';
 import {createLegacyWorldExtension,parseLegacyWorldExtension} from '../src/legacy-world-extension-sidecar.js';
 
-const world=createRegionWorld([BAMBOO_PASS],[]);
+const VILLAGE_REGION=Object.freeze({...BAMBOO_PASS,id:'demo-village',name:'云溪村',kind:'village'});
+const world=createRegionWorld([VILLAGE_REGION],[]);
+const bambooWorld=createRegionWorld([BAMBOO_PASS],[]);
 const fixture=()=>{
   const state=initialState();
   state.player.x=2; state.player.y=4;
   state.inventory=['清心草'];
   state.quest='active';
-  return {world,regionId:'bamboo-pass',state,eventHistory:{demoIntroSeen:true},
+  return {world,regionId:'demo-village',state,eventHistory:{demoIntroSeen:true},
     techniqueProgression:{learned:['demo-basic-strike']}};
 };
 
-test('shadow projection preserves idle village state without mutating legacy input',()=>{
+test('shadow projection accepts an explicitly classified idle village without mutating legacy input',()=>{
   const input=fixture(), before=structuredClone(input.state);
   const session=projectLegacyVillageState(input);
   assert.equal(session.schemaVersion,1);
-  assert.equal(session.activeRegionId,'bamboo-pass');
+  assert.equal(session.activeRegionId,'demo-village');
   assert.deepEqual(session.position,{x:2,y:4});
   assert.deepEqual(session.inventory,['清心草']);
   assert.deepEqual(session.flags.eventHistory,{demoIntroSeen:true});
@@ -28,7 +30,12 @@ test('shadow projection preserves idle village state without mutating legacy inp
   assert.deepEqual(input.state,before);
 });
 
-test('shadow projection fails closed for bamboo, combat and dialogue states',()=>{
+test('shadow projection rejects bamboo even when caller omits bambooSession',()=>{
+  const input=fixture();
+  assert.equal(projectLegacyVillageState({...input,world:bambooWorld,regionId:'bamboo-pass'}),null);
+});
+
+test('shadow projection fails closed for active bamboo, combat and dialogue states',()=>{
   const input=fixture();
   assert.equal(projectLegacyVillageState({...input,bambooSession:{position:{x:1,y:1}}}),null);
   assert.equal(projectLegacyVillageState({...input,multiEnemyEncounter:{enemies:[]}}),null);
