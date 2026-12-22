@@ -11,8 +11,21 @@ const freeze = value => {
   return value;
 };
 
+const ACTOR_KINDS = Object.freeze({
+  elder: 'npc',
+  merchant: 'npc',
+  herb: 'pickup',
+  bandit: 'enemy'
+});
+
 const actorRoster = Object.freeze(Object.entries(ACTORS).map(([id, actor]) =>
-  Object.freeze({id, x:actor.x, y:actor.y, label:actor.name, role:id})
+  Object.freeze({
+    id,
+    kind: ACTOR_KINDS[id] ?? 'unclassified',
+    x: actor.x,
+    y: actor.y,
+    label: actor.name
+  })
 ));
 
 export const DEMO_VILLAGE_REGION = freeze({
@@ -24,7 +37,7 @@ export const DEMO_VILLAGE_REGION = freeze({
   entry: {...VILLAGE_RETURN},
   exit: {...VILLAGE_GATE},
   blocks: [...BLOCKS].sort(),
-  // Region V1 has a single primary-NPC slot. Keep the complete demo actor
+  // Region V1 has a single primary-NPC slot. Keep the complete typed actor
   // roster separately so later multi-actor support can migrate without loss.
   npc: {
     id: 'village-elder',
