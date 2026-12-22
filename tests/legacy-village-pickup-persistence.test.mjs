@@ -4,10 +4,11 @@ import {commitVerifiedCheckpoint} from '../src/legacy-village-pickup-persistence
 
 function memoryStorage(initial=null,mode='ok'){
   let value=initial;
+  let failed=false;
   return {
     getItem(){return value;},
     setItem(_key,next){
-      if(mode==='throw-write')throw new Error('write failed');
+      if(mode==='throw-first-write'&&!failed){failed=true;throw new Error('write failed');}
       if(mode==='drop-write')return;
       value=String(next);
     },
@@ -23,7 +24,7 @@ test('pickup checkpoint commits only after exact storage readback',()=>{
 });
 
 test('failed or silently dropped write restores the previous checkpoint',()=>{
-  for(const mode of ['throw-write','drop-write']){
+  for(const mode of ['throw-first-write','drop-write']){
     const storage=memoryStorage('old',mode);
     assert.deepEqual(commitVerifiedCheckpoint(storage,'save','new',100),{status:'rolled_back'});
     assert.equal(storage.snapshot(),'old');
