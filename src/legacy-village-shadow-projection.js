@@ -1,6 +1,7 @@
-// Read-only adapter from the original HTML5 demo's idle village state to World Session.
+// Read-only adapter from explicitly classified idle village regions to World Session.
 // Shadow-only: it never mutates legacy state or touches browser storage.
 import {createWorldSession} from './region-world-session.js';
+import {getWorldRegion} from './region-world.js';
 
 const isRecord = value => value !== null && typeof value === 'object' &&
   !Array.isArray(value) &&
@@ -11,8 +12,11 @@ export function projectLegacyVillageState({
   bambooSession = null, multiEnemyEncounter = null
 }) {
   try {
-    // Unsupported active modes stay on their existing, independently verified runtime paths.
-    if (bambooSession !== null || multiEnemyEncounter !== null ||
+    // Region identity is authoritative: callers cannot accidentally omit the
+    // bamboo session argument and have the bamboo map treated as a village.
+    const region = getWorldRegion(world, regionId);
+    if (!region || region.kind !== 'village' ||
+        bambooSession !== null || multiEnemyEncounter !== null ||
         !isRecord(state) || state.combat !== null || state.dialog !== '' ||
         !isRecord(state.player) || !Number.isInteger(state.player.x) ||
         !Number.isInteger(state.player.y) || !Array.isArray(state.inventory) ||
