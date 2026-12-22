@@ -30,6 +30,9 @@ def main():
                 window.__failPickupCheckpointWrite = false;
                 Storage.prototype.setItem = function(key, value) {
                   if (key === "jianghu-q-save-v1" && window.__failPickupCheckpointWrite) {
+                    // Fail only the attempted pickup write; let the transaction's
+                    // compensating write restore the previous checkpoint bytes.
+                    window.__failPickupCheckpointWrite = false;
                     throw new DOMException("simulated quota/write failure", "QuotaExceededError");
                   }
                   return original.call(this, key, value);
