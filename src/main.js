@@ -211,6 +211,8 @@ function action(){
    bambooSession,multiEnemyEncounter
   });
   if(pickup.outcome==='collected'){
+   // Preserve the existing E-to-dismiss dialogue rhythm after a successful pickup.
+   pickup.state.dialog='采得清心草，药香清冽。';
    const raw=encodeDemoProgressCheckpoint(pickup.state,eventHistory,techniqueProgression);
    const committed=commitVerifiedCheckpoint(browserStorage,keyName,raw,MAX_SAVE_FILE_BYTES);
    if(committed.status==='saved'){
