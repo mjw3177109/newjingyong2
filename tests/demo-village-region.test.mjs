@@ -40,6 +40,15 @@ test('real demo village passes the trusted registry and position gates',()=>{
   assert.equal(validateWorldPosition(world,{regionId:'demo-village',position:{x:ACTORS.elder.x,y:ACTORS.elder.y}}),false);
 });
 
+test('NPC and enemy actor tiles are occupied while pickup tiles remain walkable',()=>{
+  const world=createRegionWorld([createDemoVillageRegion()],[]);
+  const positions=Object.fromEntries(DEMO_VILLAGE_REGION.actors.map(actor=>[actor.id,{x:actor.x,y:actor.y}]));
+  assert.equal(validateWorldPosition(world,{regionId:'demo-village',position:positions.elder}),false);
+  assert.equal(validateWorldPosition(world,{regionId:'demo-village',position:positions.merchant}),false);
+  assert.equal(validateWorldPosition(world,{regionId:'demo-village',position:positions.bandit}),false);
+  assert.equal(validateWorldPosition(world,{regionId:'demo-village',position:positions.herb}),true);
+});
+
 test('demo village descriptor is detached from mutable source collections',()=>{
   const copy=createDemoVillageRegion();
   copy.blocks.push('0,0');
