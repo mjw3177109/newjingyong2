@@ -27,7 +27,7 @@ Added `tests/legacy-village-pickup-persistence.test.mjs` for verified commit, th
 
 ## Acceptance still required
 
-GitHub Actions must pass on this branch, including Chromium. The browser journey must still be extended/verified for approach → E → inventory update → hidden pickup → full reload → duplicate rejection. This PR does not claim that the full browser reload journey is already covered by the new test file.
+A dedicated Chromium journey is now added at `tests/browser_village_pickup.py` and wired into `.github/workflows/validate.yml`. It drives the actual Canvas with keyboard input, verifies the inventory and checkpoint, reloads the document, uses the existing explicit Load action, then confirms duplicate interaction does not change inventory. This browser journey remains pending its first GitHub Actions execution on this branch; do not mark it passed until the job completes.
 
 ## Source and rights boundary
 
