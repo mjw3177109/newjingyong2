@@ -53,6 +53,12 @@ export function validateWorldPosition(world, {regionId, position} = {}) {
   if (x < 0 || y < 0 || x >= region.width || y >= region.height) return false;
   if (region.blocks.includes(x+','+y)) return false;
   if (region.npc.x === x && region.npc.y === y) return false;
+  // Typed actors with physical presence occupy their tiles. Pickups remain
+  // walkable so the interaction layer can collect them on contact.
+  const occupiedByActor = region.actors?.some(actor =>
+    (actor.kind === 'npc' || actor.kind === 'enemy') && actor.x === x && actor.y === y
+  );
+  if (occupiedByActor) return false;
   return true;
 }
 
