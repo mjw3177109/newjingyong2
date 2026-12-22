@@ -55,3 +55,13 @@ test('bridge fails closed for null, array, and non-cloneable region sidecars wit
   assert.equal(collectLegacyVillagePickup({...input,regionStates}).outcome,'unsupported-state');
  }
 });
+
+test('bridge fails closed when unrelated legacy state extensions cannot be cloned',()=>{
+ const input=fixture();
+ input.state.unrelatedExtension=()=>{};
+ assert.doesNotThrow(()=>collectLegacyVillagePickup(input));
+ const result=collectLegacyVillagePickup(input);
+ assert.equal(result.outcome,'unsupported-state');
+ assert.equal(result.state,input.state);
+ assert.equal(input.state.flags.herbTaken,false);
+});
