@@ -230,6 +230,13 @@ function action(){
    toast('清心草已经采集过了');
    return;
   }
+  // Never fall through to the legacy generic interact() path after the
+  // dedicated pickup bridge rejects the command. This keeps every failure
+  // mode fail-closed and prevents a second item-grant path.
+  if(pickup.outcome!=='collected'){
+   toast('当前状态不允许采集，未修改背包或存档');
+   return;
+  }
  }
  const entered=enterBambooPass(state);
  if(entered){
