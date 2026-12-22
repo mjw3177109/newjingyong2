@@ -44,7 +44,14 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
  if(result.outcome!=='collected')
   return {outcome:result.outcome,state,session:result.session};
 
- const next=structuredClone(state);
+ // Legacy state may carry unrelated extension properties. Never let an
+ // uncloneable extension throw after the shadow command has succeeded.
+ let next;
+ try{
+  next=structuredClone(state);
+ }catch{
+  return {outcome:'unsupported-state',state,session:null};
+ }
  next.inventory=[...result.session.inventory];
  next.flags.herbTaken=true;
  next.journal=['采集：清心草。',...next.journal].slice(0,6);
