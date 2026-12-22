@@ -16,11 +16,13 @@ test('demo village registry is derived from the actual 25x15 Canvas map sources'
   assert.equal(DEMO_VILLAGE_REGION.blocks.length,BLOCKS.size);
 });
 
-test('all original-demo actors retain their exact source coordinates in the roster',()=>{
+test('all original-demo actors retain exact coordinates and explicit gameplay kinds',()=>{
   const roster=Object.fromEntries(DEMO_VILLAGE_REGION.actors.map(actor=>[actor.id,actor]));
+  const expectedKinds={elder:'npc',merchant:'npc',herb:'pickup',bandit:'enemy'};
   for(const [id,source] of Object.entries(ACTORS)){
     assert.deepEqual({x:roster[id].x,y:roster[id].y},{x:source.x,y:source.y});
     assert.equal(roster[id].label,source.name);
+    assert.equal(roster[id].kind,expectedKinds[id]);
   }
   assert.deepEqual(
     {id:DEMO_VILLAGE_REGION.npc.id,x:DEMO_VILLAGE_REGION.npc.x,y:DEMO_VILLAGE_REGION.npc.y},
