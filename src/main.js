@@ -27,6 +27,8 @@ import {saveBambooManualProgress} from './bamboo-manual-save.js';
 import {installBambooRecoveryRuntimeLock} from './bamboo-recovery-runtime-lock.js';
 import {inspectLegacyRecoveryStorage, BAMBOO_ENTRY_STORAGE_KEY} from './legacy-recovery-storage-preflight.js';
 import {resolveBrowserStorage} from './browser-storage.js';
+import {collectLegacyVillagePickup} from './legacy-village-pickup-command.js';
+import {commitVerifiedCheckpoint} from './legacy-village-pickup-persistence.js';
 const browserStorage = resolveBrowserStorage();
 // Inspect every legacy recovery key before invoking any loader or cleanup path.
 const bambooEntryKey = BAMBOO_ENTRY_STORAGE_KEY;
@@ -199,6 +201,42 @@ function action(){
   }
   const talk=talkBambooSession(bambooSession);
   toast(talk?.dialog||'山径中暂无可交互目标；到达东侧出口按 E 返回');return;
+ }
+ // Route nearby herb collection through the tested World Session bridge.
+ // Commit the existing demo checkpoint before changing the authoritative Canvas state.
+ if(!state.combat && !state.dialog && !state.flags.herbTaken &&
+    Math.abs(state.player.x-ACTORS.herb.x)+Math.abs(state.player.y-ACTORS.herb.y)<=1){
+  const pickup=collectLegacyVillagePickup({
+   state,eventHistory,techniqueProgression,regionStates:{},
+   bambooSession,multiEnemyEncounter
+  });
+  if(pickup.outcome==='collected'){
+   // Preserve the existing E-to-dismiss dialogue rhythm after a successful pickup.
+   pickup.state.dialog='采得清心草，药香清冽。';
+   const raw=encodeDemoProgressCheckpoint(pickup.state,eventHistory,techniqueProgression);
+   const committed=commitVerifiedCheckpoint(browserStorage,keyName,raw,MAX_SAVE_FILE_BYTES);
+   if(committed.status==='saved'){
+    update(pickup.state);
+    toast('已采集清心草，背包与存档均已更新');
+   }else if(committed.status==='rollback_failed'){
+    installBambooRecoveryRuntimeLock(document);
+    toast('采集存档回滚失败，游戏操作已锁定；请勿刷新或覆盖存档');
+   }else{
+    toast(committed.status==='rolled_back'?'采集存档失败，旧存档已恢复；未发放物品':'浏览器存储不可用，未发放物品');
+   }
+   return;
+  }
+  if(pickup.outcome==='already-collected'){
+   toast('清心草已经采集过了');
+   return;
+  }
+  // Never fall through to the legacy generic interact() path after the
+  // dedicated pickup bridge rejects the command. This keeps every failure
+  // mode fail-closed and prevents a second item-grant path.
+  if(pickup.outcome!=='collected'){
+   toast('当前状态不允许采集，未修改背包或存档');
+   return;
+  }
  }
  const entered=enterBambooPass(state);
  if(entered){
