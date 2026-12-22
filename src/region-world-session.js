@@ -1,45 +1,7 @@
-// Versioned authoritative world-session envelope for original demo regions only.
-// Callers migrate legacy bamboo state explicitly; this module never reads storage.
+// Versioned in-memory World Session envelope for original demo regions.
+// This module is pure and never reads or writes browser storage.
 import {getWorldRegion} from './region-world.js';
 import {validateRegion} from './bamboo-pass.js';
-
-const isRecord = value => value !== null && typeof value === 'object' &&
-  !Array.isArray(value) && (Object.getPrototypeOf(value) === Object.prototype || Object.getPrototypeOf(value) === null);
-const clone = value => structuredClone(value);
-const inside = (region, p) => p && Number.isInteger(p.x) && Number.isInteger(p.y) &&
-  p.x >= 0 && p.y >= 0 && p.x < region.width && p.y < region.height;
-const walkable = (region, p) => inside(region,p) &&
-  !region.blocks.includes(p.x+','+p.y) && !(region.npc.x===p.x && region.npc.y===p.y);
-
-export function createWorldSession(world, input) {
-  if (!world || !Array.isArray(world.regions) || !Array.isArray(world.links) ||
-      !isRecord(input) || input.combat || input.dialog ||
-      typeof input.regionId !== 'string' || !isRecord(input.player) ||
-      !Array.isArray(input.inventory) || !isRecord(input.flags) ||
-      (input.regionStates !== undefined && !isRecord(input.regionStates))) return null;
-  const region = getWorldRegion(world,input.regionId);
-  if (!region || !validateRegion(region) || !walkable(region,input.position)) return null;
-  const regionIds = new Set(world.regions.map(item=>item.id));
-  const supplied = input.regionStates ?? {};
-  if (Object.keys(supplied).some(id=>!regionIds.has(id))) return null;
-  try {
-    const regionStates = {};
-    for (const item of world.regions) {
-      const state = supplied[item.id] ?? {};
-      if (!isRecord(state) || (state.npcs !== undefined && !isRecord(state.npcs)) ||
-          (state.pickups !== undefined && !isRecord(state.pickups))) return null;
-      regionStates[item.id] = {npcs:clone(state.npcs ?? {}),pickups:clone(state.pickups ?? {})};
-    }
-    return {
-      schemaVersion:1,
-      activeRegionId:input.regionId,
-      position:clone(input.position),
-      player:clone(input.player),
-      inventory:clone(input.inventory),
-      flags:clone(input.flags),
-      regionStates
-    };
-  } catch {
-    return null;
-  }
-}
+const isRecord=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&(Object.getPrototypeOf(v)===Object.prototype||Object.getPrototypeOf(v)===null),clone=v=>structuredClone(v);
+const walkable=(r,p)=>p&&Number.isInteger(p.x)&&Number.isInteger(p.y)&&p.x>=0&&p.y>=0&&p.x<r.width&&p.y<r.height&&!r.blocks.includes(p.x+','+p.y)&&!(r.npc.x===p.x&&r.npc.y===p.y)&&!r.actors?.some(a=>(a.kind==='npc'||a.kind==='enemy')&&a.x===p.x&&a.y===p.y);
+export function createWorldSession(world,input){if(!world||!Array.isArray(world.regions)||!Array.isArray(world.links)||!isRecord(input)||input.combat||input.dialog||typeof input.regionId!=='string'||!isRecord(input.player)||!Array.isArray(input.inventory)||!isRecord(input.flags)||(input.regionStates!==undefined&&!isRecord(input.regionStates)))return null;const region=getWorldRegion(world,input.regionId);if(!region||!validateRegion(region)||!walkable(region,input.position))return null;const ids=new Set(world.regions.map(item=>item.id)),supplied=input.regionStates??{};if(Object.keys(supplied).some(id=>!ids.has(id)))return null;try{const regionStates={};for(const item of world.regions){const state=supplied[item.id]??{};if(!isRecord(state)||(state.npcs!==undefined&&!isRecord(state.npcs))||(state.pickups!==undefined&&!isRecord(state.pickups)))return null;regionStates[item.id]={npcs:clone(state.npcs??{}),pickups:clone(state.pickups??{})};}return {schemaVersion:1,activeRegionId:input.regionId,position:clone(input.position),player:clone(input.player),inventory:clone(input.inventory),flags:clone(input.flags),regionStates};}catch{return null;}}
