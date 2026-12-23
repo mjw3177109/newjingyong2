@@ -162,11 +162,13 @@ function action(){
  const next=interact(previous);
  if(previous.quest==='active' && next.quest==='completed'){
   const result=applySavedEvent(DEMO_COMPLETION_MARKER,next,eventHistory);
-  if(result.applied){commitNpcEventTransition(result.game,result.eventHistory);return;}
+  if(!result.applied){toast('任务事件校验失败，任务状态未改变');return;}
+  commitNpcEventTransition(result.game,result.eventHistory);return;
  }
  if(previous.quest==='unstarted' && next.quest==='active'){
   const result=applySavedEvent(DEMO_ACCEPT_MARKER,next,eventHistory);
-  if(result.applied){commitNpcEventTransition(result.game,result.eventHistory);return;}
+  if(!result.applied){toast('任务事件校验失败，任务状态未改变');return;}
+  commitNpcEventTransition(result.game,result.eventHistory);return;
  }
  update(next);
 }
