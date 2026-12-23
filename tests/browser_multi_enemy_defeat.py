@@ -129,9 +129,16 @@ def main():
             assert "试炼失败" in page.locator("#toast").inner_text(), (
                 "real browser action did not reach the defeat UI"
             )
-            assert page.evaluate(
+            terminal_raw = page.evaluate(
                 "(key) => localStorage.getItem(key)", SESSION_KEY
-            ) is None, "defeat left an active multi-enemy session"
+            )
+            assert terminal_raw is not None, "defeat must preserve a terminal checkpoint"
+            terminal = json.loads(terminal_raw)
+            assert terminal["version"] == 2
+            assert terminal["combatSave"] is None, "defeat must not resurrect an active encounter"
+            terminal_checkpoint = json.loads(terminal["checkpoint"])
+            assert terminal_checkpoint["game"]["player"]["hp"] == 50
+            assert terminal_checkpoint["game"]["flags"]["banditBeaten"] is False
 
             # The defeat settlement must also update the ordinary playable state,
             # not merely clear the encounter session.
