@@ -10,7 +10,7 @@ from functools import partial
 from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import expect, sync_playwright
 
 ROOT = Path(__file__).resolve().parents[1]
 SESSION_KEY = "newjingyong2:multi-enemy-session:v1"
@@ -94,7 +94,7 @@ def main():
                 window.__restoreRemove = () => { Storage.prototype.removeItem = original; };
             }""", SESSION_KEY)
             flee.click()
-            assert "撤离已取消" in page.locator("#toast").inner_text()
+            expect(page.locator("#toast")).to_contain_text("撤离已取消", timeout=3000)
             failed_combat, failed_checkpoint = read_session(page)
             assert failed_combat == before_combat
             assert failed_checkpoint == before_checkpoint
