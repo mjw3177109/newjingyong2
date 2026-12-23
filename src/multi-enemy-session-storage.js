@@ -12,8 +12,9 @@ function restorePreviousValue(storage, previous) {
 }
 
 export function saveMultiEnemySession(storage, checkpoint, combatSave) {
-  if (!storage || typeof checkpoint !== 'string' || !parseMultiEnemyCombatSave(combatSave)) return false;
-  const raw = JSON.stringify({ version: 1, checkpoint, combatSave });
+  const validCombat = combatSave === null || Boolean(parseMultiEnemyCombatSave(combatSave));
+  if (!storage || typeof checkpoint !== 'string' || !validCombat) return false;
+  const raw = JSON.stringify({ version: 2, checkpoint, combatSave });
   if (new TextEncoder().encode(raw).byteLength > MAX_SESSION_BYTES) return false;
   let previous;
   let captured = false;
@@ -38,8 +39,9 @@ export function loadMultiEnemySession(storage) {
     if (!value || typeof value !== 'object' || Array.isArray(value) ||
         Object.keys(value).length !== 3 || !Object.hasOwn(value, 'version') ||
         !Object.hasOwn(value, 'checkpoint') || !Object.hasOwn(value, 'combatSave') ||
-        value.version !== 1 || typeof value.checkpoint !== 'string' ||
-        !parseMultiEnemyCombatSave(value.combatSave)) return null;
+        ![1, 2].includes(value.version) || typeof value.checkpoint !== 'string') return null;
+    if (value.version === 1 && !parseMultiEnemyCombatSave(value.combatSave)) return null;
+    if (value.version === 2 && value.combatSave !== null && !parseMultiEnemyCombatSave(value.combatSave)) return null;
     return { checkpoint: value.checkpoint, combatSave: value.combatSave };
   } catch { return null; }
 }
