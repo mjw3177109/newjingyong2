@@ -184,7 +184,8 @@ function combatAction(command){
  const next=battle(previous,command);
  if(previous.combat && !previous.flags.banditBeaten && next.flags.banditBeaten && !next.combat){
   const result=applySavedEvent(DEMO_FIRST_VICTORY_MARKER,next,eventHistory);
-  if(result.applied){eventHistory=result.eventHistory;update(result.game);return;}
+  if(!result.applied){toast('战斗胜利事件校验失败，状态未改变');return;}
+  commitNpcEventTransition(result.game,result.eventHistory);return;
  }
  update(next);
 }
