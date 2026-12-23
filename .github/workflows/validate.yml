@@ -1,7 +1,7 @@
 name: HTML5 foundation CI
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'feat/**']
   pull_request:
   workflow_dispatch:
 jobs:
@@ -34,6 +34,8 @@ jobs:
         run: python tests/browser_smoke.py
       - name: Exercise real NPC canvas clicks and refresh
         run: python tests/browser_bamboo_npc_click.py
+      - name: Exercise NPC quest checkpoint transaction and failure rollback
+        run: python tests/browser_npc_quest_checkpoint.py
       - name: Upload original-demo browser screenshot
         if: always()
         uses: actions/upload-artifact@v4
@@ -319,7 +321,7 @@ jobs:
           if-no-files-found: error
 
   ffdec-java8-probe:
-    if: ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && startsWith(github.ref, 'refs/heads/feature/')) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'feature/'))
+    if: ((github.event_name == 'push' || github.event_name == 'workflow_dispatch') && (startsWith(github.ref, 'refs/heads/feature/') || startsWith(github.ref, 'refs/heads/feat/'))) || (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && (startsWith(github.head_ref, 'feature/') || startsWith(github.head_ref, 'feat/')))
     runs-on: ubuntu-latest
     timeout-minutes: 12
     steps:

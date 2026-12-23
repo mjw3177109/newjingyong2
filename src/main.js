@@ -4,6 +4,7 @@ import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
 import {applySavedEvent} from './event-save-adapter.js';
+import {commitVerifiedNpcCheckpoint} from './npc-quest-checkpoint-transaction.js';
 import {nextObjective,pathToObjective,stepTowardObjective} from './objectives.js';
 import {pathToTile} from './tile-path.js';
 import {enterBambooPass,moveBambooSession,talkBambooSession,leaveBambooPass,VILLAGE_GATE} from './region-travel.js';
@@ -59,6 +60,33 @@ if(bambooSession){
 }
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
 function update(next){state=next;paint();}
+let npcCheckpointUnsafe=false;
+function commitNpcEventTransition(next,nextHistory){
+ let expectedRaw;
+ try{expectedRaw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用，任务状态未改变');return false;}
+ const nextRaw=encodeCheckpoint(next,nextHistory);
+ if(!nextRaw||new TextEncoder().encode(nextRaw).byteLength>MAX_SAVE_FILE_BYTES){toast('任务检查点无效或超过 64 KB，状态未改变');return false;}
+ const result=commitVerifiedNpcCheckpoint({
+  storage:localStorage,key:keyName,expectedRaw,nextRaw,
+  verify:raw=>{
+   const decoded=decodeCheckpoint(raw);
+   return !!decoded&&JSON.stringify(decoded.game)===JSON.stringify(next)&&
+    JSON.stringify(decoded.eventHistory)===JSON.stringify(nextHistory);
+  }
+ });
+ if(result.status==='saved'){eventHistory=nextHistory;update(next);return true;}
+ if(result.status==='rollback_failed')npcCheckpointUnsafe=true;
+ const messages={
+  invalid:'任务检查点校验失败，任务状态未改变',
+  unavailable:'浏览器存储不可用，任务状态未改变',
+  conflict:'存档已被其他操作更新，请先重新加载',
+  rolled_back:'任务保存失败，旧存档已恢复，任务状态未改变',
+  rollback_failed:'任务保存及回滚均无法确认，交互已锁定，请勿继续操作'
+ };
+ toast(messages[result.status]||'任务保存失败，任务状态未改变');
+ return false;
+}
+
 function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeCheckpoint(state,eventHistory);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
  // Apply the same UTF-8 byte cap as portable JSON imports before parsing local data.
@@ -108,6 +136,7 @@ const DEMO_COMPLETION_MARKER={
  effects:[{path:['quest'],value:'completed'}]
 };
 function action(){
+ if(npcCheckpointUnsafe){toast('任务存档状态无法确认，交互已锁定');return;}
  if(bambooSession){
   const returned=leaveBambooPass(bambooSession,state);
   if(returned){
@@ -133,11 +162,13 @@ function action(){
  const next=interact(previous);
  if(previous.quest==='active' && next.quest==='completed'){
   const result=applySavedEvent(DEMO_COMPLETION_MARKER,next,eventHistory);
-  if(result.applied){eventHistory=result.eventHistory;update(result.game);return;}
+  if(!result.applied){toast('任务事件校验失败，任务状态未改变');return;}
+  commitNpcEventTransition(result.game,result.eventHistory);return;
  }
  if(previous.quest==='unstarted' && next.quest==='active'){
   const result=applySavedEvent(DEMO_ACCEPT_MARKER,next,eventHistory);
-  if(result.applied){eventHistory=result.eventHistory;update(result.game);return;}
+  if(!result.applied){toast('任务事件校验失败，任务状态未改变');return;}
+  commitNpcEventTransition(result.game,result.eventHistory);return;
  }
  update(next);
 }
