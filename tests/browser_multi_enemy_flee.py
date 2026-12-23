@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Chromium E2E for multi-enemy retreat and session-clear rollback.
+"""Chromium E2E for multi-enemy retreat persistence and rollback.
 
 Exercises only the original HTML5 demo, not jin.swf semantics.
 """
@@ -47,14 +47,18 @@ def enter_trial(page):
     advance_to_objective(page)
     assert "试炼者" in page.locator("#quest-desc").inner_text()
     page.locator("#start-multi-enemy").click()
-    assert "群战试炼开始" in page.locator("#toast").inner_text()
+    expect(page.locator("#toast")).to_contain_text("群战试炼开始")
 
 
-def read_session(page):
+def read_envelope(page):
     raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
-    assert raw, "multi-enemy session missing"
-    saved = json.loads(raw)
-    return json.loads(saved["combatSave"]), json.loads(saved["checkpoint"])
+    assert raw, "multi-enemy terminal/session envelope missing"
+    return json.loads(raw)
+
+
+def assert_active_envelope(page, expected_raw):
+    current = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+    assert current == expected_raw, "failed retreat changed the durable session"
 
 
 def main():
@@ -78,70 +82,57 @@ def main():
 
             flee = page.locator("#multi-enemy-flee")
             assert flee.is_visible() and flee.is_enabled()
-            before_combat, before_checkpoint = read_session(page)
-            before_hp = before_checkpoint["game"]["player"]["hp"]
-            before_position = before_checkpoint["game"]["player"]
-            before_encounter = before_combat["encounter"]
+            before_raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+            before = json.loads(before_raw)
+            assert before["version"] == 2 and before["combatSave"] is not None
 
-            # removeItem throws before deleting: retreat must be cancelled and
-            # the durable encounter must remain recoverable.
+            # Retreat writes a terminal V2 envelope; it does not remove the key.
+            # A throwing setItem must cancel the action and preserve the old bytes.
             page.evaluate("""(key) => {
-                const original = Storage.prototype.removeItem;
-                Storage.prototype.removeItem = function (name) {
-                    if (name === key) throw new DOMException("injected remove failure", "SecurityError");
-                    return original.call(this, name);
+                const original = Storage.prototype.setItem;
+                Storage.prototype.setItem = function (name, value) {
+                    if (name === key) throw new DOMException("injected write failure", "SecurityError");
+                    return original.call(this, name, value);
                 };
-                window.__restoreRemove = () => { Storage.prototype.removeItem = original; };
+                window.__restoreSet = () => { Storage.prototype.setItem = original; };
             }""", SESSION_KEY)
             flee.click()
             expect(page.locator("#toast")).to_contain_text("撤离已取消", timeout=3000)
-            failed_combat, failed_checkpoint = read_session(page)
-            assert failed_combat == before_combat
-            assert failed_checkpoint == before_checkpoint
+            assert_active_envelope(page, before_raw)
             assert flee.is_enabled()
-            page.evaluate("window.__restoreRemove()")
+            page.evaluate("window.__restoreSet()")
 
-            # removeItem succeeds but the immediate verification read fails once.
-            # The storage helper must restore the previous serialized session.
+            # A silent write drop must also fail exact read-back and roll back.
             page.evaluate("""(key) => {
-                const originalGet = Storage.prototype.getItem;
-                const originalRemove = Storage.prototype.removeItem;
-                let removed = false;
-                let failOnce = true;
-                Storage.prototype.removeItem = function (name) {
-                    const result = originalRemove.call(this, name);
-                    if (name === key) removed = true;
-                    return result;
+                const original = Storage.prototype.setItem;
+                let dropOnce = true;
+                Storage.prototype.setItem = function (name, value) {
+                    if (name === key && dropOnce) { dropOnce = false; return; }
+                    return original.call(this, name, value);
                 };
-                Storage.prototype.getItem = function (name) {
-                    if (name === key && removed && failOnce) {
-                        failOnce = false;
-                        throw new DOMException("injected read-back failure", "SecurityError");
-                    }
-                    return originalGet.call(this, name);
-                };
-                window.__restoreRead = () => {
-                    Storage.prototype.getItem = originalGet;
-                    Storage.prototype.removeItem = originalRemove;
-                };
+                window.__restoreDrop = () => { Storage.prototype.setItem = original; };
             }""", SESSION_KEY)
             flee.click()
-            assert "撤离已取消" in page.locator("#toast").inner_text()
-            page.evaluate("window.__restoreRead()")
-            restored_combat, restored_checkpoint = read_session(page)
-            assert restored_combat == before_combat
-            assert restored_checkpoint == before_checkpoint
+            expect(page.locator("#toast")).to_contain_text("撤离已取消", timeout=3000)
+            page.evaluate("window.__restoreDrop()")
+            assert_active_envelope(page, before_raw)
             assert flee.is_enabled()
 
-            # A normal retry clears the session without enemy retaliation,
-            # HP loss, or movement; a refresh must not resurrect the encounter.
+            # A normal retry persists the terminal checkpoint, with no active combat.
             flee.click()
-            toast = page.locator("#toast").inner_text()
-            assert "已撤离群战" in toast, f"retreat did not complete: {toast!r}"
-            assert page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY) is None
+            expect(page.locator("#toast")).to_contain_text("已撤离群战", timeout=3000)
+            terminal_raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+            terminal = json.loads(terminal_raw)
+            assert terminal["version"] == 2
+            assert terminal["combatSave"] is None
+            assert terminal["checkpoint"] == before["checkpoint"]
             assert page.locator("#multi-enemy-flee").is_disabled()
+
             page.reload(wait_until="networkidle")
-            assert page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY) is None
+            restored = read_envelope(page)
+            assert restored["version"] == 2
+            assert restored["combatSave"] is None
+            assert restored["checkpoint"] == terminal["checkpoint"]
             assert page.locator("#multi-enemy-flee").is_disabled()
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
