@@ -45,3 +45,36 @@ test('rollback failure is reported distinctly and never claims success',()=>{
   };
   assert.deepEqual(commitVerifiedCheckpoint(storage,'save','new',100),{status:'rollback_failed'});
 });
+
+
+test('unavailable checkpoint storage is rejected before any write or rollback attempt',()=>{
+  let writes=0,removals=0,reads=0;
+  const storage={
+    getItem(){reads++;throw new Error('storage getter unavailable');},
+    setItem(){writes++;},
+    removeItem(){removals++;}
+  };
+  assert.deepEqual(commitVerifiedCheckpoint(storage,'save','new',100),{status:'unavailable'});
+  assert.equal(reads,1);
+  assert.equal(writes,0);
+  assert.equal(removals,0);
+});
+
+test('invalid arguments are rejected without touching browser storage',()=>{
+  let calls=0;
+  const storage={
+    getItem(){calls++;return null;},
+    setItem(){calls++;},
+    removeItem(){calls++;}
+  };
+  for(const args of [
+    [null,'save','new',100],
+    [storage,'','new',100],
+    [storage,'save',null,100],
+    [storage,'save','new',0],
+    [storage,'save','new',Number.MAX_SAFE_INTEGER+1]
+  ]){
+    assert.deepEqual(commitVerifiedCheckpoint(...args),{status:'invalid'});
+  }
+  assert.equal(calls,0);
+});
