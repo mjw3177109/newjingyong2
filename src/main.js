@@ -419,7 +419,8 @@ $('import-save-file').onchange=async e=>{
   if(!window.confirm(preview)){toast('已取消导入，当前进度未变');return;}
   if(!clearBambooEntry()){toast('无法清除山径入口快照，未导入存档');return;}
   if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未导入存档');return;}
-  bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(imported);
+  if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未导入存档');return;}
+  multiEnemyEncounter=null;bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(imported);
   toast('已导入当前游戏，请点击保存进度以持久化');
  } catch { toast('读取存档文件失败'); }
 };
