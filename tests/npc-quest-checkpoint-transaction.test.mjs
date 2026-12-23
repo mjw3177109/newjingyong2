@@ -65,14 +65,16 @@ test('write exception after mutation restores the previous checkpoint',()=>{
 });
 
 test('failed compensation is explicit and never reported as saved',()=>{
+  let value='checkpoint:old',sets=0;
   const storage={
-    getItem(){return 'checkpoint:wrong';},
-    setItem(){throw Error('blocked');},
-    removeItem(){throw Error('blocked');}
+    getItem(){return value;},
+    setItem(_key,next){sets++;if(sets===1){value=next;throw Error('quota');}throw Error('compensation blocked');},
+    removeItem(){throw Error('compensation blocked');}
   };
   assert.deepEqual(commitVerifiedNpcCheckpoint({
-    storage,key:'save',expectedRaw:'checkpoint:wrong',nextRaw:'checkpoint:new',verify
+    storage,key:'save',expectedRaw:'checkpoint:old',nextRaw:'checkpoint:new',verify
   }),{status:'rollback_failed'});
+  assert.equal(value,'checkpoint:new');
 });
 
 test('invalid candidate and parameters never touch Storage',()=>{
