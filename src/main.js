@@ -32,17 +32,19 @@ let eventHistory={};
 let techniqueProgression=createDemoTechniqueProgression();
 const multiEnemyStorage=()=>typeof localStorage==='undefined'?null:localStorage;
 function persistMultiEnemySession(){
- if(!multiEnemyEncounter)return clearMultiEnemySession(multiEnemyStorage());
  const checkpoint=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);
- const combatSave=createMultiEnemyCombatSave(state.player.hp,multiEnemyEncounter);
- const serialized=serializeMultiEnemyCombatSave(combatSave);
- return Boolean(checkpoint&&serialized&&saveMultiEnemySession(multiEnemyStorage(),checkpoint,serialized));
+ // Keep a terminal checkpoint after victory, defeat, or flee; clearing the
+ // encounter must not erase the only persisted copy of its final game state.
+ const combatSave=multiEnemyEncounter
+  ?serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(state.player.hp,multiEnemyEncounter))
+  :null;
+ return Boolean(checkpoint&&saveMultiEnemySession(multiEnemyStorage(),checkpoint,combatSave));
 }
 function restoreMultiEnemySession(){
  const stored=loadMultiEnemySession(multiEnemyStorage());if(!stored)return;
  const checkpoint=decodeDemoProgressCheckpoint(stored.checkpoint);
  const combatSave=parseMultiEnemyCombatSave(stored.combatSave);
- if(!checkpoint||!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)||
+ if(!checkpoint||(stored.combatSave!==null&&(!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)))||
     checkpoint.game.player.hp!==combatSave.playerHp||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
     !['active','completed'].includes(checkpoint.game.quest)){
   clearMultiEnemySession(multiEnemyStorage());return;
@@ -51,7 +53,7 @@ function restoreMultiEnemySession(){
  const distance=Math.abs(checkpoint.game.player.x-gate.x)+Math.abs(checkpoint.game.player.y-gate.y);
  if(distance!==1){clearMultiEnemySession(multiEnemyStorage());return;}
  state=checkpoint.game;eventHistory=checkpoint.eventHistory;
- techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave.encounter;
+ techniqueProgression=checkpoint.techniqueProgression;multiEnemyEncounter=combatSave?.encounter??null;
 }
 restoreMultiEnemySession();
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
