@@ -152,14 +152,20 @@ def main():
             for _ in range(20):
                 click_target(page, 650, 118)
                 raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
-                if raw is None:
-                    outcome = "session-cleared"
+                if raw is not None and json.loads(raw).get("combatSave", "missing") is None:
+                    outcome = "terminal-checkpoint-saved"
                     break
-            assert outcome == "session-cleared", (
-                f"victory did not clear the multi-enemy session (outcome={outcome})"
+            assert outcome == "terminal-checkpoint-saved", (
+                f"victory did not persist a terminal checkpoint (outcome={outcome})"
             )
+            terminal = json.loads(raw)
+            terminal_checkpoint = json.loads(terminal["checkpoint"])
+            assert terminal_checkpoint["game"]["flags"]["banditBeaten"] is True
             page.reload(wait_until="networkidle")
-            assert page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY) is None
+            restored_raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+            assert restored_raw == raw, "terminal checkpoint changed or disappeared after reload"
+            restored = json.loads(restored_raw)
+            assert restored["combatSave"] is None, "ended encounter must not be resurrected"
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
             browser.close()
