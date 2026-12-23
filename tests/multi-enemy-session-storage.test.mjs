@@ -159,3 +159,33 @@ test('clear reports failure when rollback itself is unavailable after a destruct
   assert.equal(base.getItem(MULTI_ENEMY_SESSION_KEY), null);
   assert.equal(loadMultiEnemySession(base), null);
 });
+
+
+test('terminal multi-enemy outcome persists its final checkpoint without an active encounter', () => {
+  const storage = memoryStorage();
+  const checkpoint = JSON.stringify({ format: 'terminal', victory: true });
+  assert.equal(saveMultiEnemySession(storage, checkpoint, null), true);
+  const loaded = loadMultiEnemySession(storage);
+  assert.equal(loaded.checkpoint, checkpoint);
+  assert.equal(loaded.combatSave, null);
+});
+
+test('legacy version-1 active encounter envelopes remain readable', () => {
+  const storage = memoryStorage();
+  const encounter = createApprovedDemoEncounter();
+  const combatSave = serializeMultiEnemyCombatSave(createMultiEnemyCombatSave(100, encounter));
+  storage.setItem(MULTI_ENEMY_SESSION_KEY, JSON.stringify({
+    version: 1, checkpoint: '{"legacy":true}', combatSave
+  }));
+  const loaded = loadMultiEnemySession(storage);
+  assert.equal(loaded.checkpoint, '{"legacy":true}');
+  assert.deepEqual(JSON.parse(loaded.combatSave).encounter, encounter);
+});
+
+test('version-1 envelopes cannot use null combat state reserved for version 2', () => {
+  const storage = memoryStorage();
+  storage.setItem(MULTI_ENEMY_SESSION_KEY, JSON.stringify({
+    version: 1, checkpoint: '{"legacy":true}', combatSave: null
+  }));
+  assert.equal(loadMultiEnemySession(storage), null);
+});
