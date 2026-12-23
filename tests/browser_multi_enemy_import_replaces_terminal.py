@@ -91,9 +91,11 @@ def main():
             # Import the earlier valid checkpoint. It must clear the terminal session,
             # otherwise startup recovery would overwrite the imported progress on reload.
             payload = {"name": "pre-combat-save.json", "mimeType": "application/json", "buffer": imported_raw.encode()}
-            page.locator("#import-save-file").set_input_files(payload)
             page.once("dialog", lambda dialog: dialog.accept())
-            assert "已导入当前游戏" in page.locator("#toast").inner_text()
+            page.locator("#import-save-file").set_input_files(payload)
+            page.wait_for_function(
+                "() => document.querySelector('#toast').textContent.includes('已导入当前游戏')"
+            )
             assert page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY) is None
 
             # Import itself remains in-memory by design; save explicitly, then reload.
