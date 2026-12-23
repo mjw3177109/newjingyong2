@@ -125,7 +125,18 @@ def main():
             terminal = json.loads(terminal_raw)
             assert terminal["version"] == 2
             assert terminal["combatSave"] is None
-            assert terminal["checkpoint"] == before["checkpoint"]
+            before_game = json.loads(before["checkpoint"])["game"]
+            terminal_game = json.loads(terminal["checkpoint"])["game"]
+            # Retreat intentionally appends a journal entry. All other game
+            # state must remain equivalent at the parsed-object level.
+            before_game_without_journal = {
+                key: value for key, value in before_game.items() if key != "journal"
+            }
+            terminal_game_without_journal = {
+                key: value for key, value in terminal_game.items() if key != "journal"
+            }
+            assert terminal_game_without_journal == before_game_without_journal
+            assert terminal_game["journal"] != before_game["journal"]
             assert page.locator("#multi-enemy-flee").is_disabled()
 
             page.reload(wait_until="networkidle")
