@@ -38,7 +38,8 @@ def read_session(page):
     raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
     assert raw, "multi-enemy session missing"
     saved = json.loads(raw)
-    return json.loads(saved["combatSave"]), json.loads(saved["checkpoint"])
+    combat = json.loads(saved["combatSave"]) if saved["combatSave"] is not None else None
+    return combat, json.loads(saved["checkpoint"])
 
 
 def enter_learned_trial(page):
@@ -116,6 +117,26 @@ def main():
             assert front_enemies["raider_a"]["hp"] == expected_hp["raider_a"] - 16
             assert front_enemies["scout"]["hp"] == expected_hp["scout"] - 4
             assert front_checkpoint["game"]["player"]["mp"] == 24, "second area cast must charge MP once"
+
+            # Finish the remaining approved encounter. The terminal checkpoint
+            # must survive even though there is no longer an active combatSave.
+            for _ in range(12):
+                terminal_combat, terminal_checkpoint = read_session(page)
+                if terminal_combat is None:
+                    break
+                alive = [e for e in terminal_combat["encounter"]["enemies"] if e["hp"] > 0]
+                if not alive:
+                    break
+                target = "raider_a" if any(e["id"] == "raider_a" for e in alive) else alive[0]["id"]
+                point = {"raider_a": {"x": 650, "y": 118}, "scout": {"x": 760, "y": 118}}[target]
+                page.locator("#game").click(position=point)
+            terminal_combat, terminal_checkpoint = read_session(page)
+            assert terminal_combat is None, "victory must persist a terminal envelope, not erase the checkpoint"
+            assert terminal_checkpoint["game"]["flags"]["banditBeaten"] is True
+            page.reload(wait_until="networkidle")
+            restored_combat, restored_checkpoint = read_session(page)
+            assert restored_combat is None, "reload must not resurrect an ended encounter"
+            assert restored_checkpoint == terminal_checkpoint, "terminal game state must survive reload"
             assert not errors, f"browser JavaScript errors: {errors}"
             context.close()
             browser.close()
