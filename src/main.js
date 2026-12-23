@@ -45,7 +45,7 @@ function restoreMultiEnemySession(){
  const checkpoint=decodeDemoProgressCheckpoint(stored.checkpoint);
  const combatSave=parseMultiEnemyCombatSave(stored.combatSave);
  if(!checkpoint||(stored.combatSave!==null&&(!combatSave||!isApprovedMultiEnemyEncounter(combatSave.encounter)))||
-    checkpoint.game.player.hp!==combatSave.playerHp||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
+    (combatSave&&checkpoint.game.player.hp!==combatSave.playerHp)||checkpoint.game.combat!==null||checkpoint.game.dialog!==''||
     !['active','completed'].includes(checkpoint.game.quest)){
   clearMultiEnemySession(multiEnemyStorage());return;
  }
