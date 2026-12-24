@@ -91,3 +91,13 @@ The story audit ledger on `feature/html5-qstyle-foundation` still has an empty o
 The latest structural audit and FFDec probe do not establish condition-stack origin, variable names/values, runtime reachability, or true/false branch effects. The audit ledger explicitly records **0 semantically verified original story events and 0 HTML5 mappings**. All village/NPC/pickup/combat examples in the feature branches are original demo content and must not be counted as original-game evidence.
 
 No original SWF art, audio, dialogue, or extracted assets are added by this audit. Commercial publication of protected story content remains blocked until adaptation and distribution rights are documented.
+
+
+## 2026-12-24 01:22 UTC refresh — repository and cutover delta
+
+- Repository metadata still reports default branch `main`, public visibility, and admin/push permission. The branch search returned 100 entries on page one and 12 on page two: **112 branches** including `main` and this audit branch.
+- The open-PR query shows #110 (this audit), #109–#102 and the pickup chain still open and Draft; no merge was performed. Main HEAD remains `f960b9a7405faca04ca313606ab1b236d85ed4bf`.
+- PR #110 head commit `bdf784ef2bc673be6462612d74c6c4c7bb5e5c7d` has PR workflow run [#51472693629](https://github.com/mjw3177109/newjingyong2/actions/runs/51472693629): `html5-tests`, `browser-smoke`, and `swf-inventory` succeeded; `ffdec-java8-probe` was **skipped** by the PR-trigger policy. This documentation-only PR run is not evidence of a fresh FFDec execution. The push-trigger query for this docs commit returned no run.
+- A fresh compare of `fix/bamboo-manual-save-browser-reload-v1` → `feat/canvas-village-pickup-persistence-v1` reports 25 commits ahead, 0 behind. The file delta includes modifications to `src/main.js`, `src/region-world-session.js`, and `src/region-world.js`, plus the Canvas pickup bridge/persistence modules and browser tests. This is a larger integrated delta than the 12-commit bridge→pickup child comparison above; these comparisons have different endpoints and must not be conflated.
+- The compare confirms why a blind merge is unsafe: the pickup branch changes the live Canvas entry point as well as the shadow-session modules. Before any cutover, review those exact diffs against the current guarded manual-save baseline and run the full browser journey on the final stacked head.
+- The main branch still does not contain the HTML5 foundation entry point; the exact compare `main` → `feature/html5-qstyle-foundation` is 952 commits ahead, 0 behind. Do not interpret that as 952 accepted RPG feature commits: it is a development foundation branch and remains unmerged.
