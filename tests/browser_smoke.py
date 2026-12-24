@@ -690,7 +690,8 @@ def main():
                 'cancelled load must preserve in-memory completion markers'
             )
             page.reload(wait_until='networkidle')
-            assert page.locator('#silver').inner_text() == '10'
+            # Startup recovery now restores the just-saved completed checkpoint automatically.
+            assert page.locator('#silver').inner_text() == '40'
             # Cancel local checkpoint preview: current run and stored checkpoint stay intact.
             load_previews = []
             page.once('dialog', lambda dialog: (load_previews.append(dialog.message), dialog.dismiss()))
