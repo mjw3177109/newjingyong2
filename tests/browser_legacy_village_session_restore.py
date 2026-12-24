@@ -48,9 +48,14 @@ def main():
             # Close the post-pickup dialogue before checkpointing; the restore bridge
             # intentionally rejects dialogue-active snapshots as non-resumable.
             page.keyboard.press("e")
+            page.locator("#dialog").wait_for(state="hidden")
+            # The pickup transaction persists while its dialogue is open. Dismissing
+            # it changes in-memory state only, so explicitly save the resumable state.
+            page.locator("#save").click()
             raw_before_reload = page.evaluate("(key) => localStorage.getItem(key)", SAVE_KEY)
             assert raw_before_reload, "Canvas pickup did not persist the legacy checkpoint"
             saved = json.loads(raw_before_reload)
+            assert saved["game"]["dialog"] == ""
             assert saved["game"]["flags"]["herbTaken"] is True
             assert "清心草" in saved["game"]["inventory"]
 
