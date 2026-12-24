@@ -28,7 +28,19 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
   return {outcome:'unsupported-state',state,session:null};
  }
 
- if(state.flags?.herbTaken===true){
+ // The legacy checkpoint and shadow region projection are two views of one
+ // pickup fact. A disagreement is corruption/partial migration, not a cue
+ // to silently prefer either side. Missing sidecar data remains migratable.
+ const projectedPickup=known['demo-village']?.pickups?.herb;
+ const legacyTaken=state.flags?.herbTaken===true;
+ if(projectedPickup!==undefined){
+  if(!projectedPickup||typeof projectedPickup!=='object'||
+     typeof projectedPickup.taken!=='boolean'||
+     projectedPickup.taken!==legacyTaken)
+   return {outcome:'unsupported-state',state,session:null};
+ }
+
+ if(legacyTaken){
   known['demo-village']??={npcs:{},pickups:{}};
   known['demo-village'].pickups??={};
   known['demo-village'].pickups.herb={taken:true};
