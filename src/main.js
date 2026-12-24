@@ -183,7 +183,6 @@ function newGame(){
 }
 function doMove(dx,dy){
  if(startupSaveBlocked){toast('本机存档异常，已暂停移动与交互；请先导入有效存档或重新开始');return;}
- if(startupSaveBlocked){toast('本机存档异常，已暂停游戏操作；请导入有效存档或明确重新开始');return;}
  if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!saveBambooSession(browserStorage,next)){toast('山径位置保存失败，移动已取消');return;}bambooSession=next;paint();}return;}
  update(move(state,dx,dy));
 }
@@ -336,8 +335,6 @@ function multiEnemyTechnique(targetId){
   toast('武功状态未能安全保存，本次施展已取消');return;
  }
  multiEnemyTechniqueMode=false;paint();
-if(startupRecovery.status==='restored')toast('已自动恢复上次本机进度');
-else if(startupSaveBlocked)toast('发现无法解码的本机存档；原始数据已保护，请导入有效存档或明确重新开始');
 if(startupRecovery.status==='restored')toast('已自动恢复上次本机进度');
 else if(startupSaveBlocked)toast('发现损坏的本机存档；已保护原数据，请导入有效存档或明确重新开始');
  if(result.outcome==='victory')toast('竹影点穴制胜！试炼胜利');
