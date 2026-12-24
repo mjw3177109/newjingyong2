@@ -94,12 +94,13 @@ const keyName = 'jianghu-q-save-v1';
 // explicitly starts a new game.
 const startupRecovery=readStartupCheckpoint(
  typeof localStorage==='undefined'?null:localStorage,
- keyName,decodeCheckpoint,MAX_SAVE_FILE_BYTES
+ keyName,decodeDemoProgressCheckpoint,MAX_SAVE_FILE_BYTES
 );
 let startupSaveBlocked=startupRecovery.status==='invalid'||startupRecovery.status==='oversize';
 if(startupRecovery.status==='restored'){
  state=startupRecovery.checkpoint.game;
  eventHistory=startupRecovery.checkpoint.eventHistory;
+ techniqueProgression=startupRecovery.checkpoint.techniqueProgression;
 }
 // Private region entry snapshot: independent of the user's manually saved V2 checkpoint.
 function clearBambooEntry(){try{browserStorage.removeItem(bambooEntryKey);return browserStorage.getItem(bambooEntryKey)===null;}catch{return false;}}
@@ -140,7 +141,7 @@ if(recoveryPlan.status==='blocked' || recoveryPlan.status==='invalid') {
  toast(`旧存档恢复已安全暂停（${recoveryPlan.reason}）；原始数据未删除。`);
 }
 function update(next){state=next;paint();}
-function save(){if(bambooSession){saveBambooManualProgress(bambooSession,persistBambooRecoveryPair,()=>installBambooRecoveryRuntimeLock(document),toast);return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');browserStorage.setItem(keyName,raw);if(browserStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
+function save(){if(startupSaveBlocked){toast('本机存档无法安全解码，已保护原始数据；请导入有效存档或明确重新开始');return;}if(bambooSession){saveBambooManualProgress(bambooSession,persistBambooRecoveryPair,()=>installBambooRecoveryRuntimeLock(document),toast);return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');browserStorage.setItem(keyName,raw);if(browserStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=browserStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
  // Apply the same UTF-8 byte cap as portable JSON imports before parsing local data.
  if(raw && new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES){toast('本机存档超过 64 KB，已拒绝读取');return;}
@@ -155,7 +156,7 @@ function load(){let raw;try{raw=browserStorage.getItem(keyName);}catch{toast('�
  if(!window.confirm(preview)){toast('已取消读取，当前进度未变');return;}
  if(!clearBambooEntry()){toast('无法清除山径入口快照，未读取存档');return;}
  if(!clearBambooSession(browserStorage)){toast('无法清除山径记录，未读取存档');return;}
- if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未读取存档');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();update(parsed);toast('进度读取成功');}
+ if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未读取存档');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory=checkpoint.eventHistory;techniqueProgression=envelope?envelope.techniqueProgression:createDemoTechniqueProgression();startupSaveBlocked=false;update(parsed);toast('进度读取成功');}
 // Reset both in-memory progress and this browser's saved checkpoint only after consent.
 // If storage is blocked, keep the current run rather than leaving a stale save.
 function newGame(){
@@ -176,6 +177,7 @@ function newGame(){
  if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未重新开始');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory={};startupSaveBlocked=false;update(initialState());toast('已重新开始原创试玩');
 }
 function doMove(dx,dy){
+ if(startupSaveBlocked){toast('本机存档异常，已暂停游戏操作；请导入有效存档或明确重新开始');return;}
  if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!saveBambooSession(browserStorage,next)){toast('山径位置保存失败，移动已取消');return;}bambooSession=next;paint();}return;}
  update(move(state,dx,dy));
 }
@@ -192,6 +194,7 @@ const DEMO_COMPLETION_MARKER={
  effects:[{path:['quest'],value:'completed'}]
 };
 function action(){
+ if(startupSaveBlocked){toast('本机存档异常，已暂停任务与交互；请先导入有效存档或重新开始');return;}
  if(bambooSession){
   const returned=leaveBambooPass(bambooSession,state);
   if(returned){
@@ -327,6 +330,8 @@ function multiEnemyTechnique(targetId){
  }
  multiEnemyTechniqueMode=false;paint();
 if(startupRecovery.status==='restored')toast('已自动恢复上次本机进度');
+else if(startupSaveBlocked)toast('发现无法解码的本机存档；原始数据已保护，请导入有效存档或明确重新开始');
+if(startupRecovery.status==='restored')toast('已自动恢复上次本机进度');
 else if(startupSaveBlocked)toast('发现损坏的本机存档；已保护原数据，请导入有效存档或明确重新开始');
  if(result.outcome==='victory')toast('竹影点穴制胜！试炼胜利');
  else if(result.outcome==='defeat')toast('招式已施展，但试炼失败并返回村口');
@@ -409,10 +414,12 @@ function multiEnemyDrink(){
  else toast(`服用回春散恢复 ${result.healed} 点；受到反击 ${result.damageTaken} 点`);
 }
 function techniqueAction(){
+ if(startupSaveBlocked){toast('本机存档异常，已暂停战斗操作；请先导入有效存档或重新开始');return;}
  if(bambooSession)return;
  commitCombatResult(dispatchCombatCommand(state,{type:'technique',techniqueId:'bamboo_thrust'},techniqueProgression));
 }
 function combatAction(command){
+ if(startupSaveBlocked){toast('本机存档异常，已暂停战斗操作；请先导入有效存档或重新开始');return;}
  if(bambooSession)return;
  commitCombatResult(dispatchCombatCommand(state,{type:'action',action:command},techniqueProgression));
 }
