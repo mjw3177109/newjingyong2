@@ -65,3 +65,25 @@ test('bridge fails closed when unrelated legacy state extensions cannot be clone
  assert.equal(result.state,input.state);
  assert.equal(input.state.flags.herbTaken,false);
 });
+
+test('bridge rejects conflicting legacy and shadow pickup flags without choosing a winner',()=>{
+ const input=fixture();
+ const shadowTaken={...input,regionStates:{'demo-village':{npcs:{},pickups:{herb:{taken:true}}}}};
+ const legacyTaken={...input,state:{...input.state,flags:{...input.state.flags,herbTaken:true}},regionStates:{'demo-village':{npcs:{},pickups:{herb:{taken:false}}}}};
+ for(const candidate of [shadowTaken,legacyTaken]){
+  const before=structuredClone(candidate.state);
+  assert.doesNotThrow(()=>collectLegacyVillagePickup(candidate));
+  const result=collectLegacyVillagePickup(candidate);
+  assert.equal(result.outcome,'unsupported-state');
+  assert.deepEqual(result.state,before);
+  assert.equal(result.session,null);
+ }
+});
+
+test('bridge permits a missing legacy shadow pickup entry to be projected from the legacy checkpoint',()=>{
+ const input=fixture();
+ const result=collectLegacyVillagePickup(input,{});
+ assert.equal(result.outcome,'collected');
+ assert.equal(result.state.flags.herbTaken,true);
+ assert.deepEqual(result.session.regionStates['demo-village'].pickups.herb,{taken:true});
+});
