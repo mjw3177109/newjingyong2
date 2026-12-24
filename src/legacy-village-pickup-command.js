@@ -1,11 +1,25 @@
 // Safe command bridge from legacy Canvas state to a shadow World Session.
 // It never writes Storage, mutates input state, or changes Canvas authority.
+import {parseSave} from './engine.js';
 import {createDemoVillageRegion} from './demo-village-region.js';
 import {createRegionWorld} from './region-world.js';
 import {projectLegacyVillageState} from './legacy-village-shadow-projection.js';
 import {collectWorldPickup} from './region-world-interactions.js';
 
 const world=createRegionWorld([createDemoVillageRegion()],[]);
+
+function hasValidLegacyCheckpoint(state){
+ // Validate the canonical game-save fields with the engine's single source of
+ // truth. Non-save extension properties remain outside this projection and
+ // continue to be preserved by the bridge's clone step.
+ if(!state||typeof state!=='object'||state.version!==2)return false;
+ const checkpoint={
+  version:state.version,player:state.player,quest:state.quest,
+  inventory:state.inventory,flags:state.flags,equipment:state.equipment,
+  combat:state.combat,dialog:state.dialog,journal:state.journal
+ };
+ try{return parseSave(JSON.stringify(checkpoint))!==null;}catch{return false;}
+}
 
 export function collectLegacyVillagePickup(input,actorId='herb'){
  const {
@@ -28,16 +42,16 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
   return {outcome:'unsupported-state',state,session:null};
  }
 
+ // Reject any invalid canonical legacy save before projecting it. The engine
+ // parser owns inventory, equipment, quest, position, combat and journal rules.
+ if(!hasValidLegacyCheckpoint(state))
+  return {outcome:'unsupported-state',state,session:null};
+
  // The legacy checkpoint and shadow region projection are two views of one
  // pickup fact. A disagreement is corruption/partial migration, not a cue
  // to silently prefer either side. Missing sidecar data remains migratable.
  const projectedPickup=known['demo-village']?.pickups?.herb;
- const legacyTaken=state.flags?.herbTaken;
- // The legacy engine's save validator requires the pickup flag and inventory
- // membership to describe the same fact. Reject corrupt pairs before projecting.
- if(!Array.isArray(state.inventory)||typeof legacyTaken!=='boolean'||
-    legacyTaken!==state.inventory.includes('清心草'))
-  return {outcome:'unsupported-state',state,session:null};
+ const legacyTaken=state.flags.herbTaken;
  if(projectedPickup!==undefined){
   if(!projectedPickup||typeof projectedPickup!=='object'||
      typeof projectedPickup.taken!=='boolean'||
