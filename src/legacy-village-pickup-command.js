@@ -43,7 +43,15 @@ export function restoreLegacyVillageSession(input){
  if(!hasValidLegacyCheckpoint(state))
   return {outcome:'unsupported-state',state,session:null};
 
- const projectedPickup=known['demo-village']?.pickups?.herb;
+ const village=known['demo-village'];
+ const isRecord=value=>value!==null&&typeof value==='object'&&!Array.isArray(value)&&
+  (Object.getPrototypeOf(value)===Object.prototype||Object.getPrototypeOf(value)===null);
+ // Reject malformed persisted village containers before migration writes into the clone.
+ if(village!==undefined&&(!isRecord(village)||
+    (village.pickups!==undefined&&!isRecord(village.pickups))))
+  return {outcome:'unsupported-state',state,session:null};
+
+ const projectedPickup=village?.pickups?.herb;
  const legacyTaken=state.flags.herbTaken;
  if(projectedPickup!==undefined){
   if(!projectedPickup||typeof projectedPickup!=='object'||
