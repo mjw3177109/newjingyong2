@@ -80,6 +80,19 @@ test('bridge rejects conflicting legacy and shadow pickup flags without choosing
  }
 });
 
+test('bridge rejects disagreement between legacy herb flag and inventory membership',()=>{
+ const input=fixture();
+ const flagWithoutItem={...input,state:{...input.state,flags:{...input.state.flags,herbTaken:true}}};
+ const itemWithoutFlag={...input,state:{...input.state,inventory:['清心草']}};
+ for(const candidate of [flagWithoutItem,itemWithoutFlag]){
+  const before=structuredClone(candidate.state);
+  const result=collectLegacyVillagePickup(candidate);
+  assert.equal(result.outcome,'unsupported-state');
+  assert.deepEqual(result.state,before);
+  assert.equal(result.session,null);
+ }
+});
+
 test('bridge permits a missing legacy shadow pickup entry to be projected from the legacy checkpoint',()=>{
  const input=fixture();
  const result=collectLegacyVillagePickup(input);
