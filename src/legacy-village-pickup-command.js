@@ -21,7 +21,9 @@ function hasValidLegacyCheckpoint(state){
  try{return parseSave(JSON.stringify(checkpoint))!==null;}catch{return false;}
 }
 
-export function collectLegacyVillagePickup(input,actorId='herb'){
+// Rebuild a read-only shadow session from the persisted legacy checkpoint.
+// The legacy save remains authoritative; a present sidecar must agree with it.
+export function restoreLegacyVillageSession(input){
  const {
   state,eventHistory={},techniqueProgression,regionStates={},
   bambooSession=null,multiEnemyEncounter=null
@@ -30,26 +32,17 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
  if(!world||!state||bambooSession!==null||multiEnemyEncounter!==null)
   return {outcome:'unsupported-state',state,session:null};
 
- // A malformed or non-cloneable sidecar must fail closed rather than throw
- // before the projection validator can reject it.
  if(!regionStates||typeof regionStates!=='object'||Array.isArray(regionStates))
   return {outcome:'unsupported-state',state,session:null};
 
  let known;
- try{
-  known=structuredClone(regionStates);
- }catch{
+ try{known=structuredClone(regionStates);}catch{
   return {outcome:'unsupported-state',state,session:null};
  }
 
- // Reject any invalid canonical legacy save before projecting it. The engine
- // parser owns inventory, equipment, quest, position, combat and journal rules.
  if(!hasValidLegacyCheckpoint(state))
   return {outcome:'unsupported-state',state,session:null};
 
- // The legacy checkpoint and shadow region projection are two views of one
- // pickup fact. A disagreement is corruption/partial migration, not a cue
- // to silently prefer either side. Missing sidecar data remains migratable.
  const projectedPickup=known['demo-village']?.pickups?.herb;
  const legacyTaken=state.flags.herbTaken;
  if(projectedPickup!==undefined){
@@ -59,6 +52,8 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
    return {outcome:'unsupported-state',state,session:null};
  }
 
+ // A missing sidecar is a supported legacy checkpoint migration. Never
+ // overwrite a contradictory sidecar or infer a pickup from inventory alone.
  if(legacyTaken){
   known['demo-village']??={npcs:{},pickups:{}};
   known['demo-village'].pickups??={};
@@ -70,18 +65,23 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
   techniqueProgression,regionStates:known,bambooSession,multiEnemyEncounter
  });
  if(!session)return {outcome:'unsupported-state',state,session:null};
+ return {outcome:'restored',state,session};
+}
 
- const result=collectWorldPickup(world,session,actorId);
+export function collectLegacyVillagePickup(input,actorId='herb'){
+ const restored=restoreLegacyVillageSession(input);
+ if(restored.outcome!=='restored')
+  return {outcome:'unsupported-state',state:restored.state,session:null};
+
+ const result=collectWorldPickup(world,restored.session,actorId);
  if(result.outcome!=='collected')
-  return {outcome:result.outcome,state,session:result.session};
+  return {outcome:result.outcome,state:restored.state,session:result.session};
 
  // Legacy state may carry unrelated extension properties. Never let an
  // uncloneable extension throw after the shadow command has succeeded.
  let next;
- try{
-  next=structuredClone(state);
- }catch{
-  return {outcome:'unsupported-state',state,session:null};
+ try{next=structuredClone(restored.state);}catch{
+  return {outcome:'unsupported-state',state:restored.state,session:null};
  }
  next.inventory=[...result.session.inventory];
  next.flags.herbTaken=true;
