@@ -32,7 +32,12 @@ export function collectLegacyVillagePickup(input,actorId='herb'){
  // pickup fact. A disagreement is corruption/partial migration, not a cue
  // to silently prefer either side. Missing sidecar data remains migratable.
  const projectedPickup=known['demo-village']?.pickups?.herb;
- const legacyTaken=state.flags?.herbTaken===true;
+ const legacyTaken=state.flags?.herbTaken;
+ // The legacy engine's save validator requires the pickup flag and inventory
+ // membership to describe the same fact. Reject corrupt pairs before projecting.
+ if(!Array.isArray(state.inventory)||typeof legacyTaken!=='boolean'||
+    legacyTaken!==state.inventory.includes('清心草'))
+  return {outcome:'unsupported-state',state,session:null};
  if(projectedPickup!==undefined){
   if(!projectedPickup||typeof projectedPickup!=='object'||
      typeof projectedPickup.taken!=='boolean'||
