@@ -783,7 +783,7 @@ def main():
             assert imported_checkpoint['game']['quest'] == 'completed'
             assert imported_checkpoint['eventHistory'] == completed_history
             imported_page.reload(wait_until='networkidle')
-            assert imported_page.locator('#silver').inner_text() == '10', 'checkpoint must require explicit load after refresh'
+            assert imported_page.locator('#silver').inner_text() == '40', 'saved portable import must auto-restore after refresh'
             imported_page.once('dialog', lambda dialog: dialog.accept())
             imported_page.locator('#load').click()
             assert imported_page.locator('#silver').inner_text() == '40'
