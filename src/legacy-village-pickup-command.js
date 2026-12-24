@@ -1,6 +1,6 @@
 // Safe command bridge from legacy Canvas state to a shadow World Session.
 // It never writes Storage, mutates input state, or changes Canvas authority.
-import {parseSave} from './engine.js';
+import {parseSave,SAVE_VERSION} from './engine.js';
 import {createDemoVillageRegion} from './demo-village-region.js';
 import {createRegionWorld} from './region-world.js';
 import {projectLegacyVillageState} from './legacy-village-shadow-projection.js';
@@ -12,7 +12,7 @@ function hasValidLegacyCheckpoint(state){
  // Validate the canonical game-save fields with the engine's single source of
  // truth. Non-save extension properties remain outside this projection and
  // continue to be preserved by the bridge's clone step.
- if(!state||typeof state!=='object'||state.version!==2)return false;
+ if(!state||typeof state!=='object'||state.version!==SAVE_VERSION)return false;
  const checkpoint={
   version:state.version,player:state.player,quest:state.quest,
   inventory:state.inventory,flags:state.flags,equipment:state.equipment,
