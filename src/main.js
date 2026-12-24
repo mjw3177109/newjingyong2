@@ -21,6 +21,7 @@ import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
 import {saveBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {decodeBambooEntry} from './bamboo-entry-validation.js';
+import {readStartupCheckpoint} from './startup-save-recovery.js';
 import {decodeBambooSession,encodeBambooSession} from './bamboo-session-codec.js';
 import {commitBambooRecoveryPair} from './bamboo-entry-session-transaction.js';
 import {saveBambooManualProgress} from './bamboo-manual-save.js';
@@ -88,6 +89,18 @@ for(const id of ['hero','elder','merchant','herb','bandit']){
  const img=new Image();img.src=`./assets/${id}.svg`;img.onload=()=>paint();images[id]=img;
 }
 const keyName = 'jianghu-q-save-v1';
+// Restore ordinary manual saves automatically on page startup. A malformed save
+// is preserved and locks overwrite until the player imports a valid save or
+// explicitly starts a new game.
+const startupRecovery=readStartupCheckpoint(
+ typeof localStorage==='undefined'?null:localStorage,
+ keyName,decodeCheckpoint,MAX_SAVE_FILE_BYTES
+);
+let startupSaveBlocked=startupRecovery.status==='invalid'||startupRecovery.status==='oversize';
+if(startupRecovery.status==='restored'){
+ state=startupRecovery.checkpoint.game;
+ eventHistory=startupRecovery.checkpoint.eventHistory;
+}
 // Private region entry snapshot: independent of the user's manually saved V2 checkpoint.
 function clearBambooEntry(){try{browserStorage.removeItem(bambooEntryKey);return browserStorage.getItem(bambooEntryKey)===null;}catch{return false;}}
 function persistBambooRecoveryPair(session){
@@ -160,7 +173,7 @@ function newGame(){
   browserStorage.removeItem(keyName);
   if(browserStorage.getItem(keyName)!==null){toast('本机存档未能清除，未重新开始');return;}
  }catch{toast('无法清除本机存档，未重新开始');return;}
- if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未重新开始');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory={};update(initialState());toast('已重新开始原创试玩');
+ if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未重新开始');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory={};startupSaveBlocked=false;update(initialState());toast('已重新开始原创试玩');
 }
 function doMove(dx,dy){
  if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!saveBambooSession(browserStorage,next)){toast('山径位置保存失败，移动已取消');return;}bambooSession=next;paint();}return;}
@@ -313,6 +326,8 @@ function multiEnemyTechnique(targetId){
   toast('武功状态未能安全保存，本次施展已取消');return;
  }
  multiEnemyTechniqueMode=false;paint();
+if(startupRecovery.status==='restored')toast('已自动恢复上次本机进度');
+else if(startupSaveBlocked)toast('发现损坏的本机存档；已保护原数据，请导入有效存档或明确重新开始');
  if(result.outcome==='victory')toast('竹影点穴制胜！试炼胜利');
  else if(result.outcome==='defeat')toast('招式已施展，但试炼失败并返回村口');
  else toast(`竹影点穴命中 ${targetId}，造成 ${result.damageDealt} 点伤害，消耗 ${result.mpCost} 内力`);
@@ -603,7 +618,7 @@ function paint(){
  }
  document.querySelector('.scene-heading').setAttribute('aria-label','当前地图：青竹村');
  document.querySelector('.scene-heading').firstElementChild.querySelector('.scene-name').textContent='青竹村';
- $('save').disabled=false;$('export-save').disabled=false;
+ $('save').disabled=startupSaveBlocked;$('export-save').disabled=false;
  // The keeper only exists in the bamboo region; disable its touch shortcut in the village.
  $('step-npc').disabled=true;
  $('step-npc').textContent='靠近守径人（仅竹风山径可用）';
