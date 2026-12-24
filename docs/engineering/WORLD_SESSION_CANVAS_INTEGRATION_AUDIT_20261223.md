@@ -1,0 +1,93 @@
+# World Session / Canvas Integration Audit — 2026-12-23
+
+## Scope
+
+This is a source-grounded integration checkpoint. It does not claim that the whole RPG is integrated, that original-game parity is achieved, or that any original story event has been semantically verified.
+
+## Repository snapshot
+
+- Repository: `mjw3177109/newjingyong2`
+- Default branch: `main`
+- Main HEAD observed this run: `f960b9a7405faca04ca313606ab1b236d85ed4bf`
+- Main still has no `package.json`; the runnable HTML5 foundation is on `feature/html5-qstyle-foundation`.
+- Branch search returned 100 entries on page one and 11 on page two (111 existing branches before this audit branch was added).
+- Open PRs include #109, #108, #107, #106 and the earlier World Session / pickup integration series. No PR was merged and main was not modified.
+
+## Latest verified CI: retreat checkpoint
+
+PR #109 head `f130e61f9ab426b8867f8edd7213afa488598ea7`.
+
+- Push run [#51451980809](https://github.com/mjw3177109/newjingyong2/actions/runs/51451980809): html5-tests, browser-smoke, swf-inventory and ffdec-java8-probe all completed successfully.
+- Pull-request run [#51451990746](https://github.com/mjw3177109/newjingyong2/actions/runs/51451990746): the same four jobs all completed successfully.
+- Chromium actually executed retreat write-failure rollback, silent-write-drop rollback, terminal checkpoint persistence/reload, learned techniques, area techniques, and import-over-terminal-checkpoint.
+- FFDec Java 8 actually ran the private ephemeral CLI export against the repository's original SWF; the SWF Inventory job also completed its structural probes.
+
+PR #109 remains Draft and open. Its test-only change does not establish original-game story semantics.
+
+## Pickup integration chain: compare and verify before cutover
+
+The following branch comparisons were made against their exact stated parents:
+
+| Step | Parent → child | Delta | Meaning |
+|---|---|---:|---|
+| Legacy bridge | `fix/bamboo-manual-save-browser-reload-v1` → `feat/legacy-canvas-village-pickup-bridge-v1` | 13 commits | Read-only adapter from legacy Canvas state to shadow World Session |
+| Canvas pickup | bridge → `feat/canvas-village-pickup-persistence-v1` | 12 commits | Player-facing Canvas pickup plus checkpoint persistence and reload E2E |
+| Storage failure E2E | Canvas pickup → `feat/canvas-pickup-storage-failure-e2e-v1` | 2 commits | Inject storage write failure and retry |
+| Existing checkpoint rollback | failure E2E → `test/canvas-pickup-existing-checkpoint-rollback-v1` | 1 commit | Preserve exact pre-existing checkpoint on failure |
+
+The pickup transition itself is pure and immutable; the Canvas integration is a separate layer. The PR #93 branch includes the visible interaction and persistence journey. PR #94 adds storage-failure browser coverage. PR #95 attempted to preserve an existing checkpoint, but its initial test injection kept failing during compensation too.
+
+### Failure found and correction verified
+
+The PR #95 head `8dcc0371643ee9e0e0d689649df4227c5b5d161d` failed both its Push and PR browser jobs:
+
+- [Push run #51147079523](https://github.com/mjw3177109/newjingyong2/actions/runs/51147079523)
+- [PR run #51136150536](https://github.com/mjw3177109/newjingyong2/actions/runs/51136150536)
+
+The actual Chromium log showed the test expected a normal rollback notice but got the quarantine notice:
+`采集存档回滚失败，游戏操作已锁定；请勿刷新或覆盖存档`.
+
+Root cause: the injected `setItem` failure remained enabled during the compensating write, so the test accidentally forced rollback to fail as well.
+
+PR #96 corrects the fixture to fail only the attempted pickup write, then permits the compensation write to restore the exact previous bytes. Its head is `cd71fa2dcb96da000c8c3a73d54c093e42ab3675`; both associated runs completed successfully:
+
+- [Push run #51147105387](https://github.com/mjw3177109/newjingyong2/actions/runs/51147105387)
+- [PR run #51147121265](https://github.com/mjw3177109/newjingyong2/actions/runs/51147121265)
+
+This is an important test-fixture correction, not evidence that the entire World Session has replaced the legacy runtime.
+
+## Cutover constraints derived from inspected diffs
+
+1. Keep `src/main.js` on the guarded manual-save / bamboo-recovery baseline until each feature is ported and proven; do not replace it with a parallel World Session bootstrap.
+2. Treat World Session pure transitions, legacy shadow projection, Canvas wiring, and Storage persistence as separate acceptance layers.
+3. Preserve the existing `jianghu-q-save-v1` checkpoint and bamboo entry/session pair while the shadow model is being integrated.
+4. A pickup success must update inventory and the region pickup flag together; repeated pickup must be idempotent.
+5. A failed checkpoint write must leave both the live Canvas state and the exact prior checkpoint unchanged. If compensation cannot be verified, keep the runtime quarantined rather than claiming rollback.
+6. Do not cut over NPC, pickup, combat, equipment, or travel as one bulk merge. Use one vertical slice and one exact base at a time.
+7. Before merging any stacked PR, rebase/retarget only after its parent is accepted and rerun all four CI jobs on the resulting head.
+
+## Recommended next vertical slice
+
+The smallest useful next slice is **World Session pickup read projection after reload**, not another new feature:
+
+- Start from the tested legacy manual-save baseline.
+- Read the persisted legacy checkpoint and reconstruct the shadow World Session using the same trusted registry.
+- Verify the projected region pickup flag and legacy inventory agree.
+- Reject disagreement rather than choosing one side silently.
+- Keep the legacy checkpoint authoritative until an explicit cutover gate passes.
+- Add Chromium coverage for save → full reload → projection → duplicate pickup rejection, including a deliberately inconsistent checkpoint fixture.
+
+This closes the remaining boundary between a persisted legacy pickup and a reconstructed shadow World Session without prematurely changing authority.
+
+## Original SWF evidence boundary
+
+The story audit ledger on `feature/html5-qstyle-foundation` still has an empty original-event table. It records:
+
+- DoAction: 2,468
+- FrameLabel: 243
+- DefineSprite: 372
+- IF 6607: root timeline frame 55 / DoAction ordinal 9; fall-through 6612; branch target 6623; relative displacement 11.
+
+The latest structural audit and FFDec probe do not establish condition-stack origin, variable names/values, runtime reachability, or true/false branch effects. The audit ledger explicitly records **0 semantically verified original story events and 0 HTML5 mappings**. All village/NPC/pickup/combat examples in the feature branches are original demo content and must not be counted as original-game evidence.
+
+No original SWF art, audio, dialogue, or extracted assets are added by this audit. Commercial publication of protected story content remains blocked until adaptation and distribution rights are documented.
