@@ -146,7 +146,7 @@ if(recoveryPlan.status==='blocked' || recoveryPlan.status==='invalid') {
  toast(`旧存档恢复已安全暂停（${recoveryPlan.reason}）；原始数据未删除。`);
 }
 function update(next){state=next;paint();}
-function save(){if(startupSaveBlocked){toast('本机存档无法安全解码，已保护原始数据；请导入有效存档或明确重新开始');return;}if(bambooSession){saveBambooManualProgress(bambooSession,persistBambooRecoveryPair,()=>installBambooRecoveryRuntimeLock(document),toast);return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');browserStorage.setItem(keyName,raw);if(browserStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
+function save(){if(bambooSession){saveBambooManualProgress(bambooSession,persistBambooRecoveryPair,()=>installBambooRecoveryRuntimeLock(document),toast);return;}try{const raw=encodeDemoProgressCheckpoint(state,eventHistory,techniqueProgression);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');browserStorage.setItem(keyName,raw);if(browserStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
 function load(){let raw;try{raw=browserStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
  // Apply the same UTF-8 byte cap as portable JSON imports before parsing local data.
  if(raw && new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES){toast('本机存档超过 64 KB，已拒绝读取');return;}
@@ -418,13 +418,13 @@ function multiEnemyDrink(){
  else toast(`服用回春散恢复 ${result.healed} 点；受到反击 ${result.damageTaken} 点`);
 }
 function techniqueAction(){
- if(startupSaveBlocked){toast('本机存档异常，已暂停战斗操作；请先导入有效存档或重新开始');return;}
  if(bambooSession)return;
+ if(startupSaveBlocked){toast('本机存档异常，已暂停战斗操作；请先导入有效存档或重新开始');return;}
  commitCombatResult(dispatchCombatCommand(state,{type:'technique',techniqueId:'bamboo_thrust'},techniqueProgression));
 }
 function combatAction(command){
- if(startupSaveBlocked){toast('本机存档异常，已暂停战斗操作；请先导入有效存档或重新开始');return;}
  if(bambooSession)return;
+ if(startupSaveBlocked){toast('本机存档异常，已暂停战斗操作；请先导入有效存档或重新开始');return;}
  commitCombatResult(dispatchCombatCommand(state,{type:'action',action:command},techniqueProgression));
 }
 // Mouse and touch taps move only one legal tile; they never auto-trigger dialogue or combat.
