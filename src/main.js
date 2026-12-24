@@ -93,8 +93,13 @@ const keyName = 'jianghu-q-save-v1';
 // is preserved and locks overwrite until the player imports a valid save or
 // explicitly starts a new game.
 const startupRecovery=readStartupCheckpoint(
- typeof localStorage==='undefined'?null:localStorage,
- keyName,decodeDemoProgressCheckpoint,MAX_SAVE_FILE_BYTES
+ browserStorage,
+ keyName,raw=>{
+  const envelope=decodeDemoProgressCheckpoint(raw);
+  if(envelope)return envelope;
+  const legacy=decodeCheckpoint(raw);
+  return legacy?{...legacy,techniqueProgression:createDemoTechniqueProgression()}:null;
+ },MAX_SAVE_FILE_BYTES
 );
 let startupSaveBlocked=startupRecovery.status==='invalid'||startupRecovery.status==='oversize';
 if(startupRecovery.status==='restored'){
@@ -177,6 +182,7 @@ function newGame(){
  if(!clearMultiEnemySession(multiEnemyStorage())){toast('无法清除群战记录，未重新开始');return;}multiEnemyEncounter=null;bambooSession=null;eventHistory={};startupSaveBlocked=false;update(initialState());toast('已重新开始原创试玩');
 }
 function doMove(dx,dy){
+ if(startupSaveBlocked){toast('本机存档异常，已暂停移动与交互；请先导入有效存档或重新开始');return;}
  if(startupSaveBlocked){toast('本机存档异常，已暂停游戏操作；请导入有效存档或明确重新开始');return;}
  if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!saveBambooSession(browserStorage,next)){toast('山径位置保存失败，移动已取消');return;}bambooSession=next;paint();}return;}
  update(move(state,dx,dy));
@@ -302,6 +308,7 @@ function learnTechnique(){
  update(next);toast('已学会竹影点穴；可在试炼战斗中施展');
 }
 function commitCombatResult(result){
+ if(startupSaveBlocked){toast('本机存档异常，已暂停战斗结算；请先导入有效存档或重新开始');return;}
  if(!result){toast('当前战斗状态不允许此操作');return;}
  techniqueProgression=result.progression;
  const previous=state;const next=result.state;
