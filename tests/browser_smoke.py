@@ -696,7 +696,8 @@ def main():
             load_previews = []
             page.once('dialog', lambda dialog: (load_previews.append(dialog.message), dialog.dismiss()))
             page.locator('#load').click()
-            assert page.locator('#silver').inner_text() == '10'
+            # Dismissing the load confirmation must preserve the auto-restored current run.
+            assert page.locator('#silver').inner_text() == '40'
             assert page.evaluate("JSON.parse(localStorage.getItem('jianghu-q-save-v1')).game.quest") == 'completed'
             page.once('dialog', lambda dialog: (load_previews.append(dialog.message), dialog.accept()))
             page.locator('#load').click()
