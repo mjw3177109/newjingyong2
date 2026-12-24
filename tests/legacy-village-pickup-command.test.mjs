@@ -100,3 +100,27 @@ test('bridge permits a missing legacy shadow pickup entry to be projected from t
  assert.equal(result.state.flags.herbTaken,true);
  assert.deepEqual(result.session.regionStates['demo-village'].pickups.herb,{taken:true});
 });
+
+test('bridge rejects malformed canonical save fields using the engine save validator',()=>{
+ const invalidSnapshots=[
+  {...fixture(),state:{...fixture().state,player:{...fixture().state.player,hp:0}}},
+  {...fixture(),state:{...fixture().state,equipment:{weapon:'竹纹短剑'}}},
+  {...fixture(),state:{...fixture().state,player:{...fixture().state.player,x:999}}},
+  {...fixture(),state:{...fixture().state,quest:'completed'}}
+ ];
+ for(const candidate of invalidSnapshots){
+  const before=structuredClone(candidate.state);
+  const result=collectLegacyVillagePickup(candidate);
+  assert.equal(result.outcome,'unsupported-state');
+  assert.deepEqual(result.state,before);
+  assert.equal(result.session,null);
+ }
+});
+
+test('bridge continues to preserve cloneable non-save extension properties',()=>{
+ const input=fixture();
+ input.state.runtimeExtension={source:'canvas-runtime'};
+ const result=collectLegacyVillagePickup(input);
+ assert.equal(result.outcome,'collected');
+ assert.deepEqual(result.state.runtimeExtension,{source:'canvas-runtime'});
+});
