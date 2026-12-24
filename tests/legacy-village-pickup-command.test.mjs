@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/engine.js';
 import {createDemoTechniqueProgression} from '../src/demo-technique-progression.js';
-import {collectLegacyVillagePickup} from '../src/legacy-village-pickup-command.js';
+import {collectLegacyVillagePickup,restoreLegacyVillageSession} from '../src/legacy-village-pickup-command.js';
 
 const fixture=()=>{
  const state=initialState();
@@ -123,4 +123,46 @@ test('bridge continues to preserve cloneable non-save extension properties',()=>
  const result=collectLegacyVillagePickup(input);
  assert.equal(result.outcome,'collected');
  assert.deepEqual(result.state.runtimeExtension,{source:'canvas-runtime'});
+});
+
+test('reload projection reconstructs the shadow session from a persisted legacy checkpoint',()=>{
+ const collected=collectLegacyVillagePickup(fixture());
+ const reloadedInput={
+  ...fixture(),
+  state:structuredClone(collected.state),
+  regionStates:structuredClone(collected.session.regionStates)
+ };
+ const before=structuredClone(reloadedInput);
+ const restored=restoreLegacyVillageSession(reloadedInput);
+ assert.equal(restored.outcome,'restored');
+ assert.deepEqual(restored.session.regionStates['demo-village'].pickups.herb,{taken:true});
+ assert.deepEqual(restored.session.inventory,['清心草']);
+ assert.deepEqual(reloadedInput,before,'reload projection must not mutate persisted legacy or sidecar data');
+ const duplicate=collectLegacyVillagePickup(reloadedInput);
+ assert.equal(duplicate.outcome,'already-collected');
+ assert.deepEqual(duplicate.state,reloadedInput.state);
+});
+
+test('reload projection migrates a missing sidecar from the authoritative legacy checkpoint',()=>{
+ const input=fixture();
+ input.state.flags.herbTaken=true;
+ input.state.inventory=['清心草'];
+ const before=structuredClone(input);
+ const restored=restoreLegacyVillageSession(input);
+ assert.equal(restored.outcome,'restored');
+ assert.deepEqual(restored.session.regionStates['demo-village'].pickups.herb,{taken:true});
+ assert.deepEqual(restored.session.inventory,['清心草']);
+ assert.deepEqual(input,before,'migration is a read-only projection');
+});
+
+test('reload projection rejects a contradictory persisted sidecar without modifying either source',()=>{
+ const input=fixture();
+ input.state.flags.herbTaken=true;
+ input.state.inventory=['清心草'];
+ input.regionStates={'demo-village':{npcs:{},pickups:{herb:{taken:false}}}};
+ const before=structuredClone(input);
+ const restored=restoreLegacyVillageSession(input);
+ assert.equal(restored.outcome,'unsupported-state');
+ assert.equal(restored.session,null);
+ assert.deepEqual(input,before);
 });
