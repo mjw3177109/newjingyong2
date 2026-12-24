@@ -166,3 +166,25 @@ test('reload projection rejects a contradictory persisted sidecar without modify
  assert.equal(restored.session,null);
  assert.deepEqual(input,before);
 });
+
+
+test('reload projection rejects malformed village sidecar containers without throwing',()=>{
+ const input=fixture();
+ input.state.flags.herbTaken=true;
+ input.state.inventory=['清心草'];
+ const malformed=[
+  'not-a-record',
+  {pickups:'not-a-record'},
+  {pickups:[]},
+  []
+ ];
+ for(const village of malformed){
+  const candidate={...input,regionStates:{'demo-village':village}};
+  const before=structuredClone(candidate.state);
+  assert.doesNotThrow(()=>restoreLegacyVillageSession(candidate));
+  const result=restoreLegacyVillageSession(candidate);
+  assert.equal(result.outcome,'unsupported-state');
+  assert.equal(result.session,null);
+  assert.deepEqual(candidate.state,before);
+ }
+});
