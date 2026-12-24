@@ -138,15 +138,26 @@ def main():
 
             # Finish the scout, then the rear archer; the encounter must remain active
             # until the final frontline enemy is defeated.
-            click_target(page, 835, 118)
-            raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
-            assert raw is not None, "session cleared before all enemies were defeated"
-            current = json.loads(raw)
-            remaining = {
-                item["id"]: item
-                for item in json.loads(current["combatSave"])["encounter"]["enemies"]
-            }
-            assert remaining["scout"]["hp"] == 0, "scout was not independently defeated"
+            # Keep targeting the scout until its own HP reaches zero. Each
+            # turn must reduce only the selected scout; do not assume one hit
+            # is lethal after equipment/damage progression changes.
+            previous_scout_hp = scout["scout"]["hp"]
+            for _ in range(5):
+                if previous_scout_hp == 0:
+                    break
+                click_target(page, 835, 118)
+                raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+                assert raw is not None, "session cleared before all enemies were defeated"
+                current = json.loads(raw)
+                remaining = {
+                    item["id"]: item
+                    for item in json.loads(current["combatSave"])["encounter"]["enemies"]
+                }
+                assert remaining["scout"]["hp"] < previous_scout_hp, "scout target received no independent damage"
+                assert remaining["raider_a"]["hp"] == raider["raider_a"]["hp"], "scout attack changed raider HP"
+                assert remaining["archer"]["hp"] == raider["archer"]["hp"], "scout attack changed archer HP"
+                previous_scout_hp = remaining["scout"]["hp"]
+            assert previous_scout_hp == 0, "scout was not independently defeated within five turns"
 
             # A single normal strike is not guaranteed to defeat the 36-HP archer.
             # Prove independent damage first, then continue until its HP reaches zero.
