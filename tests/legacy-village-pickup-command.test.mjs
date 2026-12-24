@@ -82,7 +82,7 @@ test('bridge rejects conflicting legacy and shadow pickup flags without choosing
 
 test('bridge permits a missing legacy shadow pickup entry to be projected from the legacy checkpoint',()=>{
  const input=fixture();
- const result=collectLegacyVillagePickup(input,{});
+ const result=collectLegacyVillagePickup(input);
  assert.equal(result.outcome,'collected');
  assert.equal(result.state.flags.herbTaken,true);
  assert.deepEqual(result.session.regionStates['demo-village'].pickups.herb,{taken:true});
