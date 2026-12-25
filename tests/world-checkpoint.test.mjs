@@ -26,6 +26,8 @@ test('world checkpoint carries a validated bamboo region session beside the vill
   assert.deepEqual(restored.game,game);
   assert.deepEqual(restored.eventHistory,{DEMO_INTRO_SEEN:true});
   assert.deepEqual(restored.bambooSession,moved);
+  const mismatchedGame={...game,player:{...game.player,x:game.player.x-1}};
+  assert.equal(encodeWorldCheckpoint({game:mismatchedGame,bambooSession:moved}),null,'a bamboo region must retain its validated village gate anchor');
 });
 
 test('world checkpoint rejects malformed, oversized, unknown-key and invalid-region envelopes',()=>{
