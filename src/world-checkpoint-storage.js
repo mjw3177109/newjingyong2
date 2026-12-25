@@ -36,6 +36,10 @@ export function saveWorldCheckpoint(storage, checkpoint) {
   let previous;
   try {
     previous = api.get(WORLD_CHECKPOINT_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  try {
     api.set(WORLD_CHECKPOINT_STORAGE_KEY,encoded);
     if (api.get(WORLD_CHECKPOINT_STORAGE_KEY) === encoded) return true;
   } catch {
@@ -61,6 +65,10 @@ export function clearWorldCheckpoint(storage) {
   let previous;
   try {
     previous = api.get(WORLD_CHECKPOINT_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  try {
     api.remove(WORLD_CHECKPOINT_STORAGE_KEY);
     if (api.get(WORLD_CHECKPOINT_STORAGE_KEY) === null) return true;
   } catch {
