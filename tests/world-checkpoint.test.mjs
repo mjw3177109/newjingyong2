@@ -1,6 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/engine.js';
+import {encodeCheckpoint} from '../src/browser-checkpoint.js';
+import {encodeBambooSession} from '../src/bamboo-session-codec.js';
 import {VILLAGE_GATE,enterBambooPass,moveBambooSession} from '../src/region-travel.js';
 import {encodeWorldCheckpoint,decodeWorldCheckpoint,WORLD_CHECKPOINT_FORMAT} from '../src/world-checkpoint.js';
 
@@ -43,4 +45,9 @@ test('world checkpoint rejects malformed, oversized, unknown-key and invalid-reg
   const badGame=JSON.parse(raw); badGame.gameCheckpoint='{}';
   assert.equal(decodeWorldCheckpoint(JSON.stringify(badGame)),null);
   assert.equal(JSON.parse(raw).format,WORLD_CHECKPOINT_FORMAT);
+  const gate={...game,player:{...game.player,...VILLAGE_GATE}};
+  const session=enterBambooPass(gate);
+  const mismatched={...gate,player:{...gate.player,x:gate.player.x-1}};
+  const forged=JSON.stringify({format:WORLD_CHECKPOINT_FORMAT,version:1,gameCheckpoint:encodeCheckpoint(mismatched),regionSession:encodeBambooSession(session)});
+  assert.equal(decodeWorldCheckpoint(forged),null,'decoder must reject a forged region/game anchor mismatch');
 });
