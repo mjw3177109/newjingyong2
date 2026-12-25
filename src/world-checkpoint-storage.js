@@ -1,0 +1,79 @@
+// Single-key persistence for the versioned original-demo world checkpoint.
+// This module is deliberately not wired into Canvas runtime until browser E2E
+// proves the full cross-region save/reload/return transaction.
+import {encodeWorldCheckpoint, decodeWorldCheckpoint} from './world-checkpoint.js';
+
+export const WORLD_CHECKPOINT_STORAGE_KEY = 'newjingyong2:world-checkpoint:v1';
+
+function methods(storage) {
+  if (!storage) return null;
+  try {
+    const get = storage.getItem;
+    const set = storage.setItem;
+    const remove = storage.removeItem;
+    if (typeof get !== 'function' || typeof set !== 'function' || typeof remove !== 'function') return null;
+    return {get: key => get.call(storage,key), set: (key,value) => set.call(storage,key,value), remove: key => remove.call(storage,key)};
+  } catch {
+    return null;
+  }
+}
+
+function restore(api, previous) {
+  try {
+    if (previous === null) api.remove(WORLD_CHECKPOINT_STORAGE_KEY);
+    else api.set(WORLD_CHECKPOINT_STORAGE_KEY,previous);
+    return api.get(WORLD_CHECKPOINT_STORAGE_KEY) === previous;
+  } catch {
+    return false;
+  }
+}
+
+export function saveWorldCheckpoint(storage, checkpoint) {
+  const api = methods(storage);
+  if (!api) return false;
+  const encoded = encodeWorldCheckpoint(checkpoint);
+  if (encoded === null) return false;
+  let previous;
+  try {
+    previous = api.get(WORLD_CHECKPOINT_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  try {
+    api.set(WORLD_CHECKPOINT_STORAGE_KEY,encoded);
+    if (api.get(WORLD_CHECKPOINT_STORAGE_KEY) === encoded) return true;
+  } catch {
+    // Roll back below when the storage adapter permits it.
+  }
+  restore(api,previous);
+  return false;
+}
+
+export function loadWorldCheckpoint(storage) {
+  const api = methods(storage);
+  if (!api) return null;
+  try {
+    return decodeWorldCheckpoint(api.get(WORLD_CHECKPOINT_STORAGE_KEY));
+  } catch {
+    return null;
+  }
+}
+
+export function clearWorldCheckpoint(storage) {
+  const api = methods(storage);
+  if (!api) return false;
+  let previous;
+  try {
+    previous = api.get(WORLD_CHECKPOINT_STORAGE_KEY);
+  } catch {
+    return false;
+  }
+  try {
+    api.remove(WORLD_CHECKPOINT_STORAGE_KEY);
+    if (api.get(WORLD_CHECKPOINT_STORAGE_KEY) === null) return true;
+  } catch {
+    // Restore the previous checkpoint when deletion cannot be verified.
+  }
+  restore(api,previous);
+  return false;
+}
