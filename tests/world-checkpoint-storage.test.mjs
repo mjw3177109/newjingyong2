@@ -46,11 +46,12 @@ test('silent or throwing writes fail closed and restore the previous checkpoint'
   const storage=memoryStorage(), checkpoint=villageCheckpoint();
   assert.equal(saveWorldCheckpoint(storage,checkpoint),true);
   const before=storage.getItem(WORLD_CHECKPOINT_STORAGE_KEY);
+  const changed={...checkpoint,eventHistory:{...checkpoint.eventHistory,WRITE_PROBE:true}};
   const silent={getItem:key=>storage.getItem(key),setItem(){},removeItem:key=>storage.removeItem(key)};
-  assert.equal(saveWorldCheckpoint(silent,checkpoint),false);
+  assert.equal(saveWorldCheckpoint(silent,changed),false);
   assert.equal(storage.getItem(WORLD_CHECKPOINT_STORAGE_KEY),before);
   const throwing={getItem:key=>storage.getItem(key),setItem(){throw Error('quota');},removeItem:key=>storage.removeItem(key)};
-  assert.equal(saveWorldCheckpoint(throwing,checkpoint),false);
+  assert.equal(saveWorldCheckpoint(throwing,changed),false);
   assert.equal(storage.getItem(WORLD_CHECKPOINT_STORAGE_KEY),before);
 });
 
