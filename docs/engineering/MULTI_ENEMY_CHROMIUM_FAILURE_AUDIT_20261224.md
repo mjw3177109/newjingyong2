@@ -46,3 +46,14 @@ PR #118 当前不能验收。Push run `51686259959` 与 PR run `51686265071` 均
 ## 权利与发布边界
 
 本分支只新增工程审计文档，不包含 SWF 反编译源码、原作对白、原始美术或音频。未确认改编及商业发行权利前，不发布含第三方受保护剧情的商业成品。
+
+## 2026-12-25 01:24 UTC：PR #119 最新复验补充
+
+- Run: https://github.com/mjw3177109/newjingyong2/actions/runs/51701229843
+- Head: `e26f2359c1a2cd903ad06a519fb79c83780d73d4`
+- Jobs: `html5-tests=success`、`swf-inventory=success`、`browser-smoke=failure`、`ffdec-java8-probe=skipped`。
+- 浏览器作业中 NPC Canvas 点击、Canvas 草药拾取与刷新、旧 World Session 恢复均成功；多敌人目标攻击步骤失败，后续群战 E2E 步骤因此 skipped。
+- 原始失败诊断：`target=scout`；`before_active_enemy=raider_a`；`after_active_enemy=raider_a`；`before_scout_hp=8`；`after_scout_hp=8`；玩家 HP 前后均为 82；`toast=""`；Canvas CSS rect 为 951.14×570.67，内部画布为 900×540。
+- 这组数据不能证明战斗引擎拒绝攻击：目标点击后没有 toast，也没有 activeEnemyId/HP 变化，优先怀疑 Canvas 点击没有进入目标分支或被页面层级/坐标路由截断；仍需捕获点击事件的 clientX/clientY、换算后的逻辑坐标、事件目标及 canvas 命中测试。
+- FFDec 本次为 skipped，不计入本轮成功；SWF Inventory 成功只证明结构索引/IF 6607 静态证据步骤完成，不证明剧情语义。
+- 原作语义事件数仍为 0，IF 6607 的条件栈来源与真假路径效果仍 unknown。
