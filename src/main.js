@@ -26,7 +26,6 @@ const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
  const img=new Image();img.src=`./assets/${id}.svg`;img.onload=()=>paint();images[id]=img;
 }
-legacy startup and sidecar
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
 function commitWorld(nextGame=state,nextHistory=eventHistory,nextSession=bambooSession){
  if(startupBlocked)return false;
