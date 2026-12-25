@@ -1,0 +1,48 @@
+# 群战 Chromium 回归失败审计（2026-12-24）
+
+## 本轮结论
+
+PR #118 当前不能验收。Push run `51686259959` 与 PR run `51686265071` 均为 `completed/failure`。失败集中在 Chromium 的独立三敌人群战场景；Node、SWF Inventory、FFDec Java 8 均成功。
+
+## CI 证据
+
+- Push run: https://github.com/mjw3177109/newjingyong2/actions/runs/51686259959
+- PR run: https://github.com/mjw3177109/newjingyong2/actions/runs/51686265071
+- Push jobs: `html5-tests=success`, `swf-inventory=success`, `ffdec-java8-probe=success`, `browser-smoke=failure`.
+- PR jobs: `html5-tests=success`, `swf-inventory=success`, `ffdec-java8-probe=success`, `browser-smoke=failure`.
+- Browser log: `tests/browser_multi_enemy.py` line 156; `remaining[scout].hp < previous_scout_hp` failed with `scout target received no independent damage`.
+- 同一浏览器作业中，主流程、竹径手动存档、村庄拾取及 World Session reload/冲突拒绝测试均输出 PASS。
+
+## 代码审计范围
+
+只读核对 PR #118 head 的 `tests/browser_multi_enemy.py`、`src/multi-enemy-battle.js`、`src/multi-enemy-combat-controller.js`、`src/multi-enemy-engine-gateway.js`、`src/multi-enemy-encounter-catalog.js`、`src/multi-enemy-round.js`、`src/multi-enemy-enemy-phase.js`、`src/main.js`。
+
+可确认事实：
+
+1. Canvas 点击坐标映射到三个固定目标中心：raider (625,118)、scout (835,118)、archer (730,118)，命中半径 43。
+2. 点击入口把目标 ID 交给 multiEnemyAttack，再由 engine gateway 校验任务状态、对话状态、邻接距离及批准的原创 demo roster。
+3. 战斗 controller 先选择目标、应用伤害，再执行敌方阶段并进入下一轮。
+4. 失败发生在 scout 首次命中、raider 命中、刷新恢复之后的 scout 后续攻击循环。日志只证明该次点击后持久化 HP 未下降；尚不足以唯一确定是命中区域、回合状态、恢复状态还是攻击命令被拒绝。
+
+## 不应采用的伪修复
+
+- 不删除断言或改成“点击后 session 仍存在”。
+- 不放宽到 HP 不变也算成功。
+- 不直接改敌人 HP/伤害数值迎合测试。
+- 不宣称这是 jin.swf 的原作战斗规则；当前三敌人 roster 是原创 demo 数据。
+
+## 下一步可验证定位
+
+1. 每次点击前后记录 canvas bounding box、目标局部坐标、activeEnemyId、scout HP、玩家 HP、toast 文本及 session 原始字节哈希。
+2. 将“点击命中/命令被拒绝/命中后被击败清档/存档未更新”分成独立结果。
+3. 为点击事件增加测试可读的非权威诊断输出；不得由测试直接改写战斗状态。
+4. 在真实 Chromium 中分别验证刷新前后对同一目标的单次攻击，再恢复完整三敌人胜利流程。
+5. 修复生产逻辑或测试坐标必须以捕获到的事件证据为依据，并保留 HP 独立变化断言。
+
+## 原作取证边界
+
+仓库剧情审计表当前仍记录：原作语义核实事件 0 条、HTML5 对应映射 0 条。SWF 结构统计、FFDec 导出成功和本原创群战 CI 均不能替代原作脚本语义验证。原始剧情、地图、战斗数值不得据此推断。
+
+## 权利与发布边界
+
+本分支只新增工程审计文档，不包含 SWF 反编译源码、原作对白、原始美术或音频。未确认改编及商业发行权利前，不发布含第三方受保护剧情的商业成品。
