@@ -33,15 +33,20 @@ def main():
         assert session(page)=={'regionId':'bamboo-pass','position':{'x':1,'y':4}}
         assert not page.locator('#save').is_disabled()
         page.locator('#save').click()
-        # Approach the NPC in one-step increments and require explicit E interaction.
+        # Click the keeper's occupied Canvas tile repeatedly; each tap may move at most one legal tile.
         for _ in range(108):
             previous=session(page)
-            if page.locator('#step-npc').is_disabled(): break
-            page.locator('#step-npc').click()
+            click_tile(page,6,3,12,9)
             current=session(page)
+            assert current is not None
             distance=abs(current['position']['x']-previous['position']['x'])+abs(current['position']['y']-previous['position']['y'])
-            assert distance==1
-        assert page.locator('#step-npc').is_disabled()
+            assert distance in (0,1),'Canvas NPC click skipped a tile'
+            if abs(current['position']['x']-6)+abs(current['position']['y']-3)==1:
+                break
+        else: raise AssertionError('NPC not reachable through real Canvas clicks')
+        adjacent=session(page)
+        click_tile(page,6,3,12,9)
+        assert session(page)==adjacent,'clicking adjacent NPC unexpectedly moved player'
         page.keyboard.press('e')
         assert '山路曲折' in page.locator('#toast').inner_text()
         saved=session(page)
