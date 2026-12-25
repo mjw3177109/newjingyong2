@@ -55,6 +55,29 @@ def snapshot(page):
     return combat, checkpoint
 
 
+
+
+def install_canvas_click_capture(page):
+    """Install non-mutating click telemetry on the current document's canvas."""
+    page.evaluate("""() => {
+        const canvas = document.querySelector('#game');
+        if (!canvas) throw new Error('game canvas missing during click capture setup');
+        window.__multiEnemyCanvasClick = null;
+        canvas.addEventListener('click', event => {
+            const rect = canvas.getBoundingClientRect();
+            window.__multiEnemyCanvasClick = {
+                clientX: event.clientX,
+                clientY: event.clientY,
+                offsetX: event.offsetX,
+                offsetY: event.offsetY,
+                logicalX: (event.clientX - rect.left) * canvas.width / rect.width,
+                logicalY: (event.clientY - rect.top) * canvas.height / rect.height,
+                targetTag: event.target?.tagName || null,
+                trusted: event.isTrusted
+            };
+        }, true);
+    }""")
+
 def click_target(page, x, y):
     canvas = page.locator("#game")
     rect = canvas.bounding_box()
@@ -81,6 +104,9 @@ def main():
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url, wait_until="networkidle")
+            # Capture clicks in this document; page.reload() creates a new
+            # document and therefore requires reinstalling this diagnostic.
+            install_canvas_click_capture(page)
 
             # Explicitly complete the original-demo prerequisites in order:
             # accept the quest, collect the herb, then navigate adjacent to the
@@ -130,6 +156,7 @@ def main():
             expected = {key: value["hp"] for key, value in raider.items()}
             expected_player_hp = checkpoint_after["game"]["player"]["hp"]
             page.reload(wait_until="networkidle")
+            install_canvas_click_capture(page)
             restored, restored_checkpoint = snapshot(page)
             actual = {item["id"]: item["hp"] for item in restored["encounter"]["enemies"]}
             assert actual == expected, "refresh did not restore each enemy's independent HP"
@@ -145,15 +172,42 @@ def main():
             for _ in range(5):
                 if previous_scout_hp == 0:
                     break
+                before_raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+                assert before_raw is not None, "session missing before scout diagnostic click"
+                before_saved = json.loads(before_raw)
+                before_combat = json.loads(before_saved["combatSave"])
+                before_checkpoint = json.loads(before_saved["checkpoint"])
+                canvas_rect = page.locator("#game").bounding_box()
                 click_target(page, 835, 118)
                 raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
                 assert raw is not None, "session cleared before all enemies were defeated"
                 current = json.loads(raw)
+                after_combat = json.loads(current["combatSave"])
+                after_checkpoint = json.loads(current["checkpoint"])
                 remaining = {
                     item["id"]: item
-                    for item in json.loads(current["combatSave"])["encounter"]["enemies"]
+                    for item in after_combat["encounter"]["enemies"]
                 }
-                assert remaining["scout"]["hp"] < previous_scout_hp, "scout target received no independent damage"
+                if remaining["scout"]["hp"] >= previous_scout_hp:
+                    diagnostic = {
+                        "target": "scout",
+                        "before_active_enemy": before_combat["encounter"]["activeEnemyId"],
+                        "after_active_enemy": after_combat["encounter"]["activeEnemyId"],
+                        "before_scout_hp": previous_scout_hp,
+                        "after_scout_hp": remaining["scout"]["hp"],
+                        "before_player_hp": before_checkpoint["game"]["player"]["hp"],
+                        "after_player_hp": after_checkpoint["game"]["player"]["hp"],
+                        "toast": page.locator("#toast").inner_text(),
+                        "canvas_rect": canvas_rect,
+                        "captured_canvas_click": page.evaluate("() => window.__multiEnemyCanvasClick"),
+                        "canvas_size": page.locator("#game").evaluate(
+                            "(canvas) => ({width: canvas.width, height: canvas.height})"
+                        ),
+                    }
+                    raise AssertionError(
+                        "scout target received no independent damage; "
+                        + json.dumps(diagnostic, ensure_ascii=False, sort_keys=True)
+                    )
                 assert remaining["raider_a"]["hp"] == raider["raider_a"]["hp"], "scout attack changed raider HP"
                 assert remaining["archer"]["hp"] == raider["archer"]["hp"], "scout attack changed archer HP"
                 previous_scout_hp = remaining["scout"]["hp"]
