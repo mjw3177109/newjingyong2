@@ -57,3 +57,10 @@ PR #118 当前不能验收。Push run `51686259959` 与 PR run `51686265071` 均
 - 这组数据不能证明战斗引擎拒绝攻击：目标点击后没有 toast，也没有 activeEnemyId/HP 变化，优先怀疑 Canvas 点击没有进入目标分支或被页面层级/坐标路由截断；仍需捕获点击事件的 clientX/clientY、换算后的逻辑坐标、事件目标及 canvas 命中测试。
 - FFDec 本次为 skipped，不计入本轮成功；SWF Inventory 成功只证明结构索引/IF 6607 静态证据步骤完成，不证明剧情语义。
 - 原作语义事件数仍为 0，IF 6607 的条件栈来源与真假路径效果仍 unknown。
+## 2026-12-25 03:24 UTC：诊断监听器生命周期缺陷与修正
+
+- PR run [#51708195165](https://github.com/mjw3177109/newjingyong2/actions/runs/51708195165) 的 Chromium 仍在 `tests/browser_multi_enemy.py:199` 失败；Node 与 SWF Inventory 成功，FFDec Java 8 skipped。
+- 原始 Chromium 日志显示 `captured_canvas_click=null`。复查测试代码后确认：监听器只在首次 `page.goto()` 后安装；随后 `page.reload()` 会销毁旧 document 与其监听器，测试却没有在新 document 重新安装。因此 `null` **不能**证明点击未抵达 Canvas，之前把它作为页面点击路由异常线索的推断不成立。
+- 已修正 `tests/browser_multi_enemy.py`：抽出 `install_canvas_click_capture(page)`，并在刷新后重新安装监听器；该监听器仅记录真实 click 坐标、逻辑坐标、targetTag 与 isTrusted，不修改游戏状态。
+- 新提交：`61094fb60593778f2c90fd0836a7f0b0a3d0ed82`。修复的是诊断工具自身的生命周期缺陷，不宣称已修复群战生产逻辑。下一次 Chromium 运行应能给出刷新后点击的有效事件记录；再据此判断 Canvas 命中、目标命令派发与战斗状态。
+- 本轮实际 FFDec job 为 skipped，不计成功；SWF Inventory 成功仍只代表 source-free 静态结构检查。
