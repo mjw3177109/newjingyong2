@@ -57,18 +57,6 @@ def main():
         page.keyboard.press('ArrowRight')
         assert '世界存档提交失败' in page.locator('#toast').inner_text()
         assert page.evaluate(f"localStorage.getItem('{KEY}')")=='not-json'
-        # A silently dropped world write must not advance persisted progress.
-        page.evaluate("""() => {
-          localStorage.removeItem('jianghu-q-save-v1');
-          const original=Storage.prototype.setItem;
-          window.__restoreWorldSet=()=>Storage.prototype.setItem=original;
-          Storage.prototype.setItem=function(key,value){
-            if(key==='newjingyong2:world-checkpoint:v1') return;
-            return original.call(this,key,value);
-          };
-        }""")
-        page.locator('#new-game').click() if False else None
-        page.evaluate("window.__restoreWorldSet()")
         # Seed a valid gate checkpoint using the production encoder, then use actual UI.
         page.evaluate("""async () => {
           const [{initialState},{encodeWorldCheckpoint}]=await Promise.all([
