@@ -55,6 +55,29 @@ def snapshot(page):
     return combat, checkpoint
 
 
+
+
+def install_canvas_click_capture(page):
+    """Install non-mutating click telemetry on the current document's canvas."""
+    page.evaluate("""() => {
+        const canvas = document.querySelector('#game');
+        if (!canvas) throw new Error('game canvas missing during click capture setup');
+        window.__multiEnemyCanvasClick = null;
+        canvas.addEventListener('click', event => {
+            const rect = canvas.getBoundingClientRect();
+            window.__multiEnemyCanvasClick = {
+                clientX: event.clientX,
+                clientY: event.clientY,
+                offsetX: event.offsetX,
+                offsetY: event.offsetY,
+                logicalX: (event.clientX - rect.left) * canvas.width / rect.width,
+                logicalY: (event.clientY - rect.top) * canvas.height / rect.height,
+                targetTag: event.target?.tagName || null,
+                trusted: event.isTrusted
+            };
+        }, true);
+    }""")
+
 def click_target(page, x, y):
     canvas = page.locator("#game")
     rect = canvas.bounding_box()
@@ -81,25 +104,9 @@ def main():
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url, wait_until="networkidle")
-            # Capture the actual browser click at the canvas boundary. This is
-            # diagnostic-only and never mutates game or storage state.
-            page.evaluate("""() => {
-                const canvas = document.querySelector('#game');
-                window.__multiEnemyCanvasClick = null;
-                canvas.addEventListener('click', event => {
-                    const rect = canvas.getBoundingClientRect();
-                    window.__multiEnemyCanvasClick = {
-                        clientX: event.clientX,
-                        clientY: event.clientY,
-                        offsetX: event.offsetX,
-                        offsetY: event.offsetY,
-                        logicalX: (event.clientX - rect.left) * canvas.width / rect.width,
-                        logicalY: (event.clientY - rect.top) * canvas.height / rect.height,
-                        targetTag: event.target?.tagName || null,
-                        trusted: event.isTrusted
-                    };
-                }, true);
-            }""")
+            # Capture clicks in this document; page.reload() creates a new
+            # document and therefore requires reinstalling this diagnostic.
+            install_canvas_click_capture(page)
 
             # Explicitly complete the original-demo prerequisites in order:
             # accept the quest, collect the herb, then navigate adjacent to the
@@ -149,6 +156,7 @@ def main():
             expected = {key: value["hp"] for key, value in raider.items()}
             expected_player_hp = checkpoint_after["game"]["player"]["hp"]
             page.reload(wait_until="networkidle")
+            install_canvas_click_capture(page)
             restored, restored_checkpoint = snapshot(page)
             actual = {item["id"]: item["hp"] for item in restored["encounter"]["enemies"]}
             assert actual == expected, "refresh did not restore each enemy's independent HP"
