@@ -81,6 +81,25 @@ def main():
             errors = []
             page.on("pageerror", lambda error: errors.append(str(error)))
             page.goto(url, wait_until="networkidle")
+            # Capture the actual browser click at the canvas boundary. This is
+            # diagnostic-only and never mutates game or storage state.
+            page.evaluate("""() => {
+                const canvas = document.querySelector('#game');
+                window.__multiEnemyCanvasClick = null;
+                canvas.addEventListener('click', event => {
+                    const rect = canvas.getBoundingClientRect();
+                    window.__multiEnemyCanvasClick = {
+                        clientX: event.clientX,
+                        clientY: event.clientY,
+                        offsetX: event.offsetX,
+                        offsetY: event.offsetY,
+                        logicalX: (event.clientX - rect.left) * canvas.width / rect.width,
+                        logicalY: (event.clientY - rect.top) * canvas.height / rect.height,
+                        targetTag: event.target?.tagName || null,
+                        trusted: event.isTrusted
+                    };
+                }, true);
+            }""")
 
             # Explicitly complete the original-demo prerequisites in order:
             # accept the quest, collect the herb, then navigate adjacent to the
@@ -172,6 +191,7 @@ def main():
                         "after_player_hp": after_checkpoint["game"]["player"]["hp"],
                         "toast": page.locator("#toast").inner_text(),
                         "canvas_rect": canvas_rect,
+                        "captured_canvas_click": page.evaluate("() => window.__multiEnemyCanvasClick"),
                         "canvas_size": page.locator("#game").evaluate(
                             "(canvas) => ({width: canvas.width, height: canvas.height})"
                         ),
