@@ -3,12 +3,15 @@
 import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
 import {encodeBambooSession,decodeBambooSession} from './bamboo-session-codec.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
+import {VILLAGE_GATE} from './region-travel.js';
 
 export const WORLD_CHECKPOINT_FORMAT = 'jianghu-world-checkpoint-v1';
 
 const withinLimit = value => typeof value === 'string' &&
   value.length <= MAX_SAVE_FILE_BYTES &&
   new TextEncoder().encode(value).byteLength <= MAX_SAVE_FILE_BYTES;
+const validRegionPair = (game, session) => !session ||
+  (!game.combat && !game.dialog && game.player.x === VILLAGE_GATE.x && game.player.y === VILLAGE_GATE.y);
 
 export function encodeWorldCheckpoint({game,eventHistory={},bambooSession=null}={}) {
   try {
@@ -17,7 +20,7 @@ export function encodeWorldCheckpoint({game,eventHistory={},bambooSession=null}=
     let regionSession = null;
     if (bambooSession !== null) {
       regionSession = encodeBambooSession(bambooSession);
-      if (!regionSession || !decodeBambooSession(regionSession)) return null;
+      if (!regionSession || !decodeBambooSession(regionSession) || !validRegionPair(game,bambooSession)) return null;
     }
     const raw = JSON.stringify({
       format: WORLD_CHECKPOINT_FORMAT,
@@ -45,7 +48,7 @@ export function decodeWorldCheckpoint(raw) {
   let bambooSession = null;
   if (envelope.regionSession !== null) {
     bambooSession = decodeBambooSession(envelope.regionSession);
-    if (!bambooSession) return null;
+    if (!bambooSession || !validRegionPair(checkpoint.game,bambooSession)) return null;
   }
   return {game:checkpoint.game,eventHistory:checkpoint.eventHistory,bambooSession};
 }
