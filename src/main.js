@@ -102,7 +102,12 @@ const startupRecovery=readStartupCheckpoint(
  },MAX_SAVE_FILE_BYTES
 );
 let startupSaveBlocked=startupRecovery.status==='invalid'||startupRecovery.status==='oversize';
-if(startupRecovery.status==='restored'){
+// A validated active multi-enemy session is a combat-specific checkpoint.
+// Do not let the independent ordinary manual-save restore overwrite its matching
+// player/event/technique checkpoint after the encounter has been restored above.
+const hasRestoredMultiEnemySession = recoveryPlan.status === 'candidate' &&
+ Boolean(recoveryPlan.candidates.multiEnemy);
+if(startupRecovery.status==='restored' && !hasRestoredMultiEnemySession){
  state=startupRecovery.checkpoint.game;
  eventHistory=startupRecovery.checkpoint.eventHistory;
  techniqueProgression=startupRecovery.checkpoint.techniqueProgression;

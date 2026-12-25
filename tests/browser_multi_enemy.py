@@ -129,11 +129,46 @@ def main():
             )
             assert page.locator("#dialog").is_hidden()
 
+            # Save a valid ordinary checkpoint before combat, then make its
+            # silver value deliberately conflict with the combat checkpoint.
+            # The ordinary-save restore path is covered separately by browser_smoke;
+            # this case proves an active multi-enemy session wins the startup race.
+            page.locator("#save").click()
+            manual_save_raw = page.evaluate(
+                "(key) => localStorage.getItem(key)", "jianghu-q-save-v1"
+            )
+            assert manual_save_raw, "ordinary manual checkpoint was not written"
+            conflicting_manual_save = json.loads(manual_save_raw)
+            manual_save_silver = conflicting_manual_save["game"]["player"]["silver"]
+            conflicting_manual_save["game"]["player"]["silver"] = 777
+            conflicting_manual_save_raw = json.dumps(
+                conflicting_manual_save, ensure_ascii=False, separators=(",", ":")
+            )
+
             # The engine independently enforces quest state, dialogue state,
             # and Manhattan distance == 1; this click must enter and persist.
             page.locator("#start-multi-enemy").click()
             toast = page.locator("#toast").inner_text()
             assert "群战试炼开始" in toast, f"群战入口未完成：{toast!r}"
+            before, before_checkpoint = snapshot(page)
+            assert before_checkpoint["game"]["player"]["silver"] == manual_save_silver
+            page.evaluate(
+                """({key, value}) => localStorage.setItem(key, value)""",
+                {"key": "jianghu-q-save-v1", "value": conflicting_manual_save_raw},
+            )
+            page.reload(wait_until="networkidle")
+            install_canvas_click_capture(page)
+            restored_conflict, restored_conflict_checkpoint = snapshot(page)
+            assert restored_conflict["encounter"]["status"] == "active"
+            assert restored_conflict_checkpoint["game"]["player"]["silver"] == manual_save_silver, (
+                "ordinary manual save overrode the active multi-enemy checkpoint"
+            )
+            persisted_manual_save = page.evaluate(
+                "(key) => JSON.parse(localStorage.getItem(key))", "jianghu-q-save-v1"
+            )
+            assert persisted_manual_save["game"]["player"]["silver"] == 777, (
+                "conflicting ordinary save should remain untouched by combat restore"
+            )
             before, before_checkpoint = snapshot(page)
             assert before["encounter"]["status"] == "active"
             enemies = {item["id"]: item for item in before["encounter"]["enemies"]}
