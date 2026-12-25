@@ -263,7 +263,7 @@ function paint(){
   const exitRoute=pathToBambooExit(bambooSession);
   $('step-route').disabled=!exitRoute?.length;
   $('step-route').textContent=exitRoute===null ? '出口路线不可达' : exitRoute.length ? `向山径出口走一步（剩余 ${exitRoute.length} 步）` : '已到山径出口（按 E 返回）';
-  $('save').disabled=true;$('export-save').disabled=true;
+  $('save').disabled=false;$('export-save').disabled=false;
   const npcRoute=routeToRegionNpc(BAMBOO_PASS,bambooSession.position);
   $('step-npc').disabled=!npcRoute?.length;
   $('step-npc').textContent=npcRoute===null?'守径人不可达':npcRoute.length===0?'已靠近守径人（按 E 交谈）':`靠近守径人一步（剩余 ${npcRoute.length} 步 · N）`;
@@ -274,7 +274,7 @@ function paint(){
   document.querySelector('.scene-heading').firstElementChild.querySelector('.scene-name').textContent='竹风山径';
   $('quest-progress').textContent=npcRoute===null?'守径人路线不可达':npcRoute.length===0?'守径人：可交谈（按 E）':`守径人：还需 ${npcRoute.length} 步`;
   const exitAction=exitRoute===null?'请改用方向键探索可通行道路':exitRoute.length===0?'按 E 返回青竹村':'可点击出口寻路按钮逐步前进';
-  $('quest-desc').textContent=`竹风山径：${npcHint}；${exitHint}。${exitAction}。区域位置独立保存于本机；不写入 V2 存档。`;
+  $('quest-desc').textContent=`竹风山径：${npcHint}；${exitHint}。${exitAction}。区域位置随世界 checkpoint 统一保存于本机。`;
   return;
  }
  document.querySelector('.scene-heading').setAttribute('aria-label','当前地图：青竹村');
