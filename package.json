@@ -11,4 +11,4 @@
   "engines": {
     "node": ">=18"
   }
-}
+} && node --check src/world-checkpoint.js
