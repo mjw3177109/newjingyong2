@@ -13,86 +13,48 @@ import {pathToBambooExit,pathToBambooTile} from './bamboo-exit-path.js';
 import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
 import {saveBambooSession,loadBambooSession,clearBambooSession} from './bamboo-session-storage.js';
-import {decodeBambooEntry} from './bamboo-entry-validation.js';
-// Optional original-demo region recovery; never changes the V2 save schema.
-let bambooSession=loadBambooSession(typeof localStorage==='undefined'?null:localStorage);
-let state=initialState();
-let eventHistory={};
+import {bootstrapWorldCheckpoint} from './world-checkpoint-bootstrap.js';
+import {saveWorldCheckpoint,loadWorldCheckpoint} from './world-checkpoint-storage.js';
+// One startup authority: do not independently restore legacy Bamboo sidecars.
+const worldStorage=typeof localStorage==='undefined'?null:localStorage;
+const startup=bootstrapWorldCheckpoint(worldStorage);
+let bambooSession=startup.checkpoint?.bambooSession??null;
+let state=startup.checkpoint?.game??initialState();
+let eventHistory=startup.checkpoint?.eventHistory??{};
+const startupBlocked=['invalid-world-checkpoint','storage-unavailable','invalid-region-pair','orphaned-region-entry'].includes(startup.status);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
 for(const id of ['hero','elder','merchant','herb','bandit']){
  const img=new Image();img.src=`./assets/${id}.svg`;img.onload=()=>paint();images[id]=img;
 }
-const keyName = 'jianghu-q-save-v1';
-// Private region entry snapshot: independent of the user's manually saved V2 checkpoint.
-const bambooEntryKey = 'newjingyong2:bamboo-entry:v1';
-function clearBambooEntry(){try{localStorage.removeItem(bambooEntryKey);return localStorage.getItem(bambooEntryKey)===null;}catch{return false;}}
-function persistBambooEntry(){
- try{
-  const raw=encodeCheckpoint(state,eventHistory);
-  if(!raw||new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)return false;
-  localStorage.setItem(bambooEntryKey,raw);
-  return localStorage.getItem(bambooEntryKey)===raw;
- }catch{return false;}
-}
-
-// A restored bamboo session must retain its matching village gate checkpoint.
-// Never trust arbitrary localStorage state or bypass the normal save validator.
-if(bambooSession){
- let validEntry=false;
- try{
-  const checkpoint=decodeBambooEntry(localStorage.getItem(bambooEntryKey));
-  if(checkpoint){
-   state=checkpoint.game;
-   eventHistory=checkpoint.eventHistory;
-   validEntry=true;
-  }
- }catch{/* Invalid or unavailable storage must not activate an orphaned region. */}
- // A region session without its validated village entry would otherwise
- // render a playable scene with an unrelated default village checkpoint.
- if(!validEntry){
-  // Discard an orphaned region checkpoint as well as its in-memory copy.
-  // Otherwise every reload attempts the same invalid recovery indefinitely.
-  clearBambooSession(typeof localStorage==='undefined'?null:localStorage);
-  bambooSession=null;
- }
-}
+legacy startup and sidecar
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
-function update(next){state=next;paint();}
-function save(){if(bambooSession){toast('请先返回青竹村再保存；山径探索暂不支持存档');return;}try{const raw=encodeCheckpoint(state,eventHistory);if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');localStorage.setItem(keyName,raw);if(localStorage.getItem(keyName)!==raw)throw new Error('checkpoint write not verified');toast('进度已存入本机浏览器');}catch{toast('存档无效或浏览器存储不可用');}}
-function load(){let raw;try{raw=localStorage.getItem(keyName);}catch{toast('浏览器存储不可用');return;}
- // Apply the same UTF-8 byte cap as portable JSON imports before parsing local data.
- if(raw && new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES){toast('本机存档超过 64 KB，已拒绝读取');return;}
- const checkpoint=raw&&decodeCheckpoint(raw);if(!checkpoint){toast('没有有效的存档');return;}
+function commitWorld(nextGame=state,nextHistory=eventHistory,nextSession=bambooSession){
+ if(startupBlocked)return false;
+ return !!worldStorage&&saveWorldCheckpoint(worldStorage,{game:nextGame,eventHistory:nextHistory,bambooSession:nextSession});
+}
+function update(next,nextHistory=eventHistory){
+ if(!commitWorld(next,nextHistory,bambooSession)){toast('世界存档提交失败，当前画面与进度未改变');return false;}
+ state=next;eventHistory=nextHistory;paint();return true;
+}
+function save(){if(commitWorld()){toast('世界进度已保存（含当前区域位置）');}else toast('世界存档无效或浏览器存储不可用');}
+function load(){
+ const checkpoint=loadWorldCheckpoint(worldStorage);if(!checkpoint){toast('没有有效的世界存档');return;}
  const parsed=checkpoint.game;
- // Loading a checkpoint must not silently destroy unsaved progress.
  const questLabel={unstarted:'未开始',active:'进行中',completed:'已完成'}[parsed.quest];
- const preview=`即将读取本机存档：任务${questLabel}，气血 ${parsed.player.hp}，银两 ${parsed.player.silver}。\n这会替换当前未保存的游戏进度，但不会删除或修改本机存档。确定继续？`;
+ const preview=`即将读取世界存档：任务${questLabel}，气血 ${parsed.player.hp}，银两 ${parsed.player.silver}。\n这会替换当前未保存的游戏进度。确定继续？`;
  if(!window.confirm(preview)){toast('已取消读取，当前进度未变');return;}
- if(!clearBambooEntry()){toast('无法清除山径入口快照，未读取存档');return;}
- if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未读取存档');return;}
- bambooSession=null;eventHistory=checkpoint.eventHistory;update(parsed);toast('进度读取成功');}
+ state=parsed;eventHistory=checkpoint.eventHistory;bambooSession=checkpoint.bambooSession;paint();toast('世界进度读取成功');}
 // Reset both in-memory progress and this browser's saved checkpoint only after consent.
 // If storage is blocked, keep the current run rather than leaving a stale save.
 function newGame(){
- if(!window.confirm('确定重新开始原创试玩并清除本机存档？此操作无法撤销。'))return;
- // Do not reset the live game if the independent region checkpoint remains.
- if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未重新开始');return;}
- // Do not reset while a stale village entry can reactivate an inconsistent region recovery.
- if(!clearBambooEntry()){
-  // Keep the live region recoverable if its checkpoint was removed first.
-  const restored=!bambooSession || saveBambooSession(localStorage,bambooSession);
-  toast(restored?'无法清除山径入口快照，未重新开始':'山径入口清理失败且位置恢复失败；请勿刷新页面');
-  return;
- }
- try{
-  localStorage.removeItem(keyName);
-  if(localStorage.getItem(keyName)!==null){toast('本机存档未能清除，未重新开始');return;}
- }catch{toast('无法清除本机存档，未重新开始');return;}
- bambooSession=null;eventHistory={};update(initialState());toast('已重新开始原创试玩');
+ if(!window.confirm('确定重新开始原创试玩？当前世界进度将被新游戏覆盖。'))return;
+ const fresh=initialState();
+ if(!commitWorld(fresh,{},null)){toast('世界存档提交失败，未重新开始');return;}
+ state=fresh;eventHistory={};bambooSession=null;paint();toast('已重新开始原创试玩');
 }
 function doMove(dx,dy){
- if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!saveBambooSession(localStorage,next)){toast('山径位置保存失败，移动已取消');return;}bambooSession=next;paint();}return;}
+ if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!commitWorld(state,eventHistory,next)){toast('区域位置提交失败，移动已取消');return;}bambooSession=next;paint();}return;}
  update(move(state,dx,dy));
 }
 // Original-demo milestone only; this is not a recovered jin.swf story event.
@@ -111,29 +73,21 @@ function action(){
  if(bambooSession){
   const returned=leaveBambooPass(bambooSession,state);
   if(returned){
-   // Do not leave the region while its persisted checkpoint still exists.
-   if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未离开山径');return;}
-   // If the entry snapshot cannot be cleared, restore the region session
-   // rather than silently returning to the village with stale recovery data.
-   if(!clearBambooEntry()){
-    const restored=saveBambooSession(localStorage,bambooSession);
-    toast(restored?'入口快照清理失败，已恢复山径记录；仍留在山径':'入口快照清理失败且山径记录恢复失败；请勿刷新页面');
-    return;
-   }
-   bambooSession=null;update(returned);
+   // Commit the village return and clear the region session atomically in one world envelope.
+   if(!commitWorld(returned,eventHistory,null)){toast('返回村庄存档提交失败，仍留在山径');return;}
+   bambooSession=null;state=returned;paint();
    toast('已返回青竹村');return;
   }
   const talk=talkBambooSession(bambooSession);
   toast(talk?.dialog||'山径中暂无可交互目标；到达东侧出口按 E 返回');return;
  }
  const entered=enterBambooPass(state);
- if(entered){if(!persistBambooEntry()){toast('村庄入口快照保存失败，未进入山径');return;}
- if(!saveBambooSession(localStorage,entered)){clearBambooEntry();toast('山径位置保存失败，未进入山径');return;}bambooSession=entered;paint();toast('进入竹风山径（独立记录位置，不写入 V2 存档）');return;}
+ if(entered){if(!commitWorld(state,eventHistory,entered)){toast('世界存档提交失败，未进入山径');return;}bambooSession=entered;paint();toast('进入竹风山径（世界存档统一记录区域位置）');return;}
  const previous=state;
  const next=interact(previous);
  if(previous.quest==='active' && next.quest==='completed'){
   const result=applySavedEvent(DEMO_COMPLETION_MARKER,next,eventHistory);
-  if(result.applied){eventHistory=result.eventHistory;update(result.game);return;}
+  if(result.applied){update(result.game,result.eventHistory);return;}
  }
  if(previous.quest==='unstarted' && next.quest==='active'){
   const result=applySavedEvent(DEMO_ACCEPT_MARKER,next,eventHistory);
