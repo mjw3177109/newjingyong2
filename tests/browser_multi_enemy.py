@@ -145,15 +145,41 @@ def main():
             for _ in range(5):
                 if previous_scout_hp == 0:
                     break
+                before_raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
+                assert before_raw is not None, "session missing before scout diagnostic click"
+                before_saved = json.loads(before_raw)
+                before_combat = json.loads(before_saved["combatSave"])
+                before_checkpoint = json.loads(before_saved["checkpoint"])
+                canvas_rect = page.locator("#game").bounding_box()
                 click_target(page, 835, 118)
                 raw = page.evaluate("(key) => localStorage.getItem(key)", SESSION_KEY)
                 assert raw is not None, "session cleared before all enemies were defeated"
                 current = json.loads(raw)
+                after_combat = json.loads(current["combatSave"])
+                after_checkpoint = json.loads(current["checkpoint"])
                 remaining = {
                     item["id"]: item
-                    for item in json.loads(current["combatSave"])["encounter"]["enemies"]
+                    for item in after_combat["encounter"]["enemies"]
                 }
-                assert remaining["scout"]["hp"] < previous_scout_hp, "scout target received no independent damage"
+                if remaining["scout"]["hp"] >= previous_scout_hp:
+                    diagnostic = {
+                        "target": "scout",
+                        "before_active_enemy": before_combat["encounter"]["activeEnemyId"],
+                        "after_active_enemy": after_combat["encounter"]["activeEnemyId"],
+                        "before_scout_hp": previous_scout_hp,
+                        "after_scout_hp": remaining["scout"]["hp"],
+                        "before_player_hp": before_checkpoint["game"]["player"]["hp"],
+                        "after_player_hp": after_checkpoint["game"]["player"]["hp"],
+                        "toast": page.locator("#toast").inner_text(),
+                        "canvas_rect": canvas_rect,
+                        "canvas_size": page.locator("#game").evaluate(
+                            "(canvas) => ({width: canvas.width, height: canvas.height})"
+                        ),
+                    }
+                    raise AssertionError(
+                        "scout target received no independent damage; "
+                        + json.dumps(diagnostic, ensure_ascii=False, sort_keys=True)
+                    )
                 assert remaining["raider_a"]["hp"] == raider["raider_a"]["hp"], "scout attack changed raider HP"
                 assert remaining["archer"]["hp"] == raider["archer"]["hp"], "scout attack changed archer HP"
                 previous_scout_hp = remaining["scout"]["hp"]
