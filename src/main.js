@@ -2,7 +2,6 @@ import {initialState,move,interact,battle,questStatus,equipWeapon,attackDamage,a
 import {ACTORS,WIDTH,HEIGHT,TILE,BLOCKS} from './demo-data.js';
 import {commandForKey} from './controls.js';
 import {MAX_SAVE_FILE_BYTES} from './save-transfer.js';
-import {encodeCheckpoint,decodeCheckpoint} from './browser-checkpoint.js';
 import {applySavedEvent} from './event-save-adapter.js';
 import {nextObjective,pathToObjective,stepTowardObjective} from './objectives.js';
 import {pathToTile} from './tile-path.js';
@@ -12,9 +11,9 @@ import {bambooTileFromPointer} from './bamboo-pointer.js';
 import {pathToBambooExit,pathToBambooTile} from './bamboo-exit-path.js';
 import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
-import {saveBambooSession,loadBambooSession,clearBambooSession} from './bamboo-session-storage.js';
 import {bootstrapWorldCheckpoint} from './world-checkpoint-bootstrap.js';
 import {saveWorldCheckpoint,loadWorldCheckpoint} from './world-checkpoint-storage.js';
+import {encodeWorldCheckpoint,decodeWorldCheckpoint} from './world-checkpoint.js';
 // One startup authority: do not independently restore legacy Bamboo sidecars.
 const worldStorage=typeof localStorage==='undefined'?null:localStorage;
 const startup=bootstrapWorldCheckpoint(worldStorage);
@@ -165,16 +164,15 @@ document.addEventListener('keydown',e=>{
  else if(command.kind==='quest')toast(questStatus(state).progress);
 });
 function exportSave() {
- if(bambooSession){toast('请先返回青竹村再导出；山径探索暂不支持存档');return;}
- try {
-  const raw=encodeCheckpoint(state,eventHistory);
+  try {
+  const raw=encodeWorldCheckpoint({game:state,eventHistory,bambooSession});
   if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');
   const blob = new Blob([raw], {type:'application/json;charset=utf-8'});
   const url = URL.createObjectURL(blob);
   let link;
   try {
    link = document.createElement('a');
-   link.href = url; link.download = 'zhuying-jianghu-save-v2.json';
+   link.href = url; link.download = 'jianghu-world-checkpoint-v1.json';
    document.body.appendChild(link); link.click();
   } finally {
    try { link?.remove(); }
@@ -183,7 +181,7 @@ function exportSave() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
    }
   }
-  toast('已导出原创试玩存档 JSON');
+  toast('已导出原创世界存档 JSON');
  } catch { toast('存档导出失败'); }
 }
 $('interact').onclick=action;$('save').onclick=save;$('load').onclick=load;
@@ -195,16 +193,15 @@ $('import-save-file').onchange=async e=>{
  if(!file)return;
  if(file.size>MAX_SAVE_FILE_BYTES){toast('存档文件超过 64 KB');return;}
  try {
-  const checkpoint=decodeCheckpoint(await file.text());
-  if(!checkpoint){toast('存档文件无效或版本不兼容');return;}
+  const checkpoint=decodeWorldCheckpoint(await file.text());
+  if(!checkpoint){toast('世界存档文件无效或版本不兼容');return;}
   const imported=checkpoint.game;
   const questLabel={unstarted:'未开始',active:'进行中',completed:'已完成'}[imported.quest];
-  const preview=`即将导入存档：任务${questLabel}，气血 ${imported.player.hp}，银两 ${imported.player.silver}。\n这会替换当前未保存的游戏进度，但不会自动覆盖本机存档。确定继续？`;
+  const preview=`即将导入世界存档：任务${questLabel}，气血 ${imported.player.hp}，银两 ${imported.player.silver}。\n这会替换当前未保存的世界进度。确定继续？`;
   if(!window.confirm(preview)){toast('已取消导入，当前进度未变');return;}
-  if(!clearBambooEntry()){toast('无法清除山径入口快照，未导入存档');return;}
-  if(!clearBambooSession(localStorage)){toast('无法清除山径记录，未导入存档');return;}
-  bambooSession=null;eventHistory=checkpoint.eventHistory;update(imported);
-  toast('已导入当前游戏，请点击保存进度以持久化');
+  if(!commitWorld(imported,checkpoint.eventHistory,checkpoint.bambooSession)){toast('世界存档提交失败，未导入');return;}
+   state=imported;eventHistory=checkpoint.eventHistory;bambooSession=checkpoint.bambooSession;paint();
+   toast('世界存档已导入并验证写入');
  } catch { toast('读取存档文件失败'); }
 };
 function stepTowardKeeper(){
