@@ -79,3 +79,12 @@ test('clear verifies deletion and leaves unrelated V2 save untouched',()=>{
   assert.equal(clearWorldCheckpoint(retained),false);
   assert.equal(storage.getItem(WORLD_CHECKPOINT_STORAGE_KEY),before);
 });
+
+test('unreadable prior state is never replaced with an undefined rollback value',()=>{
+  let writes=0,deletes=0;
+  const unreadable={getItem(){throw Error('read denied');},setItem(){writes++;},removeItem(){deletes++;}};
+  assert.equal(saveWorldCheckpoint(unreadable,villageCheckpoint()),false);
+  assert.equal(clearWorldCheckpoint(unreadable),false);
+  assert.equal(writes,0);
+  assert.equal(deletes,0);
+});
