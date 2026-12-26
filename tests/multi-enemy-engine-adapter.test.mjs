@@ -86,7 +86,6 @@ test('adapter rejects unknown weapon identifiers even when present in inventory'
   }), null);
 });
 
-
 test('adapter fails closed when equipment or player accessors throw', () => {
   const equipmentState = initialState();
   Object.defineProperty(equipmentState, 'equipment', {
@@ -113,4 +112,83 @@ test('adapter fails closed when proxy traps throw during exact-key validation', 
   assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
     type: 'attack', targetId: 'scout'
   }), null);
+});
+
+test('adapter snapshots command data and rejects changing command accessors', () => {
+  const state = initialState();
+  const command = { targetId: 'scout' };
+  Object.defineProperty(command, 'type', {
+    enumerable: true,
+    get() { return 'attack'; }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), command), null);
+});
+
+test('adapter rejects sparse or accessor-backed inventory arrays', () => {
+  const sparse = initialState();
+  sparse.inventory = new Array(1);
+  assert.equal(resolveEngineMultiEnemyTurn(sparse, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+
+  const accessor = initialState();
+  Object.defineProperty(accessor.inventory, '0', {
+    enumerable: true,
+    configurable: true,
+    get() { return DEMO_SWORD; }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(accessor, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter rejects non-plain records and never trusts inherited command fields', () => {
+  const state = initialState();
+  const inherited = Object.create({ type: 'attack', targetId: 'scout' });
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), inherited), null);
+
+  const player = Object.create(state.player);
+  state.player = player;
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter snapshots and rejects accessor-backed encounter records and enemies', () => {
+  const state = initialState();
+  const hostileEncounter = roster();
+  Object.defineProperty(hostileEncounter, 'round', {
+    enumerable: true, get() { throw new Error('encounter getter'); }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(state, hostileEncounter, {
+    type: 'attack', targetId: 'scout'
+  }), null);
+
+  const hostileEnemyEncounter = roster();
+  Object.defineProperty(hostileEnemyEncounter.enemies[0], 'hp', {
+    enumerable: true, get() { throw new Error('enemy hp getter'); }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(state, hostileEnemyEncounter, {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter rejects sparse encounter rosters and snapshots nested arrays', () => {
+  const state = initialState();
+  const sparseEncounter = roster();
+  sparseEncounter.enemies = new Array(2);
+  assert.equal(resolveEngineMultiEnemyTurn(state, sparseEncounter, {
+    type: 'attack', targetId: 'scout'
+  }), null);
+
+  const encounter = roster();
+  const before = structuredClone(encounter);
+  const result = resolveEngineMultiEnemyTurn(state, encounter, {
+    type: 'attack', targetId: 'scout'
+  });
+  assert.ok(result);
+  assert.notEqual(result.encounter, encounter);
+  assert.notEqual(result.encounter.enemies, encounter.enemies);
+  assert.notEqual(result.encounter.enemies[0], encounter.enemies[0]);
+  assert.deepEqual(encounter, before);
 });
