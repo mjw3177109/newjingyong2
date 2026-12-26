@@ -55,3 +55,33 @@ test('adapter leaves the original engine state and encounter unchanged', () => {
   assert.deepEqual(state, beforeState);
   assert.deepEqual(encounter, beforeEncounter);
 });
+
+test('adapter rejects equipped weapons that are absent from inventory', () => {
+  const state = initialState();
+  state.equipment.weapon = DEMO_SWORD;
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter rejects unknown equipment keys and malformed inventory', () => {
+  const state = initialState();
+  state.equipment.cheatBonus = 999;
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+  const malformed = initialState();
+  malformed.inventory = null;
+  assert.equal(resolveEngineMultiEnemyTurn(malformed, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter rejects unknown weapon identifiers even when present in inventory', () => {
+  const state = initialState();
+  state.inventory.push('伪造神兵');
+  state.equipment.weapon = '伪造神兵';
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
