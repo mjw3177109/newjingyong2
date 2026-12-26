@@ -217,3 +217,50 @@ PR #133 的说明与 `tests/browser_combat_victory_world_checkpoint.py` 一致�
 ### 原始 SWF / 剧情状态
 
 本次 FFDec Java 8 私有临时导出成功仍只是工具执行与结构证据。没有独立读取能证明 IF 6607 条件栈来源或真假分支副作用的新原始语义证据。原作已语义核实事件数继续为 **0**。
+
+
+## 2026-12-26 14:24 PST 增量复核：遭遇输入也必须快照
+
+### 当前仓库与 PR 状态（GitHub API 实测）
+
+- `main` HEAD：`f960b9a7405faca04ca313606ab1b236d85ed4bf`。
+- `feature/html5-qstyle-foundation` HEAD：`9480e928c32ac74f28cf6948c61444a43381b937`；Compare 为 952 ahead / 0 behind。
+- 分支搜索首批返回 100 条并带有 cursor；第二页再返回 48 条。本次至少确认仓库分支目录有 148 条结果，不能只看第一页。
+- 当前相关 PR：#137、#146、#145、#144、#142、#141、#140、#138 等仍 Open / Draft；#143、#139、#123 等为 Closed。#146 仍为堆叠 PR，base 是 PR #145 分支，不是 main。
+- PR #146 上一轮已记录的 head `45fcf9f99e52b2d7d0687562a742ceb112cd2c40` 的 Push run `51989421750` 与 PR run `51989427112` 均 completed / success；本轮复查仍为 success。
+
+### 新发现：PR #146 原先只快照了 player/equipment/inventory/command，未快照 encounter
+
+重新读取：
+- `src/multi-enemy-engine-adapter.js`
+- `src/multi-enemy-combat-controller.js`
+- `src/multi-enemy-battle.js`
+- `tests/multi-enemy-engine-adapter.test.mjs`
+
+发现适配器虽然把玩家状态和命令转换为普通数据快照，但把调用者传入的 `encounter` 原样交给纯 reducer。遭遇对象、`enemies` 数组或敌人记录若含 getter、稀疏数组、非普通原型或可观察到的 Proxy trap 异常，仍可能在 reducer 的校验/计算过程中被读取；且输入遭遇没有在适配器边界形成独立快照。这是上一版“所有 reducer 输入均为快照”声明不完整的边界。
+
+### 已实施的最小修复（PR #146 head 新提交）
+
+- `src/multi-enemy-engine-adapter.js` 新增基于属性描述符的 `readDenseArray` 与 `readEncounter`。
+- 对遭遇顶层记录、敌人数组、每个敌人记录、回合队列分别生成快照；拒绝访问器、稀疏数组、非普通记录及检查期间抛错的对象。
+- 快照后调用 `isValidMultiEnemyEncounter` 做既有规则校验，再把快照交给回合 reducer。
+- 新增两项 Node 回归：遭遇/敌人 getter 必须 fail closed；稀疏敌人阵容拒绝且合法遭遇会深层脱离输入对象。
+- 代码提交：`4c49ad1d78fea24a3fbc758708ee5c44807084ab`（适配器）；`863550f02e74244b7a44b366305e45d5ddeaab6a`（测试，当前分支 HEAD）。
+- 两个文件已从 GitHub 重新读取，确认内容与提交后的 blob SHA 一致。
+
+### CI 状态与验收边界
+
+- 对新 head `863550f02e74244b7a44b366305e45d5ddeaab6a` 查询 Push 与 Pull Request workflow runs 时，GitHub API 当前尚未返回关联 run；因此本次代码修复**尚无新 CI 结果**，不能标记 Node/Chromium/SWF Inventory/FFDec Java 8 通过。
+- 上一 head 的双触发 CI 通过不能替代新提交的 CI。等待新 head 对应的 Actions 运行并逐项检查四个 Job 与关键 Steps。
+- 该修复仍只强化隔离多敌人适配器输入，不代表多敌人已经接入当前 Canvas / World Checkpoint，也不改变原作数据状态。
+
+### 原始 SWF / FFDec
+
+- 原始结构证据继续以 `docs/SWF_SOURCE_EVIDENCE_20261030.md` 和 `docs/story-audit/README.md` 为准；本轮没有下载并独立解包新的 FFDec Artifact。
+- 当前已语义核实的原作事件仍为 **0**；IF 6607 条件栈来源与真假分支副作用仍为 unknown。不得把静态 opcode 窗口、导出成功或原创 Demo 夹具登记为原作事件/地图/数值。
+
+### 下一步
+
+1. 等待新 head 的 Push / PR Actions 出现，检查 Node、Chromium、SWF Inventory、FFDec Java 8 的实际结果。
+2. 若有失败，读取 Job 日志定位后再做最小修复；不能用上一 head 的成功结果代替。
+3. 下一条功能工作应进入统一 World Checkpoint 状态转移边界，避免继续无限堆叠只在适配器层的安全补丁。
