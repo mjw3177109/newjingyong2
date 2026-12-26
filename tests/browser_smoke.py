@@ -100,6 +100,25 @@ def main():
         assert moved_region!=before,'successful region movement must change the checkpoint'
         page.reload(wait_until='networkidle')
         assert session(page)=={'regionId':'bamboo-pass','position':{'x':2,'y':4}}, 'region position must survive refresh'
+        # Traverse the clear eastern lane, exit the region, then verify the village return anchor.
+        for _ in range(8):
+            page.keyboard.press('ArrowRight')
+        assert session(page)=={'regionId':'bamboo-pass','position':{'x':10,'y':4}}, 'player must reach the region exit'
+        page.keyboard.press('e')
+        assert session(page) is None, 'successful exit must clear the region session atomically'
+        restored=page.evaluate("""async () => {
+          const {decodeWorldCheckpoint}=await import('./src/world-checkpoint.js');
+          return decodeWorldCheckpoint(localStorage.getItem('newjingyong2:world-checkpoint:v1'));
+        }""")
+        assert restored and restored['bambooSession'] is None
+        assert restored['game']['player']['x']==23 and restored['game']['player']['y']==7, 'exit must persist the village return anchor'
+        page.reload(wait_until='networkidle')
+        restored=page.evaluate("""async () => {
+          const {decodeWorldCheckpoint}=await import('./src/world-checkpoint.js');
+          return decodeWorldCheckpoint(localStorage.getItem('newjingyong2:world-checkpoint:v1'));
+        }""")
+        assert restored and restored['bambooSession'] is None
+        assert restored['game']['player']['x']==23 and restored['game']['player']['y']==7, 'village return anchor must survive refresh'
         assert not errors,errors
         page.screenshot(path=str(ROOT/'reports/browser_smoke.png'),full_page=True)
         context.close();browser.close()
