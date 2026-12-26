@@ -1,0 +1,57 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { initialState, DEMO_SWORD, attackDamage } from '../src/engine.js';
+import { createMultiEnemyEncounter } from '../src/multi-enemy-battle.js';
+import { resolveEngineMultiEnemyTurn } from '../src/multi-enemy-engine-adapter.js';
+
+const roster = () => createMultiEnemyEncounter([
+  { id: 'scout', name: '山道斥候', hp: 30, maxHp: 30, attack: 3 },
+  { id: 'guard', name: '竹林守卫', hp: 24, maxHp: 24, attack: 2 }
+]);
+
+test('adapter derives unarmed damage from the existing engine', () => {
+  const state = initialState();
+  assert.equal(attackDamage(state), 12);
+  const result = resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  });
+  assert.equal(result.encounter.enemies[0].hp, 18);
+  assert.equal(result.damageTaken, 5);
+});
+
+test('adapter derives equipped weapon damage without accepting caller damage', () => {
+  const state = initialState();
+  state.inventory.push(DEMO_SWORD);
+  state.equipment.weapon = DEMO_SWORD;
+  assert.equal(attackDamage(state), 16);
+  const result = resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  });
+  assert.equal(result.encounter.enemies[0].hp, 14);
+  assert.equal(result.damageTaken, 5);
+});
+
+test('adapter rejects caller-supplied damage and malformed commands', () => {
+  const state = initialState();
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout', damage: 9999
+  }), null);
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'guard', targetId: 'scout'
+  }), null);
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'missing'
+  }), null);
+});
+
+test('adapter leaves the original engine state and encounter unchanged', () => {
+  const state = initialState();
+  const encounter = roster();
+  const beforeState = structuredClone(state);
+  const beforeEncounter = structuredClone(encounter);
+  resolveEngineMultiEnemyTurn(state, encounter, {
+    type: 'attack', targetId: 'scout'
+  });
+  assert.deepEqual(state, beforeState);
+  assert.deepEqual(encounter, beforeEncounter);
+});
