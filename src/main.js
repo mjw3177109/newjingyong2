@@ -89,7 +89,7 @@ function action(){
  }
  if(previous.quest==='unstarted' && next.quest==='active'){
   const result=applySavedEvent(DEMO_ACCEPT_MARKER,next,eventHistory);
-  if(result.applied){eventHistory=result.eventHistory;update(result.game);return;}
+  if(result.applied){update(result.game,result.eventHistory);return;}
  }
  update(next);
 }
