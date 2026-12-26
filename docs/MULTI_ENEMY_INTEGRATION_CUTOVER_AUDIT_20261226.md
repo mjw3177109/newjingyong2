@@ -264,3 +264,32 @@ PR #133 的说明与 `tests/browser_combat_victory_world_checkpoint.py` 一致�
 1. 等待新 head 的 Push / PR Actions 出现，检查 Node、Chromium、SWF Inventory、FFDec Java 8 的实际结果。
 2. 若有失败，读取 Job 日志定位后再做最小修复；不能用上一 head 的成功结果代替。
 3. 下一条功能工作应进入统一 World Checkpoint 状态转移边界，避免继续无限堆叠只在适配器层的安全补丁。
+
+
+## 2026-12-26 15:17 PST：PR #146 新 head 最终验收
+
+### 仓库状态复核
+- 当前默认分支 `main`：`f960b9a7405faca04ca313606ab1b236d85ed4bf`。
+- 当前 HTML5 开发线 `feature/html5-qstyle-foundation` 相对 main：952 commits ahead / 0 behind；本轮未修改 main。
+- 当前开放 PR 搜索结果中，#146 仍为 Draft，head 为 `feature/multi-enemy-adapter-data-snapshot-v1`，最新 head `863550f02e74244b7a44b366305e45d5ddeaab6a`。其 PR 描述明确声明仅为适配器输入快照，不是 Canvas 或 World Checkpoint 集成。
+
+### 最新 head 的 Actions（本轮重新查询并读取 Jobs/Steps）
+- [PR run #52017858838](https://github.com/mjw3177109/newjingyong2/actions/runs/52017858838)：completed / success。
+- [Push run #52017853471](https://github.com/mjw3177109/newjingyong2/actions/runs/52017853471)：completed / success。
+- 两次运行均有四个 Job 实际 completed/success：
+  - `html5-tests`：Static parse and unit tests、illustration asset check 均 success。
+  - `browser-smoke`：实际 headless Chromium 游戏冒烟、NPC Canvas 点击与刷新均 success。
+  - `swf-inventory`：真实 jin.swf 结构扫描、IF 6607 结构检查、Push 类型/前驱指令、根时间轴/精灵/深度/控制流索引和 source-free 工件上传均 success。
+  - `ffdec-java8-probe`：Java setup、原始 SWF 私有临时 FFDec 导出、脱敏脚本索引/语法证据/复现性工件上传均 success。
+- 以上结果只验收 PR #146 的适配器快照提交和工作流门禁；不等于多敌人已接入开发线 Canvas / World Checkpoint，也不证明原作剧情语义已恢复。
+
+### 原作证据状态（本轮重新读取仓库文件）
+- `docs/story-audit/README.md` 当前表格仍无已核实 source_event_id；原作语义核实事件为 0。
+- 结构事实继续以 `docs/SWF_SOURCE_EVIDENCE_20261030.md` 为来源：SWF8/CWS、12 FPS、10,851 帧、43,587 Tags、2,468 DoAction、372 DefineSprite、243 FrameLabel。结构计数不等于剧情、地图、NPC、数值或战斗规则。
+- IF 6607 的条件栈来源及 true/false 分支状态效果仍为 unknown；本轮 SWF/FFDec 成功只证明工具链执行与结构审计步骤成功，不升级为剧情语义证据。
+
+### 集成决定与下一阶段
+- 不把 PR #146 的分支合并到主开发线：它只提供输入快照/拒绝非法数据边界，未提供 World Checkpoint 事务。
+- 下一项代码工作应在当前 HTML5 开发线创建独立集成分支：定义一个纯函数多敌人 World State transition，输入需来自已验证的 player/inventory/encounter 快照，输出单一 checkpoint candidate；先覆盖 attack/guard/potion 与胜负终态，不先接 Canvas。
+- 然后复用唯一 World Checkpoint storage 的写入、回读、回滚协议；胜利奖励、玩家 HP、背包消耗、遭遇终态必须同一次提交，拒绝双写或 UI 先行发布。
+- 该集成工作完成前，多敌人仍标记为规则层/适配器阶段，不能宣称正式可玩。
