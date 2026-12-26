@@ -52,3 +52,9 @@ test('rejects malformed guard flags', () => {
   const encounter = createMultiEnemyEncounter(roster());
   assert.equal(resolveMultiEnemyEnemyPhase(encounter, 20, 1), null);
 });
+
+test('guarding still stops the enemy queue immediately when player HP reaches zero', () => {
+  const result = resolveMultiEnemyEnemyPhase(createMultiEnemyEncounter(roster()), 3, true);
+  assert.deepEqual(result, { playerHp: 0, damageTaken: 3,
+    appliedEnemyIds: ['raider_a', 'raider_b'], defeated: true });
+});
