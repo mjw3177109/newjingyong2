@@ -85,6 +85,21 @@ def main():
         assert restored["game"]["player"]["silver"]==40
         assert "竹纹短剑" in restored["game"]["inventory"]
         assert restored["eventHistory"]["demo_quest_completed"] is True
+
+        # Revisit the completed NPC after reload: completion must be idempotent.
+        page.locator("#interact").click()  # dismiss the persisted reward dialogue
+        page.locator("#interact").click()  # talk again after completion
+        repeated=read_checkpoint(page)
+        assert repeated["game"]["quest"]=="completed"
+        assert repeated["game"]["player"]["silver"]==40
+        assert repeated["game"]["inventory"].count("竹纹短剑")==1
+        assert repeated["eventHistory"]["demo_quest_completed"] is True
+        page.reload(wait_until="networkidle")
+        final=read_checkpoint(page)
+        assert final["game"]["quest"]=="completed"
+        assert final["game"]["player"]["silver"]==40
+        assert final["game"]["inventory"].count("竹纹短剑")==1
+        assert final["eventHistory"]["demo_quest_completed"] is True
         assert not errors,errors
         browser.close()
         print("PASS: quest completion, reward, and event marker commit atomically")
