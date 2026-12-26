@@ -85,3 +85,32 @@ test('adapter rejects unknown weapon identifiers even when present in inventory'
     type: 'attack', targetId: 'scout'
   }), null);
 });
+
+
+test('adapter fails closed when equipment or player accessors throw', () => {
+  const equipmentState = initialState();
+  Object.defineProperty(equipmentState, 'equipment', {
+    enumerable: true, get() { throw new Error('blocked equipment getter'); }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(equipmentState, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+
+  const playerState = initialState();
+  Object.defineProperty(playerState, 'player', {
+    enumerable: true, get() { throw new Error('blocked player getter'); }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(playerState, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter fails closed when proxy traps throw during exact-key validation', () => {
+  const state = initialState();
+  state.equipment = new Proxy(state.equipment, {
+    ownKeys() { throw new Error('blocked ownKeys'); }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
