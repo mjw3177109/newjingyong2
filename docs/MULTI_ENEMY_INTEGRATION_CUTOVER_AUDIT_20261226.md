@@ -159,3 +159,35 @@ GitHub Compare 对 `feature/html5-qstyle-foundation...feat/combat-victory-checkp
 3. 复用现有 World Checkpoint 唯一提交入口；验证 Storage 写失败时 UI 与 checkpoint 一致回滚。
 4. 对药品、武功、逃跑分别加入 Node 状态转移测试，再做 Chromium 实际点击/刷新/故障注入。
 5. 任何进入原作剧情映射的记录，必须先有私有 FFDec 脚本定位、条件栈来源、真假路径副作用、独立复核和权利范围证据。当前 ready_for_html5_mapping 仍为 0。
+
+
+## 2026-12-26 13:22 PST 增量复核：World Checkpoint 事务与战斗胜利浏览器用例
+
+### 本轮新增源码核验
+
+检查了分支 `test/combat-victory-checkpoint-atomicity-v1`，该分支相对当前主开发线 `feature/html5-qstyle-foundation` 为 45 ahead / 0 behind。读取了以下真实文件：
+
+- `src/world-checkpoint.js`：定义 `jianghu-world-checkpoint-v1` 聚合信封，当前包含 `gameCheckpoint`、`regionSession`，并验证游戏/竹径区域入口位置配对。
+- `src/world-checkpoint-storage.js`：使用单一键 `newjingyong2:world-checkpoint:v1`；写入后精确读回；写入/读回失败时尝试恢复先前值。
+- `src/world-checkpoint-bootstrap.js`：优先读取 World Checkpoint；若该键存在但损坏则 fail closed，不回退到旧存档；仅当键不存在时尝试旧版迁移。
+- `tests/browser_combat_victory_world_checkpoint.py`：Chromium 用例先准备原创 Demo 战斗存档，再注入 Storage 静默写入失败，验证失败时胜利事件标记不泄漏；恢复 Storage 后击败敌人，检查胜利标记与战斗终态共同写入并在刷新后恢复。
+
+### 必须保留的边界
+
+- `world-checkpoint.js` 文件头明确说明它是序列化接缝，尚不是运行时权威状态拥有者。
+- `world-checkpoint-storage.js` 文件头明确说明尚未接入 Canvas runtime。
+- 该分支的 World Checkpoint 测试和 PR #133 的浏览器胜利事务用例，属于各自分支证据；不能推断当前主开发分支已包含这些变更。
+- `test/combat-victory-checkpoint-atomicity-v1` 相对主开发线 45 ahead / 0 behind，虽然没有 behind，但仍是独立分支；必须先核对其完整 PR 依赖链、CI 和文件差异，再决定移植，不能仅按分支名合并。
+- 本轮没有读取该分支对应的完整 Actions 运行及所有 Job Steps，因此不在本审计中宣称其浏览器事务用例已通过。
+
+### 对下一阶段实施顺序的修正
+
+1. 先确认 PR #133 的 head/base、最新 commit 与 Node/Chromium/SWF Inventory/FFDec Java 8 的实际运行结果。
+2. 将 World Checkpoint codec/storage/bootstrap 的成熟部分作为独立基础层评估；它当前仍未接管 Canvas runtime。
+3. 再审查 PR #133 的战斗胜利事件账本提交顺序，确认失败时内存状态与持久化状态一致。
+4. 在当前主开发线上建立一条从已验证 World Checkpoint 基础分支出发的最小移植链；不要把 45 个提交整体带入，也不要把多敌人战斗 reducer 与存档提交混成一个未经验证的大改动。
+5. 通过 Node、真实 Chromium Storage 故障注入、刷新恢复，再执行 SWF Inventory 与 FFDec Java 8，方可标记本批集成验收。
+
+### 原作 SWF / 剧情状态
+
+本轮读取的是原创 HTML5 Demo 的 World Checkpoint 和测试代码，不是原始 SWF 的剧情语义证据。未下载并独立解包本轮 FFDec 工件，也未获得 IF 6607 条件栈来源或真/假分支副作用的新证据。已语义核实原作事件数保持 **0**；不得将 Demo 的试炼者、战斗 HP、胜利标记或存档行为登记为原作剧情/数值。
