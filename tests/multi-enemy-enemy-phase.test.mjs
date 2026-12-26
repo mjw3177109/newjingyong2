@@ -41,3 +41,14 @@ test('rejects invalid player HP and invalid or victorious encounters', () => {
   won = resolveMultiEnemyHit(won, 'scout', 9);
   assert.equal(resolveMultiEnemyEnemyPhase(won, 10), null);
 });
+
+test('halves each incoming enemy hit with upward rounding while guarding', () => {
+  const result = resolveMultiEnemyEnemyPhase(createMultiEnemyEncounter(roster()), 20, true);
+  assert.deepEqual(result, { playerHp: 15, damageTaken: 5,
+    appliedEnemyIds: ['raider_a', 'raider_b', 'scout'], defeated: false });
+});
+
+test('rejects malformed guard flags', () => {
+  const encounter = createMultiEnemyEncounter(roster());
+  assert.equal(resolveMultiEnemyEnemyPhase(encounter, 20, 1), null);
+});
