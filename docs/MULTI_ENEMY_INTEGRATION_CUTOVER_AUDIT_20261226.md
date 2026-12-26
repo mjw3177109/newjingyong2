@@ -117,3 +117,45 @@ Node 测试需覆盖：攻击、格挡、服药消耗/治疗、无效服药不�
 ### 原始剧情证据状态（未改变）
 
 本轮 SWF Inventory / FFDec 成功只证明结构探针和私有导出流程成功。现有剧情对照表仍为 0 条已语义核实原作事件；IF 6607 条件栈来源与真假分支状态副作用仍 unknown。没有新增原作地图、角色、对白、战斗数值映射。
+
+
+## 2026-12-26 12:24 PST 每小时增量复核：分支命名与事务模块范围纠偏
+
+### 仓库状态（GitHub API 实测）
+
+- 默认分支：`main`，HEAD `f960b9a7405faca04ca313606ab1b236d85ed4bf`（提交日期 2026-10-30，提交说明“金庸群侠传第一版”）。
+- 主开发线：`feature/html5-qstyle-foundation`，HEAD `9480e928c32ac74f28cf6948c61444a43381b937`。
+- GitHub Compare：主开发线相对 main 为 952 ahead / 0 behind（与上方基准一致）。
+- PR #145、#146 均 Open / Draft / 未合并；PR #137 仍 Open / Draft。PR #146 head 为 `45fcf9f99e52b2d7d0687562a742ceb112cd2c40`，base 为 PR #145 分支，不是 main。
+- PR #146 的 Push run `51989421750` 与 Pull Request run `51989427112` 均 completed / success。对 PR run 的 jobs/steps 逐项读取，Node、Chromium、SWF Inventory、FFDec Java 8 四个 Job 及其实际步骤全部 success；FFDec 的原始 SWF 私有临时导出和 source-free 证据上传步骤实际执行成功。
+
+### 新发现：一个分支名称与实际功能范围不一致
+
+GitHub Compare 对 `feature/html5-qstyle-foundation...feat/combat-victory-checkpoint-transaction-v1` 返回：
+
+- ahead 11 / behind 0，merge base 正好是当前主开发 HEAD。
+- 变更文件仅涉及 `src/npc-quest-checkpoint-transaction.js`、`src/main.js`、NPC quest 浏览器/Node 测试、package 与 workflow。
+- 读取该分支的 `src/npc-quest-checkpoint-transaction.js`，实际导出的是 NPC 任务奖励/检查点事务；不是多敌人战斗胜利事务。
+- 因此分支名 `feat/combat-victory-checkpoint-transaction-v1` 不能作为“战斗胜利检查点事务已经实现”的证据。不得仅凭分支名把它接入多敌人战斗。需要后续单独核验该事务函数的输入/输出、Storage 提交位置、失败回滚和重复奖励防护，并明确其实际服务于 NPC 任务流程。
+
+### 当前多敌人接入边界（再次确认）
+
+- 当前主开发线的 `src/engine.js` 仍为 `SAVE_VERSION = 2`，战斗状态仍是单敌人 `enemyHp / enemyMaxHp / guard`。
+- PR #146 只提供装备状态读取与多敌人纯 reducer 之间的输入快照适配，不提交玩家 HP / 背包与 World Checkpoint。
+- 多敌人核心、敌方阶段、玩家回合、装备适配均有独立 PR；这些 PR 仍未合并到主开发线。
+- 不能把多个堆叠 PR 的 green CI 当成主开发线已包含这些功能，更不能称为浏览器完整战斗已完成。
+
+### SWF / FFDec 证据边界
+
+- 原始文件身份及结构仍以 `docs/SWF_SOURCE_EVIDENCE_20261030.md` 为准：SHA-256 `d762a8f95d22b87916ae375968d425b4d4d34390bbc5d234338bfb58f85d4a30`；CWS / SWF 8 / 12 FPS / 10,851 帧 / 43,587 Tags / 2,468 DoAction。
+- 本轮 PR #146 的 SWF Inventory 对 IF 6607 的边界、Push 类型、前置指令、控制流和精灵/深度关系检查成功；FFDec Java 8 私有临时导出成功。
+- 本轮未下载解包新的 FFDec Artifact 逐条审查原始脚本；因此没有新增剧情语义发现。剧情审计表仍为 0 条已语义核实原作事件，IF 6607 条件栈来源及真/假分支效果仍 unknown。
+- 结构统计、操作码类型窗口和导出成功不能替代事件条件、变量语义、地图归属、运行时双分支效果的独立核验。
+
+### 下一批实施门禁
+
+1. 先把 NPC 任务事务与多敌人战斗事务分开命名、分开测试，不以旧分支名称推断能力。
+2. 在当前主开发线上设计真正的 `multiEnemyTurn -> checkpoint candidate` 纯函数，输出玩家 HP、背包、遭遇状态、胜负与一次性奖励描述；不在 reducer 内直接写 Storage。
+3. 复用现有 World Checkpoint 唯一提交入口；验证 Storage 写失败时 UI 与 checkpoint 一致回滚。
+4. 对药品、武功、逃跑分别加入 Node 状态转移测试，再做 Chromium 实际点击/刷新/故障注入。
+5. 任何进入原作剧情映射的记录，必须先有私有 FFDec 脚本定位、条件栈来源、真假路径副作用、独立复核和权利范围证据。当前 ready_for_html5_mapping 仍为 0。
