@@ -76,3 +76,12 @@ test('adapter rejects unknown equipment keys and malformed inventory', () => {
     type: 'attack', targetId: 'scout'
   }), null);
 });
+
+test('adapter rejects unknown weapon identifiers even when present in inventory', () => {
+  const state = initialState();
+  state.inventory.push('伪造神兵');
+  state.equipment.weapon = '伪造神兵';
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
