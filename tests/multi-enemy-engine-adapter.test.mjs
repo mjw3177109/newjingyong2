@@ -114,3 +114,43 @@ test('adapter fails closed when proxy traps throw during exact-key validation', 
     type: 'attack', targetId: 'scout'
   }), null);
 });
+
+test('adapter snapshots command data and rejects changing command accessors', () => {
+  const state = initialState();
+  const command = { targetId: 'scout' };
+  Object.defineProperty(command, 'type', {
+    enumerable: true,
+    get() { return 'attack'; }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), command), null);
+});
+
+test('adapter rejects sparse or accessor-backed inventory arrays', () => {
+  const sparse = initialState();
+  sparse.inventory = new Array(1);
+  assert.equal(resolveEngineMultiEnemyTurn(sparse, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+
+  const accessor = initialState();
+  Object.defineProperty(accessor.inventory, '0', {
+    enumerable: true,
+    configurable: true,
+    get() { return DEMO_SWORD; }
+  });
+  assert.equal(resolveEngineMultiEnemyTurn(accessor, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
+
+test('adapter rejects non-plain records and never trusts inherited command fields', () => {
+  const state = initialState();
+  const inherited = Object.create({ type: 'attack', targetId: 'scout' });
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), inherited), null);
+
+  const player = Object.create(state.player);
+  state.player = player;
+  assert.equal(resolveEngineMultiEnemyTurn(state, roster(), {
+    type: 'attack', targetId: 'scout'
+  }), null);
+});
