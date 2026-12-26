@@ -78,3 +78,42 @@ GitHub Compare：
 ## 本轮结论
 
 PR #136 的装备—战斗联动在两套 CI 中均已通过。多敌人已有可复用的纯函数模块和浏览器测试，但其分支与当前主开发线严重分叉，且仍存在存档 schema / 引擎接入差异。下一步应做小批量移植，而不是合并整条历史分支。
+
+## 2026-12-26 18:25 UTC 增量复核：PR #146 输入快照与当前接入边界
+
+### 仓库锚点更新
+
+- main：`f960b9a7405faca04ca313606ab1b236d85ed4bf`
+- `feature/html5-qstyle-foundation`：`9480e928c32ac74f28cf6948c61444a43381b937`
+- Compare API：952 ahead / 0 behind；比较结果文件上限 300，故本审计只引用 ahead/behind，不把返回文件数解释为完整差异文件总数。
+- PR #146 head：`45fcf9f99e52b2d7d0687562a742ceb112cd2c40`，base 为 PR #145 分支 `feature/multi-enemy-adapter-hostile-state-guards-v1`；PR #146 仍为 Open / Draft，未合并。
+
+### PR #146 的双触发 CI 复核
+
+- PR run [51989427112](https://github.com/mjw3177109/newjingyong2/actions/runs/51989427112)：completed / success。
+- Push run [51989421750](https://github.com/mjw3177109/newjingyong2/actions/runs/51989421750)：completed / success。
+- 两次运行的 Node、Chromium、SWF Inventory、FFDec Java 8 四个 Job 均 completed / success；PR run 的四个 Job ID 分别为 160743964432、160743964607、160743964659、160743964720。
+- Chromium 步骤实际执行 HTML5 浏览器冒烟、NPC Canvas 点击与刷新。
+- SWF Inventory 实际执行根时间轴 DoAction、IF 6607 前置指令与 Push 类型、深度/精灵放置、条件边与本地控制流等 source-free 结构审计。
+- FFDec Java 8 Job 实际执行原始 SWF 私有临时导出，并只上传 source-free 脚本索引、语法证据、可重复性与哈希漂移诊断。部分可选第三次导出诊断因输入文件不存在而未生成工件；不将其记作剧情解析失败或成功。
+
+### 本轮重新读取的适配器事实
+
+- `src/multi-enemy-engine-adapter.js` 将普通数据记录、玩家、装备、背包和命令转换为快照；拒绝访问器、非普通对象、稀疏/访问器背包及可观察到的 Proxy trap 异常。
+- 攻击伤害由当前引擎 `attackDamage()` 计算；适配器再将严格的 `{ targetId, damage }` 命令传给纯多敌人 reducer。
+- 当前适配器返回的是 reducer 结果快照；它没有在 `src/engine.js` 内提交玩家 HP / 背包变化，也没有把遭遇状态写入 World Checkpoint。它是引擎与纯规则之间的适配层，不是完整战斗事务。
+- 当前主开发线 `src/engine.js` 仍使用 `SAVE_VERSION = 2`，战斗字段为单敌人 `enemyHp / enemyMaxHp / guard`。多敌人结果不能直接写进现有单敌人 combat 字段。
+
+### 已明确的下一道实现门禁
+
+在接 Canvas 前，先新增一个**纯函数、无持久化副作用的世界状态转移边界**，输入为经过校验的 World Checkpoint 与多敌人命令，输出必须同时包含：
+1. 新玩家 HP / 背包（服药时）；
+2. 新遭遇快照 / 回合 / 胜负状态；
+3. 一次性奖励或事件标记的待提交描述（不在 reducer 内直接写 Storage）；
+4. 可由现有 World Checkpoint 事务一次提交的完整新 checkpoint。
+
+Node 测试需覆盖：攻击、格挡、服药消耗/治疗、无效服药不推进敌方回合、胜利不反击、失败终止、重复结算不重复发奖、输入不变。随后再用 Chromium 故障注入验证 Storage 写入失败时 UI 与权威 checkpoint 均回滚。禁止另建并行多敌人 sidecar 作为第二权威存档。
+
+### 原始剧情证据状态（未改变）
+
+本轮 SWF Inventory / FFDec 成功只证明结构探针和私有导出流程成功。现有剧情对照表仍为 0 条已语义核实原作事件；IF 6607 条件栈来源与真假分支状态副作用仍 unknown。没有新增原作地图、角色、对白、战斗数值映射。
