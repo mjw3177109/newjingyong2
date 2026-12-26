@@ -191,3 +191,29 @@ GitHub Compare 对 `feature/html5-qstyle-foundation...feat/combat-victory-checkp
 ### 原作 SWF / 剧情状态
 
 本轮读取的是原创 HTML5 Demo 的 World Checkpoint 和测试代码，不是原始 SWF 的剧情语义证据。未下载并独立解包本轮 FFDec 工件，也未获得 IF 6607 条件栈来源或真/假分支副作用的新证据。已语义核实原作事件数保持 **0**；不得将 Demo 的试炼者、战斗 HP、胜利标记或存档行为登记为原作剧情/数值。
+
+
+## 2026-12-26 13:24 PST 复核补充：PR #133 的战斗胜利事务 CI 已完成
+
+### PR / commit / Actions 证据
+
+- PR #133：`test: commit combat victory and event marker atomically`，Open / Draft；[PR #133](https://github.com/mjw3177109/newjingyong2/pull/133)。
+- 对应浏览器测试分支当前 head commit：`ae4d8ea36266b7e4af59c542867229362b4bc3c6`（提交说明：`ci: run combat victory checkpoint regression in Chromium`）。
+- Pull Request run [51908648790](https://github.com/mjw3177109/newjingyong2/actions/runs/51908648790)：completed / success。
+- Push run [51915388525](https://github.com/mjw3177109/newjingyong2/actions/runs/51915388525)：completed / success。
+- 逐项读取 PR run 的四个 Job Steps：`html5-tests`、`browser-smoke`、`swf-inventory`、`ffdec-java8-probe` 均 success；浏览器步骤明确包含 `Verify combat victory commits to the world checkpoint`；FFDec 步骤明确包含 `Check legacy FFDec CLI on original SWF (private ephemeral export)`。
+- Push run 的四个 Job 均 success；抽查的 Node 静态/单测、Chromium 实际游戏与战斗胜利事务、SWF header/tags inventory、FFDec 私有临时导出步骤均 success。
+
+### 本轮验证到的真实行为
+
+PR #133 的说明与 `tests/browser_combat_victory_world_checkpoint.py` 一致：在原创 Demo 战斗中注入 World Checkpoint Storage 静默写入失败，确认失败时战斗状态保持旧检查点、胜利事件标记不提前泄漏；恢复 Storage 后再完成胜利，验证战斗终态和事件标记共同持久化，并在刷新后恢复。
+
+这是**PR #133 所在分支**的真实 Chromium 验收证据，不代表当前主开发线或 PR #146 的分支已经包含 World Checkpoint runtime cutover。World Checkpoint codec/storage 文件自身仍声明尚未接管 Canvas runtime；必须继续核验 PR #133 的 base/head 与依赖链后，才可判断它是否真正把这项事务接到对应运行时。
+
+### 修正本审计上一节的状态
+
+上一节记录“尚未读取该分支对应的完整 Actions 运行及所有 Job Steps”是当时状态。本次已补读 PR run 四个 Job 的 Steps，并补读 Push run 四个 Job 的关键 Steps；两次运行均成功。该更新只提升**原创 Demo 的战斗胜利检查点事务测试**的 CI 证据等级，不提升原作剧情语义核实数量。
+
+### 原始 SWF / 剧情状态
+
+本次 FFDec Java 8 私有临时导出成功仍只是工具执行与结构证据。没有独立读取能证明 IF 6607 条件栈来源或真假分支副作用的新原始语义证据。原作已语义核实事件数继续为 **0**。
