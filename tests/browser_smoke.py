@@ -93,6 +93,13 @@ def main():
         page.evaluate("window.__restoreWorldSet()")
         page.reload(wait_until='networkidle')
         assert session(page)=={'regionId':'bamboo-pass','position':{'x':1,'y':4}}
+        # A successful region move must commit to the authoritative world key.
+        page.keyboard.press('ArrowRight')
+        moved_region=world(page)
+        assert session(page)=={'regionId':'bamboo-pass','position':{'x':2,'y':4}}, session(page)
+        assert moved_region!=before,'successful region movement must change the checkpoint'
+        page.reload(wait_until='networkidle')
+        assert session(page)=={'regionId':'bamboo-pass','position':{'x':2,'y':4}}, 'region position must survive refresh'
         assert not errors,errors
         page.screenshot(path=str(ROOT/'reports/browser_smoke.png'),full_page=True)
         context.close();browser.close()
