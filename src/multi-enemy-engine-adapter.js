@@ -61,9 +61,10 @@ export function resolveEngineMultiEnemyTurn(engineState, encounter, command) {
         (weapon !== DEMO_SWORD || !inventory.includes(weapon))) return null;
 
     const damage = attackDamage({ equipment });
+    // The pure controller's established attack contract is exactly {targetId, damage}.
     const reducerCommand = commandRecord.type === 'guard'
       ? { type: 'guard' }
-      : { type: 'attack', targetId: commandRecord.targetId, damage };
+      : { targetId: commandRecord.targetId, damage };
     return resolveMultiEnemyPlayerTurn(
       { encounter, playerHp: player.hp },
       reducerCommand
