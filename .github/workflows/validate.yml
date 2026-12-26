@@ -36,6 +36,8 @@ jobs:
         run: python tests/browser_bamboo_npc_click.py
       - name: Verify NPC quest transition commits to the world checkpoint
         run: python tests/browser_npc_world_checkpoint.py
+      - name: Verify combat victory commits to the world checkpoint
+        run: python tests/browser_combat_victory_world_checkpoint.py
       - name: Upload original-demo browser screenshot
         if: always()
         uses: actions/upload-artifact@v4
