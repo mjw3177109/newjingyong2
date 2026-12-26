@@ -76,12 +76,16 @@ def main():
         # Silent world-key writes block region movement without changing the stored tile.
         before=world(page)
         page.evaluate("""() => {
-          const original=Storage.prototype.setItem;
-          window.__restoreWorldSet=()=>Storage.prototype.setItem=original;
-          Storage.prototype.setItem=function(key,value){
-            if(key==='newjingyong2:world-checkpoint:v1') return;
-            return original.call(this,key,value);
-          };
+          const originalDescriptor=Object.getOwnPropertyDescriptor(Storage.prototype,'setItem');
+          window.__restoreWorldSet=()=>Object.defineProperty(Storage.prototype,'setItem',originalDescriptor);
+          const original=originalDescriptor.value;
+          Object.defineProperty(Storage.prototype,'setItem',{
+            configurable:true,writable:true,
+            value:function(key,value){
+              if(key==='newjingyong2:world-checkpoint:v1') return;
+              return original.call(this,key,value);
+            }
+          });
         }""")
         page.keyboard.press('ArrowRight')
         assert '区域位置提交失败' in page.locator('#toast').inner_text()
