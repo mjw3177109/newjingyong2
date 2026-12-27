@@ -2,8 +2,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/engine.js';
 import {encodeCheckpoint} from '../src/browser-checkpoint.js';
+import {createMultiEnemyEncounter} from '../src/multi-enemy-battle.js';
 import {VILLAGE_GATE} from '../src/region-travel.js';
 import {encodeWorldCheckpoint} from '../src/world-checkpoint.js';
+import {encodeMultiEnemyWorldCheckpoint} from '../src/multi-enemy-world-checkpoint.js';
 import {WORLD_CHECKPOINT_STORAGE_KEY} from '../src/world-checkpoint-storage.js';
 import {LEGACY_GAME_SAVE_KEY} from '../src/world-checkpoint-legacy-migration.js';
 import {bootstrapWorldCheckpoint} from '../src/world-checkpoint-bootstrap.js';
@@ -62,4 +64,21 @@ test('does not mutate storage when access is unavailable',()=>{
   const denied={getItem(){throw Error('denied');},setItem(){throw Error('denied');},removeItem(){throw Error('denied');}};
   assert.deepEqual(bootstrapWorldCheckpoint(denied),{status:'storage-unavailable',checkpoint:null});
   assert.deepEqual(bootstrapWorldCheckpoint(null),{status:'storage-unavailable',checkpoint:null});
+});
+
+test('bootstraps a valid multi-enemy envelope without falling back to legacy data',()=>{
+  const game=gameAtGate();
+  const encounter=createMultiEnemyEncounter([{id:'demo-a',name:'Demo A',hp:12,maxHp:12,attack:3}]);
+  const raw=encodeMultiEnemyWorldCheckpoint({game,eventHistory:{DEMO:true},encounter});
+  const storage=memoryStorage({
+    [WORLD_CHECKPOINT_STORAGE_KEY]:raw,
+    [LEGACY_GAME_SAVE_KEY]:encodeCheckpoint(game,{STALE:true})
+  });
+  const result=bootstrapWorldCheckpoint(storage);
+  assert.equal(result.status,'restored');
+  assert.equal(result.source,'world');
+  assert.deepEqual(result.checkpoint.game,game);
+  assert.deepEqual(result.checkpoint.eventHistory,{DEMO:true});
+  assert.deepEqual(result.checkpoint.encounter,encounter);
+  assert.equal(storage.getItem(WORLD_CHECKPOINT_STORAGE_KEY),raw);
 });
