@@ -22,6 +22,14 @@ test('guard halves each incoming hit with ceiling', () => {
   assert.equal(result.damageTaken, 5);
   assert.equal(result.playerHp, 15);
 });
+test('zero-attack enemies keep deterministic order without damage', () => {
+  const enemies = roster();
+  enemies[1].attack = 0;
+  const result = resolveMultiEnemyEnemyPhase(createMultiEnemyEncounter(enemies), 10);
+  assert.deepEqual(result.appliedEnemyIds, ['raider_a','raider_b','scout']);
+  assert.equal(result.damageTaken, 5);
+  assert.equal(result.playerHp, 5);
+});
 test('invalid HP, guard flag, and victory encounters are rejected', () => {
   let victory = createMultiEnemyEncounter(roster());
   for (const id of ['raider_a','raider_b','scout']) victory = resolveMultiEnemyHit(victory,id,999);
