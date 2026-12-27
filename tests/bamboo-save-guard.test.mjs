@@ -11,6 +11,6 @@ test('manual save commits the aggregate world checkpoint in every region',()=>{
 test('portable export serializes the aggregate world checkpoint including region session',()=>{
  const exp=body('function exportSave() {',"$('interact').onclick");
  assert.match(exp,/const checkpoint=\{game:state,eventHistory,bambooSession\}/);
- assert.match(exp,/encounter\?encodeMultiEnemyWorldCheckpoint\(\.\.\.checkpoint,encounter\):encodeWorldCheckpoint\(checkpoint\)/);
+ assert.match(exp,/encounter\?encodeMultiEnemyWorldCheckpoint\(\{\.\.\.checkpoint,encounter\}\):encodeWorldCheckpoint\(checkpoint\)/);
  assert.doesNotMatch(exp,/if\(bambooSession\)/);
 });
