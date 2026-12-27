@@ -9,14 +9,16 @@ const saveStart=source.indexOf('function save(){'),saveEnd=source.indexOf('funct
 assert.ok(commitStart>=0&&commitEnd>commitStart&&saveStart>=0&&saveEnd>saveStart);
 const implementation=source.slice(commitStart,commitEnd)+source.slice(saveStart,saveEnd);
 function exercise({silent=false,throws=false,region=null,encounter=null,blocked=false}={}){
- const messages=[],values=new Map();
+ const messages=[],values=new Map(),calls=[];
  const storage={getItem:k=>values.has(k)?values.get(k):null,setItem:(k,v)=>{if(throws)throw Error('quota');if(!silent)values.set(k,v);},removeItem:k=>values.delete(k)};
  const writeCheckpoint=(target,checkpoint)=>{
   try{const previous=target.getItem('world');const encoded=JSON.stringify(checkpoint);target.setItem('world',encoded);if(target.getItem('world')===encoded)return true;if(previous===null)target.removeItem('world');else target.setItem('world',previous);return false;}catch{return false;}
  };
- const context={worldStorage:storage,saveWorldCheckpoint:writeCheckpoint,saveMultiEnemyWorldCheckpoint:writeCheckpoint,persistRuntimeCheckpoint,startupBlocked:blocked,state:{player:{x:1,y:1}},eventHistory:{},bambooSession:region,encounter,toast:m=>messages.push(m)};
+ const saveWorldCheckpoint=(target,checkpoint)=>{calls.push('world');return writeCheckpoint(target,checkpoint);};
+ const saveMultiEnemyWorldCheckpoint=(target,checkpoint)=>{calls.push('multi');return writeCheckpoint(target,checkpoint);};
+ const context={worldStorage:storage,saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint,persistRuntimeCheckpoint,startupBlocked:blocked,state:{player:{x:1,y:1}},eventHistory:{},bambooSession:region,encounter,toast:m=>messages.push(m)};
  runInNewContext(implementation+'\nsave();',context,{timeout:1000});
- return {messages,values};
+ return {messages,values,calls};
 }
 test('manual save reports success only after world checkpoint readback',()=>{
  const r=exercise();assert.deepEqual(r.messages,['世界进度已保存（含当前区域位置）']);assert.ok(r.values.has('world'));
@@ -31,7 +33,7 @@ test('manual save accepts a live region session through the aggregate checkpoint
 test('manual save preserves a restored encounter through the multi-enemy writer',()=>{
  const r=exercise({encounter:{id:'demo-encounter',status:'active'}});
  assert.deepEqual(r.messages,['世界进度已保存（含当前区域位置）']);
- assert.ok(r.values.has('world'));
+ assert.ok(r.values.has('world'));assert.deepEqual(r.calls,['multi']);
 });
 test('manual save fails closed when startup storage authority is blocked',()=>{
  assert.deepEqual(exercise({blocked:true}).messages,['世界存档无效或浏览器存储不可用']);
