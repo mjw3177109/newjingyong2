@@ -81,3 +81,12 @@ test('engine effect rejects non-healing or out-of-range HP', () => {
   assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,10000),null);
   assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,NaN),null);
 });
+test('both turn entrypoints reject malformed nested encounter snapshots without throwing', () => {
+  for (const malformed of [null, {}, { version:1 }, { ...encounter(), round:0 }]) {
+    const input = { encounter: malformed, playerHp: 20 };
+    assert.doesNotThrow(() => resolveMultiEnemyPlayerTurn(input, { type:'guard' }));
+    assert.equal(resolveMultiEnemyPlayerTurn(input, { type:'guard' }), null);
+    assert.doesNotThrow(() => resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25));
+    assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25), null);
+  }
+});
