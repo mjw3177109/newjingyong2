@@ -51,10 +51,11 @@ export function resolveMultiEnemyPlayerTurn(snapshot, command) {
 // Internal engine-only continuation for an already validated effect (for example,
 // potion healing). The gateway must validate inventory/maxHp and stage consumption
 // in the same checkpoint transaction. UI code must never call this API directly.
-export function resolveMultiEnemyPlayerTurnAfterEngineEffect(snapshot, enginePlayerHp) {
+export function resolveMultiEnemyPlayerTurnAfterEngineEffect(snapshot, enginePlayerHp, maxHp) {
   if (!exactKeys(snapshot, ['encounter', 'playerHp']) ||
       !isValidMultiEnemyEncounter(snapshot.encounter) ||
       !Number.isInteger(snapshot.playerHp) || snapshot.playerHp < 1 || snapshot.playerHp > 9999 ||
-      !Number.isInteger(enginePlayerHp) || enginePlayerHp < snapshot.playerHp || enginePlayerHp > 9999) return null;
+      !Number.isInteger(maxHp) || maxHp < 1 || maxHp > 9999 ||
+      !Number.isInteger(enginePlayerHp) || enginePlayerHp < snapshot.playerHp || enginePlayerHp > maxHp) return null;
   return finishEngineTurn(snapshot.encounter, enginePlayerHp, false);
 }
