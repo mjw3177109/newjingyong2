@@ -96,6 +96,6 @@ test('both turn entrypoints reject malformed nested encounter snapshots without 
     assert.doesNotThrow(() => resolveMultiEnemyPlayerTurn(input, { type:'guard' }));
     assert.equal(resolveMultiEnemyPlayerTurn(input, { type:'guard' }), null);
     assert.doesNotThrow(() => resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25, 30));
-    assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25), null);
+    assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25, 30), null);
   }
 });
