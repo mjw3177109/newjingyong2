@@ -2,7 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {initialState} from '../src/engine.js';
 import {VILLAGE_GATE,enterBambooPass} from '../src/region-travel.js';
-import {saveWorldCheckpoint,loadWorldCheckpoint,clearWorldCheckpoint,WORLD_CHECKPOINT_STORAGE_KEY} from '../src/world-checkpoint-storage.js';
+import {createMultiEnemyEncounter} from '../src/multi-enemy-battle.js';
+import {saveWorldCheckpoint,loadWorldCheckpoint,loadMultiEnemyWorldCheckpoint,saveMultiEnemyWorldCheckpoint,clearWorldCheckpoint,WORLD_CHECKPOINT_STORAGE_KEY} from '../src/world-checkpoint-storage.js';
 
 function memoryStorage() {
   const data=new Map();
@@ -15,6 +16,9 @@ function memoryStorage() {
 function villageCheckpoint() {
   const initial=initialState();
   return {game:{...initial,player:{...initial.player,...VILLAGE_GATE}},eventHistory:{DEMO_INTRO_SEEN:true}};
+}
+function encounter() {
+  return createMultiEnemyEncounter([{id:'demo-a',name:'Demo A',hp:12,maxHp:12,attack:3}]);
 }
 
 test('world checkpoint storage saves and restores village progress through one key',()=>{
@@ -88,4 +92,14 @@ test('unreadable prior state is never replaced with an undefined rollback value'
   assert.equal(clearWorldCheckpoint(unreadable),false);
   assert.equal(writes,0);
   assert.equal(deletes,0);
+});
+
+test('generic world loader preserves an encounter stored in the canonical key',()=>{
+  const storage=memoryStorage(), game=villageCheckpoint(), roster=encounter();
+  assert.equal(saveMultiEnemyWorldCheckpoint(storage,{...game,encounter:roster}),true);
+  const restored=loadWorldCheckpoint(storage);
+  assert.deepEqual(restored.game,game.game);
+  assert.deepEqual(restored.eventHistory,game.eventHistory);
+  assert.deepEqual(restored.encounter,roster);
+  assert.deepEqual(loadMultiEnemyWorldCheckpoint(storage),{...game,bambooSession:null,encounter:roster});
 });
