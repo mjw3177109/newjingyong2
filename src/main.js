@@ -12,7 +12,9 @@ import {pathToBambooExit,pathToBambooTile} from './bamboo-exit-path.js';
 import {BAMBOO_PASS} from './bamboo-pass.js';
 import {routeToRegionNpc} from './region-npc-route.js';
 import {bootstrapWorldCheckpoint} from './world-checkpoint-bootstrap.js';
-import {saveWorldCheckpoint,loadWorldCheckpoint} from './world-checkpoint-storage.js';
+import {saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint,loadWorldCheckpoint} from './world-checkpoint-storage.js';
+import {encodeMultiEnemyWorldCheckpoint,decodeMultiEnemyWorldCheckpoint} from './multi-enemy-world-checkpoint.js';
+import {persistRuntimeCheckpoint} from './multi-enemy-runtime-checkpoint.js';
 import {encodeWorldCheckpoint,decodeWorldCheckpoint} from './world-checkpoint.js';
 // One startup authority: do not independently restore legacy Bamboo sidecars.
 const worldStorage=typeof localStorage==='undefined'?null:localStorage;
@@ -20,6 +22,8 @@ const startup=bootstrapWorldCheckpoint(worldStorage);
 let bambooSession=startup.checkpoint?.bambooSession??null;
 let state=startup.checkpoint?.game??initialState();
 let eventHistory=startup.checkpoint?.eventHistory??{};
+// Keep a restored encounter attached to the runtime checkpoint until the battle UI can resolve it.
+let encounter=startup.checkpoint?.encounter??null;
 const startupBlocked=['invalid-world-checkpoint','storage-unavailable','invalid-region-pair','orphaned-region-entry'].includes(startup.status);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
@@ -27,11 +31,12 @@ for(const id of ['hero','elder','merchant','herb','bandit']){
  const img=new Image();img.src=`./assets/${id}.svg`;img.onload=()=>paint();images[id]=img;
 }
 function toast(txt){const t=$('toast');t.textContent=txt;t.classList.remove('hidden');clearTimeout(toast.timer);toast.timer=setTimeout(()=>t.classList.add('hidden'),1800);}
-function commitWorld(nextGame=state,nextHistory=eventHistory,nextSession=bambooSession){
+function commitWorld(nextGame=state,nextHistory=eventHistory,nextSession=bambooSession,nextEncounter=encounter){
  if(startupBlocked)return false;
- return !!worldStorage&&saveWorldCheckpoint(worldStorage,{game:nextGame,eventHistory:nextHistory,bambooSession:nextSession});
+ return !!worldStorage&&persistRuntimeCheckpoint(worldStorage,{game:nextGame,eventHistory:nextHistory,bambooSession:nextSession,encounter:nextEncounter},{saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint});
 }
 function update(next,nextHistory=eventHistory){
+ if(encounter){toast('已恢复多敌人战斗存档；当前版本尚未接入战斗操作，原存档保持不变');return false;}
  if(!commitWorld(next,nextHistory,bambooSession)){toast('世界存档提交失败，当前画面与进度未改变');return false;}
  state=next;eventHistory=nextHistory;paint();return true;
 }
@@ -42,16 +47,17 @@ function load(){
  const questLabel={unstarted:'未开始',active:'进行中',completed:'已完成'}[parsed.quest];
  const preview=`即将读取世界存档：任务${questLabel}，气血 ${parsed.player.hp}，银两 ${parsed.player.silver}。\n这会替换当前未保存的游戏进度。确定继续？`;
  if(!window.confirm(preview)){toast('已取消读取，当前进度未变');return;}
- state=parsed;eventHistory=checkpoint.eventHistory;bambooSession=checkpoint.bambooSession;paint();toast('世界进度读取成功');}
+ state=parsed;eventHistory=checkpoint.eventHistory;bambooSession=checkpoint.bambooSession;encounter=checkpoint.encounter??null;paint();toast(encounter?'世界与多敌人遭遇已恢复':'世界进度读取成功');}
 // Reset both in-memory progress and this browser's saved checkpoint only after consent.
 // If storage is blocked, keep the current run rather than leaving a stale save.
 function newGame(){
  if(!window.confirm('确定重新开始原创试玩？当前世界进度将被新游戏覆盖。'))return;
  const fresh=initialState();
- if(!commitWorld(fresh,{},null)){toast('世界存档提交失败，未重新开始');return;}
- state=fresh;eventHistory={};bambooSession=null;paint();toast('已重新开始原创试玩');
+ if(!commitWorld(fresh,{},null,null)){toast('世界存档提交失败，未重新开始');return;}
+ state=fresh;eventHistory={};bambooSession=null;encounter=null;paint();toast('已重新开始原创试玩');
 }
 function doMove(dx,dy){
+ if(encounter){toast('多敌人遭遇恢复中，普通移动已锁定以防覆盖战斗进度');return;}
  if(bambooSession){const next=moveBambooSession(bambooSession,dx,dy);if(next){if(!commitWorld(state,eventHistory,next)){toast('区域位置提交失败，移动已取消');return;}bambooSession=next;paint();}return;}
  update(move(state,dx,dy));
 }
@@ -100,6 +106,7 @@ const DEMO_FIRST_VICTORY_MARKER={
  effects:[{path:['flags','banditBeaten'],value:true}]
 };
 function combatAction(command){
+ if(encounter){toast('已恢复的多敌人遭遇尚未开放操作；存档不会被覆盖');return;}
  if(bambooSession)return;
  const previous=state;
  const next=battle(previous,command);
@@ -164,7 +171,8 @@ document.addEventListener('keydown',e=>{
 });
 function exportSave() {
   try {
-  const raw=encodeWorldCheckpoint({game:state,eventHistory,bambooSession});
+  const checkpoint={game:state,eventHistory,bambooSession};
+  const raw=encounter?encodeMultiEnemyWorldCheckpoint({...checkpoint,encounter}):encodeWorldCheckpoint(checkpoint);
   if(!raw || new TextEncoder().encode(raw).byteLength>MAX_SAVE_FILE_BYTES)throw new Error('invalid checkpoint');
   const blob = new Blob([raw], {type:'application/json;charset=utf-8'});
   const url = URL.createObjectURL(blob);
@@ -192,14 +200,15 @@ $('import-save-file').onchange=async e=>{
  if(!file)return;
  if(file.size>MAX_SAVE_FILE_BYTES){toast('存档文件超过 64 KB');return;}
  try {
-  const checkpoint=decodeWorldCheckpoint(await file.text());
+  const raw=await file.text();
+  const checkpoint=decodeWorldCheckpoint(raw)??decodeMultiEnemyWorldCheckpoint(raw);
   if(!checkpoint){toast('世界存档文件无效或版本不兼容');return;}
   const imported=checkpoint.game;
   const questLabel={unstarted:'未开始',active:'进行中',completed:'已完成'}[imported.quest];
   const preview=`即将导入世界存档：任务${questLabel}，气血 ${imported.player.hp}，银两 ${imported.player.silver}。\n这会替换当前未保存的世界进度。确定继续？`;
   if(!window.confirm(preview)){toast('已取消导入，当前进度未变');return;}
-  if(!commitWorld(imported,checkpoint.eventHistory,checkpoint.bambooSession)){toast('世界存档提交失败，未导入');return;}
-   state=imported;eventHistory=checkpoint.eventHistory;bambooSession=checkpoint.bambooSession;paint();
+  if(!commitWorld(imported,checkpoint.eventHistory,checkpoint.bambooSession,checkpoint.encounter??null)){toast('世界存档提交失败，未导入');return;}
+   state=imported;eventHistory=checkpoint.eventHistory;bambooSession=checkpoint.bambooSession;encounter=checkpoint.encounter??null;paint();
    toast('世界存档已导入并验证写入');
  } catch { toast('读取存档文件失败'); }
 };
