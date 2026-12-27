@@ -19,7 +19,9 @@ function exercise({raw='{"format":"jianghu-world-checkpoint-v1"}',encounter=null
 test('world export includes active region rather than refusing it',()=>{
  const r=exercise();assert.deepEqual(r.messages,['已导出原创世界存档 JSON']);assert.equal(r.links[0].download,'jianghu-world-checkpoint-v1.json');assert.equal(r.links[0].clicked,true);assert.deepEqual(r.revoked,['blob:test']);
 });
-test('world export routes a restored encounter through the multi-enemy envelope encoder',()=>{\n const r=exercise({encounter:{id:'demo-encounter'}});\n assert.deepEqual(r.messages,['已导出原创世界存档 JSON']);assert.equal(r.links[0].clicked,true);assert.deepEqual(r.revoked,['blob:test']);assert.deepEqual(r.encoders,['multi']);
+test('world export routes a restored encounter through the multi-enemy envelope encoder',()=>{
+ const r=exercise({encounter:{id:'demo-encounter'}} );
+ assert.deepEqual(r.messages,['已导出原创世界存档 JSON']);assert.equal(r.links[0].clicked,true);assert.deepEqual(r.revoked,['blob:test']);assert.deepEqual(r.encoders,['multi']);
 });
 test('world export rejects invalid or oversized payloads',()=>{
  for(const raw of ['', '汉'.repeat(22000)]){const r=exercise({raw});assert.deepEqual(r.messages,['存档导出失败']);assert.equal(r.links.length,0);}
