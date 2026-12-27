@@ -329,3 +329,35 @@ PR #133 的说明与 `tests/browser_combat_victory_world_checkpoint.py` 一致�
 2. 查明 PR #133 / checkpoint 分支准确 base/head、文件清单和 Actions，再挑选最小可移植事务函数。
 3. 在开发线增加纯函数 World State candidate 并把它纳入 npm run check / Node tests；确认通过后再接唯一存档写入/回读/回滚。
 4. 在取得 IF 6607 栈来源与双分支可观测副作用的独立证据前，不登记任何原作事件映射。
+
+
+## 2026-12-26 17:20 PST 增量复核：PR #146 真实 CI 与 FFDec 三次导出差异
+
+### 仓库 / PR 基线
+- 仓库默认分支 main HEAD：`f960b9a7405faca04ca313606ab1b236d85ed4bf`。
+- HTML5 主开发线 `feature/html5-qstyle-foundation` HEAD：`9480e928c32ac74f28cf6948c61444a43381b937`；本轮重新读取分支 API，HEAD 未变化。
+- PR #146 head：`863550f02e74244b7a44b366305e45d5ddeaab6a`，base 是 `feature/multi-enemy-adapter-hostile-state-guards-v1`，不是 HTML5 主开发线。该 PR 是堆叠式适配器修复，不能将其描述为已进入主开发线。
+- 仓库默认分支为 main；main 的 `package.json` 返回 404，HTML5 工程仍在 feature/html5-qstyle-foundation。
+
+### PR #146 新 head Actions 已完成（纠正 PR 正文旧状态）
+- PR run [52017858838](https://github.com/mjw3177109/newjingyong2/actions/runs/52017858838)：head SHA 与 PR #146 最新 head 完全一致，completed / success。
+- Push run [52017853471](https://github.com/mjw3177109/newjingyong2/actions/runs/52017853471)：head SHA 与 PR #146 最新 head 完全一致，completed / success。
+- 两次运行的 `html5-tests`、`browser-smoke`、`swf-inventory`、`ffdec-java8-probe` 四个 Job 均 completed / success；实际 Steps 已读取。Chromium 执行 HTML5 游戏冒烟及 NPC Canvas 点击/刷新；FFDec job 执行 Java setup 与原始 jin.swf 私有临时导出。
+- PR #146 描述中“Actions lookup ... has not returned ... remain pending”已过时，现已以以上实际 run/head_sha/Job 证据纠正。
+
+### 本轮独立下载并解包 SWF / FFDec source-free 工件
+- PR run Artifact `if6607-structure-evidence`（ID 17939246188）已下载并解包。JSON 直接确认：source SWF SHA-256 `d762a8f95d22b87916ae375968d425b4d4d34390bbc5d234338bfb58f85d4a30`；根时间轴 frame 55 / DoAction tag ordinal 9；IF offset 6607；fallthrough 6612；branch 6623；relative displacement 11；condition_stack_origin、true_path_effects、false_path_effects 均为 unknown；verified_story_events=0。
+- FFDec reproducibility Artifact（ID 17938902336）已下载并解包。两次 Java 8 / FFDec 导出均索引 4,560 scripts，但 comparison_status 为 `divergent`：A/B manifest SHA-256 分别为 `88102979baa80a81ede9b16f1ca0e4184cb3ee25c8f5edf08fb65a22b778b944` 与 `f32ff8093652ded2afcaa39481dc2e1bc5147c8a109da5a2effd296442c41b7a`；路径集合一致，但 1 个共同匿名路径的内容哈希变化；候选统计 literal_jumps 83 vs 69、simple_guards 3 vs 2。
+- 同轮三次导出 triage Artifact（ID 17938199278）已下载解包：A/B/C 均 4,560 scripts，三份整体 manifest 全部不同；路径集合 4,560 完全一致，2 个共同匿名路径内容不同，其中一个模式 A=B、另一个 A=C；无路径成员变化。第三次导出 quarantine Artifact（ID 17938642957）显示 99 个双导出候选中保留 98、隔离 1。上述只证明同一 CI 环境的导出内容存在差异，尚不能判定根因（FFDec 非确定性、运行环境/时序或输入因素均未被证实）。
+- 所有产物仅以匿名 path/content hash 和统计数核对；未读取、提交或公开反编译源码、原始路径、对白、美术或音频。
+
+### 对原作事件审计的影响
+- 本轮新增的是 IF 6607 的结构边界证据和 FFDec 导出可重复性反证，不是剧情语义证据。
+- 原作语义核实事件数仍为 **0**；IF 6607 的条件栈来源及真假分支状态效果仍 unknown。不能映射为 HTML5 事件，也不能从 opcode 类型推断变量或剧情。
+- 下一步应先隔离 FFDec 漂移：固定 JAR/Java 版本、locale/timezone、文件排序、导出参数和临时目录；对匿名变化候选做重复导出与字节级 hash 定位；确认可复现/稳定基线后，才进入私有授权环境的语义审查。
+
+### 下一步集成门禁
+1. PR #146 仅作为输入快照安全补丁验收；它的 base 仍是前置适配器 PR 分支，不是 HTML5 主开发线。
+2. 另起以 `feature/html5-qstyle-foundation` 为 base 的小批量移植 PR；不要合并整条历史分支。
+3. 优先建立纯函数 World State transition，再接入已核实的 World Checkpoint storage；攻击/格挡/服药、终态和一次性奖励必须形成一个 checkpoint candidate。
+4. 在新分支 Node 与 Chromium 故障注入通过前，不宣称多敌人已接入正式 Canvas 运行时。
