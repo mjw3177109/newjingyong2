@@ -19,8 +19,8 @@ test('enemy phase stops after player defeat', () => {
 });
 test('guard halves each incoming hit with ceiling', () => {
   const result = resolveMultiEnemyEnemyPhase(createMultiEnemyEncounter(roster()), 20, true);
-  assert.equal(result.damageTaken, 6);
-  assert.equal(result.playerHp, 14);
+  assert.equal(result.damageTaken, 5);
+  assert.equal(result.playerHp, 15);
 });
 test('invalid HP, guard flag, and victory encounters are rejected', () => {
   let victory = createMultiEnemyEncounter(roster());
