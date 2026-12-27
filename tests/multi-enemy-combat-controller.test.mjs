@@ -1,7 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createMultiEnemyEncounter } from '../src/multi-enemy-battle.js';
-import { resolveMultiEnemyPlayerTurn } from '../src/multi-enemy-combat-controller.js';
+import {
+  resolveMultiEnemyPlayerTurn,
+  resolveMultiEnemyPlayerTurnAfterEngineEffect
+} from '../src/multi-enemy-combat-controller.js';
 
 const encounter = () => createMultiEnemyEncounter([
   { id: 'raider_a', name: '山道喽啰甲', hp: 5, maxHp: 5, attack: 2 },
@@ -55,4 +58,26 @@ test('guard rejects extra fields and stops on defeat', () => {
   assert.equal(result.outcome,'defeat');
   assert.equal(result.playerHp,0);
   assert.equal(result.encounter.round,1);
+});
+test('drink is rejected until potion inventory and healing are atomic', () => {
+  const before=snapshot();
+  assert.equal(resolveMultiEnemyPlayerTurn(before,{type:'drink'}),null);
+  assert.equal(before.encounter.round,1);
+  assert.equal(before.playerHp,20);
+});
+test('engine-owned healing is applied before enemy retaliation', () => {
+  const before=snapshot(10);
+  const result=resolveMultiEnemyPlayerTurnAfterEngineEffect(before,25);
+  assert.equal(result.outcome,'continue');
+  assert.equal(result.damageTaken,5);
+  assert.equal(result.playerHp,20);
+  assert.equal(result.encounter.round,2);
+  assert.equal(before.playerHp,10);
+  assert.equal(before.encounter.round,1);
+});
+test('engine effect rejects non-healing or out-of-range HP', () => {
+  const before=snapshot(10);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,9),null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,10000),null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,NaN),null);
 });
