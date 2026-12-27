@@ -56,3 +56,9 @@ test('guard rejects extra fields and stops on defeat', () => {
   assert.equal(result.playerHp,0);
   assert.equal(result.encounter.round,1);
 });
+test('drink is rejected until potion inventory and healing are atomic', () => {
+  const before=snapshot();
+  assert.equal(resolveMultiEnemyPlayerTurn(before,{type:'drink'}),null);
+  assert.equal(before.encounter.round,1);
+  assert.equal(before.playerHp,20);
+});
