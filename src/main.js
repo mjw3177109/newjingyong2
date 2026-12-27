@@ -74,6 +74,7 @@ const DEMO_COMPLETION_MARKER={
  effects:[{path:['quest'],value:'completed'}]
 };
 function action(){
+ if(encounter){toast('已恢复多敌人遭遇；普通交互暂时锁定，战斗存档保持不变');return;}
  if(bambooSession){
   const returned=leaveBambooPass(bambooSession,state);
   if(returned){
