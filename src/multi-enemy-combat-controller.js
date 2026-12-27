@@ -1,4 +1,4 @@
-import { selectMultiEnemyTarget, resolveMultiEnemyHit } from './multi-enemy-battle.js';
+import { selectMultiEnemyTarget, resolveMultiEnemyHit, isValidMultiEnemyEncounter } from './multi-enemy-battle.js';
 import { resolveMultiEnemyEnemyPhase } from './multi-enemy-enemy-phase.js';
 import { beginNextMultiEnemyRound } from './multi-enemy-round.js';
 
@@ -6,8 +6,10 @@ const exactKeys = (value, keys) => value && typeof value === 'object' &&
   !Array.isArray(value) && Object.keys(value).length === keys.length &&
   keys.every(key => Object.hasOwn(value, key));
 
-function finishEngineTurn(snapshot, encounter, playerHp, guarding = false) {
-  if (!Number.isInteger(playerHp) || playerHp < 1 || playerHp > 9999) return null;
+function finishEngineTurn(encounter, playerHp, guarding = false) {
+  // Validate the complete nested encounter before reading status or planning enemy actions.
+  if (!isValidMultiEnemyEncounter(encounter) ||
+      !Number.isInteger(playerHp) || playerHp < 1 || playerHp > 9999) return null;
   if (encounter.status === 'victory') {
     return Object.freeze({ encounter, playerHp, damageTaken: 0, outcome: 'victory' });
   }
@@ -30,6 +32,7 @@ export function resolveMultiEnemyPlayerTurn(snapshot, command) {
   const guarding = exactKeys(command, ['type']) && command.type === 'guard';
   const attacking = exactKeys(command, ['targetId', 'damage']);
   if (!exactKeys(snapshot, ['encounter', 'playerHp']) ||
+      !isValidMultiEnemyEncounter(snapshot.encounter) ||
       !Number.isInteger(snapshot.playerHp) || snapshot.playerHp < 1 || snapshot.playerHp > 9999 ||
       (!guarding && !attacking) ||
       (attacking && (typeof command.targetId !== 'string' ||
@@ -42,7 +45,7 @@ export function resolveMultiEnemyPlayerTurn(snapshot, command) {
     afterHit = resolveMultiEnemyHit(targeted, command.targetId, command.damage);
     if (!afterHit) return null;
   }
-  return finishEngineTurn(snapshot, afterHit, snapshot.playerHp, guarding);
+  return finishEngineTurn(afterHit, snapshot.playerHp, guarding);
 }
 
 // Internal engine-only continuation for an already validated effect (for example,
@@ -50,7 +53,8 @@ export function resolveMultiEnemyPlayerTurn(snapshot, command) {
 // in the same checkpoint transaction. UI code must never call this API directly.
 export function resolveMultiEnemyPlayerTurnAfterEngineEffect(snapshot, enginePlayerHp) {
   if (!exactKeys(snapshot, ['encounter', 'playerHp']) ||
+      !isValidMultiEnemyEncounter(snapshot.encounter) ||
       !Number.isInteger(snapshot.playerHp) || snapshot.playerHp < 1 || snapshot.playerHp > 9999 ||
       !Number.isInteger(enginePlayerHp) || enginePlayerHp < snapshot.playerHp || enginePlayerHp > 9999) return null;
-  return finishEngineTurn(snapshot, snapshot.encounter, enginePlayerHp, false);
+  return finishEngineTurn(snapshot.encounter, enginePlayerHp, false);
 }
