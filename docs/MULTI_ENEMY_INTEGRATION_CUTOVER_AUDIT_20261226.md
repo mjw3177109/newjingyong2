@@ -293,3 +293,39 @@ PR #133 的说明与 `tests/browser_combat_victory_world_checkpoint.py` 一致�
 - 下一项代码工作应在当前 HTML5 开发线创建独立集成分支：定义一个纯函数多敌人 World State transition，输入需来自已验证的 player/inventory/encounter 快照，输出单一 checkpoint candidate；先覆盖 attack/guard/potion 与胜负终态，不先接 Canvas。
 - 然后复用唯一 World Checkpoint storage 的写入、回读、回滚协议；胜利奖励、玩家 HP、背包消耗、遭遇终态必须同一次提交，拒绝双写或 UI 先行发布。
 - 该集成工作完成前，多敌人仍标记为规则层/适配器阶段，不能宣称正式可玩。
+
+
+## 2026-12-26 16:21 PST 增量复核：最新 CI 完成与默认分支基线核对
+
+### GitHub 当前状态（本轮 API 查询）
+- main HEAD：f960b9a7405faca04ca313606ab1b236d85ed4bf。
+- feature/html5-qstyle-foundation 相对 main：952 ahead / 0 behind（Compare API）。
+- 开放 PR 搜索返回 #137、#146、#145、#144、#142、#141、#140、#138 等；#146 仍 Open / Draft，head 为 feature/multi-enemy-adapter-data-snapshot-v1，head SHA 863550f02e74244b7a44b366305e45d5ddeaab6a。
+- 本轮检查 main 的 package.json 返回 404，而开发分支存在 package.json 并声明 jianghu-q-html5、Node >=18、npm test 与 npm run check。因此本轮不把 main 当作可运行 HTML5 工程基线；项目源码实际位于开发分支。该 404 只说明该路径在 main 不存在，不推断 main 的其他内容。
+- Compare 返回的变更文件列表受 GitHub 比较 API 响应规模限制；952 ahead 是提交计数，不是文件数，也不能据此直接合并。
+
+### PR #146 最新 head 的双触发 Actions（重新查询并读取 Job/Steps）
+- PR run https://github.com/mjw3177109/newjingyong2/actions/runs/52017858838：completed / success。
+- Push run https://github.com/mjw3177109/newjingyong2/actions/runs/52017853471：completed / success。
+- 两次运行四个 Job 均 completed / success：html5-tests、browser-smoke、swf-inventory、ffdec-java8-probe。
+- PR run 的实际步骤包含 Node 静态解析/单测、headless Chromium 游戏冒烟与 NPC Canvas 点击/刷新、原始 jin.swf source-free 结构/IF 6607 审计、Java 环境 setup 后 FFDec 对原始 SWF 私有临时导出及 source-free 工件上传。
+- 工件列表本轮重新读取，含主时间轴、精灵时间轴、根精灵放置/深度、IF 6607 结构/Push 类型/前置边界、FFDec 脚本索引/语法/复现性与日志指纹等。只核验工件元数据，未下载解包其全部内容，不把它们升级为剧情语义证据。
+- PR #146 描述正文仍保留旧的“Actions 尚未返回”文字，与最新 GitHub Actions API 结果不一致；本审计以最新 run 查询为准。
+
+### 代码与集成边界复核
+- 本轮重新读取 PR #146 的 src/multi-enemy-engine-adapter.js 与对应 Node 测试：遭遇顶层记录、敌人密集数组、敌人记录和 turn queue 均经属性描述符快照；拒绝访问器/稀疏数组/异常检查；合法结果与输入对象隔离。
+- 开发主线 feature/html5-qstyle-foundation 的 src/engine.js 仍为 SAVE_VERSION = 2，保留单敌人 combat schema；其 package.json 的 check 列表没有包含多敌人适配器文件。多敌人适配器位于独立 PR 分支，不能把 PR #146 的通过结果视为主开发线已接入。
+- 本轮尝试从主开发线读取 src/world-checkpoint.js、src/world-checkpoint-storage.js、src/world-checkpoint-bootstrap.js 均返回 404；此前审计中这些模块属于独立 checkpoint 分支证据，不应描述为当前开发线已存在或已接管 Canvas。
+- 下一步先核对 PR #133 / World Checkpoint 分支的准确 base/head 与依赖，再按单文件/纯函数移植到开发线；不批量合并 952 个提交，也不假设 World Checkpoint 模块已经在开发线。
+
+### 原始 SWF 与剧情状态
+- 本轮 swf-inventory 和 FFDec Java 8 job 均实际成功，证明原始 SWF 结构探针和私有临时导出工作流成功。
+- 本轮只读了已提交的剧情审计表及 SWF 结构报告；未下载解包本轮 FFDec 脚本索引并逐条语义审查。
+- jin.swf 结构锚点仍为 SHA-256 d762a8f95d22b87916ae375968d425b4d4d34390bbc5d234338bfb58f85d4a30、SWF 8/CWS、12 FPS、10,851 帧、43,587 tags、2,468 DoAction、372 DefineSprite、243 FrameLabel。以上不是地图/剧情/数值映射。
+- IF 6607 条件栈来源及真假分支状态副作用仍 unknown；已语义核实原作事件数仍为 0，ready_for_html5_mapping=0。
+
+### 下一步执行
+1. 以 PR #146 双触发 8/8 成功作为适配器输入快照验收，不扩大其功能声明。
+2. 查明 PR #133 / checkpoint 分支准确 base/head、文件清单和 Actions，再挑选最小可移植事务函数。
+3. 在开发线增加纯函数 World State candidate 并把它纳入 npm run check / Node tests；确认通过后再接唯一存档写入/回读/回滚。
+4. 在取得 IF 6607 栈来源与双分支可观测副作用的独立证据前，不登记任何原作事件映射。
