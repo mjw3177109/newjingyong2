@@ -67,7 +67,7 @@ test('drink is rejected until potion inventory and healing are atomic', () => {
 });
 test('engine-owned healing is applied before enemy retaliation', () => {
   const before=snapshot(10);
-  const result=resolveMultiEnemyPlayerTurnAfterEngineEffect(before,25);
+  const result=resolveMultiEnemyPlayerTurnAfterEngineEffect(before,25,30);
   assert.equal(result.outcome,'continue');
   assert.equal(result.damageTaken,5);
   assert.equal(result.playerHp,20);
@@ -77,16 +77,25 @@ test('engine-owned healing is applied before enemy retaliation', () => {
 });
 test('engine effect rejects non-healing or out-of-range HP', () => {
   const before=snapshot(10);
-  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,9),null);
-  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,10000),null);
-  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,NaN),null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,9,30),null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,10000,10000),null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before,NaN,30),null);
 });
+test('engine effect rejects HP above the validated player maximum HP', () => {
+  const before = snapshot(90);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before, 101, 100), null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before, 100, 0), null);
+  assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(before, 100, 10000), null);
+  const valid = resolveMultiEnemyPlayerTurnAfterEngineEffect(before, 100, 100);
+  assert.equal(valid.playerHp, 95);
+});
+
 test('both turn entrypoints reject malformed nested encounter snapshots without throwing', () => {
   for (const malformed of [null, {}, { version:1 }, { ...encounter(), round:0 }]) {
     const input = { encounter: malformed, playerHp: 20 };
     assert.doesNotThrow(() => resolveMultiEnemyPlayerTurn(input, { type:'guard' }));
     assert.equal(resolveMultiEnemyPlayerTurn(input, { type:'guard' }), null);
-    assert.doesNotThrow(() => resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25));
+    assert.doesNotThrow(() => resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25, 30));
     assert.equal(resolveMultiEnemyPlayerTurnAfterEngineEffect(input, 25), null);
   }
 });
