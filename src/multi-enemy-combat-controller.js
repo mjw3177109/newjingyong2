@@ -7,13 +7,13 @@ const exactKeys = (value, keys) => value && typeof value === 'object' &&
   keys.every(key => Object.hasOwn(value, key));
 
 // Pure turn sequencing only. Engine gateway must derive damage from validated game state.
+// Potion commands remain rejected until inventory and healing are part of the atomic snapshot.
 export function resolveMultiEnemyPlayerTurn(snapshot, command) {
   const guarding = exactKeys(command, ['type']) && command.type === 'guard';
-  const drinking = exactKeys(command, ['type']) && command.type === 'drink';
   const attacking = exactKeys(command, ['targetId', 'damage']);
   if (!exactKeys(snapshot, ['encounter', 'playerHp']) ||
       !Number.isInteger(snapshot.playerHp) || snapshot.playerHp < 1 || snapshot.playerHp > 9999 ||
-      (!guarding && !drinking && !attacking) ||
+      (!guarding && !attacking) ||
       (attacking && (typeof command.targetId !== 'string' ||
        !Number.isInteger(command.damage) || command.damage < 1 || command.damage > 9999))) return null;
 
