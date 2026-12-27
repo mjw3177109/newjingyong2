@@ -47,11 +47,16 @@ export function saveMultiEnemyWorldCheckpoint(storage, checkpoint) {
   return encoded !== null && writeEncoded(storage,encoded);
 }
 
+// Read either supported envelope from the one authoritative key. The returned
+// encounter is preserved when present; callers that only understand world state
+// must not silently re-encode it as a world-only checkpoint.
 export function loadWorldCheckpoint(storage) {
   const api = methods(storage);
   if (!api) return null;
-  try { return decodeWorldCheckpoint(api.get(WORLD_CHECKPOINT_STORAGE_KEY)); }
-  catch { return null; }
+  try {
+    const raw = api.get(WORLD_CHECKPOINT_STORAGE_KEY);
+    return decodeWorldCheckpoint(raw) ?? decodeMultiEnemyWorldCheckpoint(raw);
+  } catch { return null; }
 }
 
 export function loadMultiEnemyWorldCheckpoint(storage) {

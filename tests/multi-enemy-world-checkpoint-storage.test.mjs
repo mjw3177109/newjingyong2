@@ -32,15 +32,17 @@ test('multi-enemy session round-trips through the existing single checkpoint key
   assert.equal(saveMultiEnemyWorldCheckpoint(storage,{...state,encounter:battle}),true);
   assert.equal(typeof storage.getItem(WORLD_CHECKPOINT_STORAGE_KEY),'string');
   assert.deepEqual(loadMultiEnemyWorldCheckpoint(storage),{...state,encounter:battle});
-  assert.equal(loadWorldCheckpoint(storage),null);
+  // The generic loader must not misclassify a valid battle envelope as corruption.
+  assert.deepEqual(loadWorldCheckpoint(storage),{...state,encounter:battle});
 });
 
 test('legacy world-only saves remain readable and can be replaced by a battle envelope',()=>{
-  const storage=memoryStorage(), state=checkpoint();
+  const storage=memoryStorage(), state=checkpoint(), battle=encounter();
   assert.equal(saveWorldCheckpoint(storage,state),true);
   assert.deepEqual(loadWorldCheckpoint(storage),{...state,bambooSession:null});
-  assert.equal(saveMultiEnemyWorldCheckpoint(storage,{...state,encounter:encounter()}),true);
-  assert.deepEqual(loadMultiEnemyWorldCheckpoint(storage),{...state,encounter:encounter()});
+  assert.equal(saveMultiEnemyWorldCheckpoint(storage,{...state,encounter:battle}),true);
+  assert.deepEqual(loadMultiEnemyWorldCheckpoint(storage),{...state,encounter:battle});
+  assert.deepEqual(loadWorldCheckpoint(storage),{...state,encounter:battle});
 });
 
 test('invalid battle state and failed writes preserve the previous authoritative value',()=>{
