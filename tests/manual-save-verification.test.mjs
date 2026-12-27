@@ -10,5 +10,5 @@ test('manual save delegates to the verified world checkpoint transaction',()=>{
  assert.ok(body.indexOf('commitWorld()')<body.indexOf('世界进度已保存'));
  const commitStart=source.indexOf('function commitWorld('),commitEnd=source.indexOf('function update(',commitStart);
  const commit=source.slice(commitStart,commitEnd);
- assert.match(commit,/saveWorldCheckpoint\(worldStorage,\{game:nextGame,eventHistory:nextHistory,bambooSession:nextSession\}\)/);
+ assert.match(commit,/persistRuntimeCheckpoint\(worldStorage,\{game:nextGame,eventHistory:nextHistory,bambooSession:nextSession,encounter:nextEncounter\},\{saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint\}\)/);
 });
