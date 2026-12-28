@@ -104,6 +104,25 @@ def main():
                 "selected target HP did not decrease after the real Canvas action"
             )
 
+            # Switch to the other living enemy and prove target identity is not
+            # accidentally retained from the previous selection.
+            other_index = 0 if target.locator("option").count() == 2 else 2
+            target.select_option(index=other_index)
+            other_id = target.input_value()
+            assert other_id != selected_id
+            before_other = read_checkpoint(page)
+            other_hp_before = {
+                enemy["id"]: enemy["hp"] for enemy in before_other["encounter"]["enemies"]
+            }
+            page.locator("#attack").click()
+            after_other = read_checkpoint(page)
+            other_hp_after = {
+                enemy["id"]: enemy["hp"] for enemy in after_other["encounter"]["enemies"]
+            }
+            assert other_hp_after[other_id] < other_hp_before[other_id], (
+                "second target HP did not decrease after switching targets"
+            )
+
             page.locator("#guard").click()
             before_drink = read_checkpoint(page)
             assert before_drink["game"]["player"]["hp"] < 100
@@ -167,6 +186,12 @@ def main():
               };
             }""", raw_after_flee)
             assert normal == {"world": True, "battle": False}
+            assert page.locator("#combat").is_hidden()
+            page.reload(wait_until="networkidle")
+            restored_after_flee = read_checkpoint(page)
+            assert restored_after_flee and "encounter" not in restored_after_flee, (
+                "retreated encounter reappeared after browser refresh"
+            )
             assert page.locator("#combat").is_hidden()
             assert not errors, f"browser JavaScript errors: {errors}"
 
