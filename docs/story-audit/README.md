@@ -83,3 +83,16 @@
 HTML5 可玩工程目前存在于 `feature/html5-qstyle-foundation` 等开发分支，而非 main。该分支的根目录和 `src/`、`tests/` 已有实际文件，但不能把其整条历史直接并入 main。后续应基于文件依赖和入口引用，按最小可运行闭包迁移原创 HTML5 文件，并在迁移 PR 中一并加入可执行的 Node/Chromium CI；SWF/FFDec 审计工作流须明确配置触发条件。每批迁移均以 main 为 base，逐批验证，避免一次性引入历史分支提交。
 
 本节是仓库元数据和目录清单记录，不构成对 HTML5 功能、FFDec 本轮执行或原作剧情语义的验收。
+
+## 9. 2026-12-28 独立 CI 复核（PR #170 head）
+
+本节记录另一条 HTML5 功能分支 PR #170 的实际 GitHub Actions 结果。该次运行针对 PR #170 head `1ef89456d36ddb5641a93ca25d7fdc145ab29243`，GitHub PR merge ref 为 `fb5e7ca922611f7e845f346d0b3eb8b36a8afbae`；不是本台账 PR #172 自身的 CI，也不是 main 的运行。
+
+- [Multi-enemy browser transaction E2E / run 52284805432](https://github.com/mjw3177109/newjingyong2/actions/runs/52284805432)：Chromium E2E job 成功，执行当前运行时多敌人交易流程测试。
+- [HTML5 foundation CI / run 52284805443](https://github.com/mjw3177109/newjingyong2/actions/runs/52284805443)：Node 测试、Chromium 浏览器冒烟、SWF Inventory、FFDec Java 8 四个 job 均成功。
+- FFDec Job 使用 Zulu JDK `1.8.0_514`；原始 `jin.swf` 的两次独立脚本导出均退出码 0，每次导出 4,560 个脚本文件；两次导出比较结果为 `stable`，字节级诊断记录 changed content paths 为 0。
+- 语法证据台账报告 100 个 `unverified` 候选、0 个 verified story events；稳定候选汇总报告 83 个 stable literal jumps、0 个 verified story events。
+- 以上结果证明 FFDec Java 8 导出及结构证据生成工作流在该 PR merge ref 上可重复执行；不证明 100 个候选的剧情含义，也不证明 IF 6607 的条件语义或原作地图/数值/战斗语义。
+- 该 Actions 运行的 artifacts 只包含 source-free 结构索引、审计摘要和日志指纹；原始反编译脚本目录及原始 FFDec 日志保留在临时目录并清理，不将受保护脚本文本写入公开交付物。
+
+**更新后的语义门禁：已语义核实的原作剧情事件仍为 0 条。** PR #170 的浏览器测试使用原创演示遭遇与 checkpoint fixture，不构成原作剧情复刻证据。
