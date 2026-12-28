@@ -22,6 +22,13 @@ function validateGateState(state, encounter) {
   return validated;
 }
 
+// UI availability uses the same gate and inventory rules as the engine action.
+export function canDrinkMultiEnemyPotion(state, encounter) {
+  const validated = validateGateState(state, encounter);
+  return !!validated && validated.player.hp < validated.player.maxHp &&
+    validated.inventory.includes('回春散');
+}
+
 function finalizeTurn(validated, turn, extra = {}) {
   if (!turn) return null;
   const next = structuredClone(validated);
