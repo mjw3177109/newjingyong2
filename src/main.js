@@ -16,6 +16,7 @@ import {saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint,loadWorldCheckpoint} f
 import {encodeMultiEnemyWorldCheckpoint,decodeMultiEnemyWorldCheckpoint} from './multi-enemy-world-checkpoint.js';
 import {persistRuntimeCheckpoint} from './multi-enemy-runtime-checkpoint.js';
 import {commitMultiEnemyRuntimeAction} from './multi-enemy-runtime-action-commit.js';
+import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
 import {encodeWorldCheckpoint,decodeWorldCheckpoint} from './world-checkpoint.js';
 // One startup authority: do not independently restore legacy Bamboo sidecars.
 const worldStorage=typeof localStorage==='undefined'?null:localStorage;
@@ -90,6 +91,11 @@ function action(){
  }
  const entered=enterBambooPass(state);
  if(entered){if(!commitWorld(state,eventHistory,entered)){toast('世界存档提交失败，未进入山径');return;}bambooSession=entered;paint();toast('进入竹风山径（世界存档统一记录区域位置）');return;}
+ const nextEncounter=createMultiEnemyEncounterForState(state);
+ if(nextEncounter){
+  if(!commitWorld(state,eventHistory,bambooSession,nextEncounter)){toast('战斗遭遇存档提交失败，未进入战斗');return;}
+  encounter=nextEncounter;selectedEnemyId=nextEncounter.enemies.find(enemy=>enemy.hp>0)?.id??null;paint();toast('进入原创多敌人试炼');return;
+ }
  const previous=state;
  const next=interact(previous);
  if(previous.quest==='active' && next.quest==='completed'){
