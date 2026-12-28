@@ -15,6 +15,8 @@ import {bootstrapWorldCheckpoint} from './world-checkpoint-bootstrap.js';
 import {saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint,loadWorldCheckpoint} from './world-checkpoint-storage.js';
 import {encodeMultiEnemyWorldCheckpoint,decodeMultiEnemyWorldCheckpoint} from './multi-enemy-world-checkpoint.js';
 import {persistRuntimeCheckpoint} from './multi-enemy-runtime-checkpoint.js';
+import {commitMultiEnemyRuntimeAction} from './multi-enemy-runtime-action-commit.js';
+import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
 import {encodeWorldCheckpoint,decodeWorldCheckpoint} from './world-checkpoint.js';
 // One startup authority: do not independently restore legacy Bamboo sidecars.
 const worldStorage=typeof localStorage==='undefined'?null:localStorage;
@@ -24,6 +26,7 @@ let state=startup.checkpoint?.game??initialState();
 let eventHistory=startup.checkpoint?.eventHistory??{};
 // Keep a restored encounter attached to the runtime checkpoint until the battle UI can resolve it.
 let encounter=startup.checkpoint?.encounter??null;
+let selectedEnemyId=null;
 const startupBlocked=['invalid-world-checkpoint','storage-unavailable','invalid-region-pair','orphaned-region-entry'].includes(startup.status);
 const $=id=>document.getElementById(id), canvas=$('game'),ctx=canvas.getContext('2d');
 const images={};
@@ -88,6 +91,11 @@ function action(){
  }
  const entered=enterBambooPass(state);
  if(entered){if(!commitWorld(state,eventHistory,entered)){toast('世界存档提交失败，未进入山径');return;}bambooSession=entered;paint();toast('进入竹风山径（世界存档统一记录区域位置）');return;}
+ const nextEncounter=createMultiEnemyEncounterForState(state);
+ if(nextEncounter){
+  if(!commitWorld(state,eventHistory,bambooSession,nextEncounter)){toast('战斗遭遇存档提交失败，未进入战斗');return;}
+  encounter=nextEncounter;selectedEnemyId=nextEncounter.enemies.find(enemy=>enemy.hp>0)?.id??null;paint();toast('进入原创多敌人试炼');return;
+ }
  const previous=state;
  const next=interact(previous);
  if(previous.quest==='active' && next.quest==='completed'){
@@ -106,8 +114,19 @@ const DEMO_FIRST_VICTORY_MARKER={
  condition:{path:['flags','banditBeaten'],op:'eq',value:true},
  effects:[{path:['flags','banditBeaten'],value:true}]
 };
+function commitEncounterAction(command){
+ const targetId=selectedEnemyId||encounter.enemies.find(enemy=>enemy.hp>0)?.id;
+ const result=commitMultiEnemyRuntimeAction(worldStorage,{game:state,eventHistory,bambooSession,encounter},{type:command,...(command==='attack'?{targetId}:{})},{saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint});
+ if(!result){toast('战斗操作或世界存档提交失败；当前状态未改变');return;}
+ state=result.checkpoint.game;eventHistory=result.checkpoint.eventHistory;bambooSession=result.checkpoint.bambooSession;encounter=result.checkpoint.encounter;
+ selectedEnemyId=encounter?.enemies.find(enemy=>enemy.hp>0)?.id??null;
+ paint();
+ const messages={continue:`行动完成，承受 ${result.damageTaken} 点反击伤害`,victory:'试炼胜利，战斗检查点已结算',defeat:'试炼失败，已返回村口',fled:'已撤离战斗'};
+ toast(messages[result.outcome]||'战斗状态已提交');
+}
 function combatAction(command){
- if(encounter){toast('已恢复的多敌人遭遇尚未开放操作；存档不会被覆盖');return;}
+ if(encounter){commitEncounterAction(command);return;}
+ if(bambooSession)return;
  if(bambooSession)return;
  const previous=state;
  const next=battle(previous,command);
@@ -193,6 +212,9 @@ function exportSave() {
  } catch { toast('存档导出失败'); }
 }
 $('interact').onclick=action;$('save').onclick=save;$('load').onclick=load;
+const targetSelect=document.createElement('select');targetSelect.id='multi-enemy-target';targetSelect.setAttribute('aria-label','选择攻击目标');targetSelect.hidden=true;document.querySelector('.combat-actions').prepend(targetSelect);
+targetSelect.onchange=()=>{selectedEnemyId=targetSelect.value;};
+
 $('new-game').onclick=newGame;
 $('export-save').onclick=exportSave;
 $('import-save').onclick=()=>$('import-save-file').click();
@@ -328,8 +350,23 @@ function paint(){
  actor('hero',state.player.x,state.player.y,59);
  ctx.textAlign='left';ctx.fillStyle='#17362b';ctx.font='bold 14px system-ui';ctx.fillText('青 竹 村',18,27);
  const d=$('dialog');d.textContent=state.dialog?state.dialog+'　[按 E 或 Esc 关闭]':'';d.classList.toggle('hidden',!state.dialog);
- const c=$('combat');c.classList.toggle('hidden',!state.combat);
- if(state.combat)$('combat-info').textContent=`试炼者气血 ${state.combat.enemyHp}/${state.combat.enemyMaxHp}　｜　少侠气血 ${state.player.hp}/100`;
+ const c=$('combat');c.classList.toggle('hidden',!state.combat&&!encounter);
+ const targetSelect=$('multi-enemy-target');
+ if(encounter){
+  const living=encounter.enemies.filter(enemy=>enemy.hp>0);
+  if(!living.some(enemy=>enemy.id===selectedEnemyId))selectedEnemyId=living[0]?.id??null;
+  targetSelect.hidden=false;targetSelect.replaceChildren();
+  for(const enemy of living){const option=document.createElement('option');option.value=enemy.id;option.textContent=`${enemy.name} · ${enemy.hp}/${enemy.maxHp}`;option.selected=enemy.id===selectedEnemyId;targetSelect.appendChild(option);}
+  $('combat').querySelector('h2').textContent='群侠试炼';
+  $('combat-info').textContent=`少侠气血 ${state.player.hp}/${state.player.maxHp}　｜　${encounter.enemies.map(enemy=>`${enemy.name} ${enemy.hp}/${enemy.maxHp}`).join(' · ')}`;
+  $('attack').disabled=!living.length;$('guard').disabled=false;$('flee').disabled=false;
+  $('drink').disabled=!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp;
+ } else {
+  targetSelect.hidden=true;
+  $('combat').querySelector('h2').textContent='竹林试炼';
+  if(state.combat)$('combat-info').textContent=`试炼者气血 ${state.combat.enemyHp}/${state.combat.enemyMaxHp}　｜　少侠气血 ${state.player.hp}/100`;
+  $('attack').disabled=false;$('guard').disabled=false;$('flee').disabled=false;
+ }
  $('attack-num').textContent=attackDamage(state);
  // The attack control must show the actual demo action and damage for current equipment.
  $('attack').textContent=`${attackName(state)}（1） · ${attackDamage(state)} 伤害`;
