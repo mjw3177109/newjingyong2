@@ -1,11 +1,12 @@
 export const ITEM_CATALOG = Object.freeze({
   herb: Object.freeze({ name: "止血草", kind: "consumable", stack: 99, heal: 10 }),
   bamboo_sword: Object.freeze({ name: "青竹短剑", kind: "weapon", slot: "weapon", attack: 3 }),
+  iron_sword: Object.freeze({ name: "铁木长剑", kind: "weapon", slot: "weapon", stack: 1, attack: 5 }),
   cloth_vest: Object.freeze({ name: "粗布护衣", kind: "armor", slot: "armor", defense: 2 })
 });
 
 export function emptyInventory() {
-  return { items: { herb: 1, bamboo_sword: 1, cloth_vest: 1 }, equipment: { weapon: null, armor: null } };
+  return { items: { herb: 1, bamboo_sword: 1, iron_sword: 1, cloth_vest: 1 }, equipment: { weapon: null, armor: null } };
 }
 
 export function validateInventory(value) {
@@ -36,6 +37,7 @@ export function equipItem(inventory, id) {
   }
   const slot = ITEM_CATALOG[id].slot;
   const previous = inventory.equipment[slot];
+  if (previous === id) return { ok: false, inventory };
   const previousCount = previous ? (inventory.items[previous] ?? 0) : 0;
   if (previous && previous !== id && previousCount >= ITEM_CATALOG[previous].stack) {
     return { ok: false, inventory };
