@@ -10,37 +10,41 @@ export function emptyInventory() {
 
 export function validateInventory(value) {
   if (!value || typeof value !== "object" || !value.items || !value.equipment) return false;
-  if (Object.keys(value.items).some((id) => !(id in ITEM_CATALOG))) return false;
+  if (Object.keys(value.items).some((id) => !Object.hasOwn(ITEM_CATALOG, id))) return false;
   if (Object.entries(value.items).some(([id, count]) =>
-    !Number.isInteger(count) || count < 0 || count > (ITEM_CATALOG[id]?.stack ?? 1))) return false;
+    !Number.isInteger(count) || count < 0 || count > ITEM_CATALOG[id].stack)) return false;
   for (const slot of ["weapon", "armor"]) {
     const id = value.equipment[slot];
-    if (id !== null && (ITEM_CATALOG[id]?.slot !== slot)) return false;
+    if (id !== null && ITEM_CATALOG[id]?.slot !== slot) return false;
   }
-  return Object.keys(value.equipment).every((slot) => slot === "weapon" || slot === "armor");
+  return Object.keys(value.equipment).length === 2 &&
+    Object.hasOwn(value.equipment, "weapon") && Object.hasOwn(value.equipment, "armor");
 }
 
 export function addItem(inventory, id, quantity = 1) {
-  if (!validateInventory(inventory) || !(id in ITEM_CATALOG) ||
+  if (!validateInventory(inventory) || !Object.hasOwn(ITEM_CATALOG, id) ||
       !Number.isInteger(quantity) || quantity <= 0) return inventory;
   const current = inventory.items[id] ?? 0;
-  if (current + quantity > (ITEM_CATALOG[id].stack ?? 1)) return inventory;
+  if (current + quantity > ITEM_CATALOG[id].stack) return inventory;
   return { ...inventory, items: { ...inventory.items, [id]: current + quantity } };
 }
 
 export function equipItem(inventory, id) {
-  if (!validateInventory(inventory) || ITEM_CATALOG[id]?.slot == null ||
-      (inventory.items[id] ?? 0) < 1) return { ok: false, inventory };
+  if (!validateInventory(inventory) || !Object.hasOwn(ITEM_CATALOG, id) ||
+      ITEM_CATALOG[id].slot == null || (inventory.items[id] ?? 0) < 1) {
+    return { ok: false, inventory };
+  }
   const slot = ITEM_CATALOG[id].slot;
   const previous = inventory.equipment[slot];
+  const previousCount = previous ? (inventory.items[previous] ?? 0) : 0;
+  if (previous && previous !== id && previousCount >= ITEM_CATALOG[previous].stack) {
+    return { ok: false, inventory };
+  }
   const items = { ...inventory.items, [id]: inventory.items[id] - 1 };
-  if (previous) items[previous] = (items[previous] ?? 0) + 1;
+  if (previous && previous !== id) items[previous] = previousCount + 1;
   return {
     ok: true,
-    inventory: {
-      items,
-      equipment: { ...inventory.equipment, [slot]: id }
-    }
+    inventory: { items, equipment: { ...inventory.equipment, [slot]: id } }
   };
 }
 
