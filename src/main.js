@@ -114,17 +114,19 @@ const DEMO_FIRST_VICTORY_MARKER={
  condition:{path:['flags','banditBeaten'],op:'eq',value:true},
  effects:[{path:['flags','banditBeaten'],value:true}]
 };
+function commitEncounterAction(command){
+ const targetId=selectedEnemyId||encounter.enemies.find(enemy=>enemy.hp>0)?.id;
+ const result=commitMultiEnemyRuntimeAction(worldStorage,{game:state,eventHistory,bambooSession,encounter},{type:command,...(command==='attack'?{targetId}:{})},{saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint});
+ if(!result){toast('战斗操作或世界存档提交失败；当前状态未改变');return;}
+ state=result.checkpoint.game;eventHistory=result.checkpoint.eventHistory;bambooSession=result.checkpoint.bambooSession;encounter=result.checkpoint.encounter;
+ selectedEnemyId=encounter?.enemies.find(enemy=>enemy.hp>0)?.id??null;
+ paint();
+ const messages={continue:`行动完成，承受 ${result.damageTaken} 点反击伤害`,victory:'试炼胜利，战斗检查点已结算',defeat:'试炼失败，已返回村口',fled:'已撤离战斗'};
+ toast(messages[result.outcome]||'战斗状态已提交');
+}
 function combatAction(command){
- if(encounter){
-  const targetId=selectedEnemyId||encounter.enemies.find(enemy=>enemy.hp>0)?.id;
-  const result=commitMultiEnemyRuntimeAction(worldStorage,{game:state,eventHistory,bambooSession,encounter},{type:command,...(command==='attack'?{targetId}:{})},{saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint});
-  if(!result){toast('战斗操作或世界存档提交失败；当前状态未改变');return;}
-  state=result.checkpoint.game;eventHistory=result.checkpoint.eventHistory;bambooSession=result.checkpoint.bambooSession;encounter=result.checkpoint.encounter;
-  selectedEnemyId=encounter?.enemies.find(enemy=>enemy.hp>0)?.id??null;
-  paint();
-  const messages={continue:`行动完成，承受 ${result.damageTaken} 点反击伤害`,victory:'试炼胜利，战斗检查点已结算',defeat:'试炼失败，已返回村口',fled:'已撤离战斗'};
-  toast(messages[result.outcome]||'战斗状态已提交');return;
- }
+ if(encounter){commitEncounterAction(command);return;}
+ if(bambooSession)return;
  if(bambooSession)return;
  const previous=state;
  const next=battle(previous,command);
@@ -209,9 +211,10 @@ function exportSave() {
   toast('已导出原创世界存档 JSON');
  } catch { toast('存档导出失败'); }
 }
+$('interact').onclick=action;$('save').onclick=save;$('load').onclick=load;
 const targetSelect=document.createElement('select');targetSelect.id='multi-enemy-target';targetSelect.setAttribute('aria-label','选择攻击目标');targetSelect.hidden=true;document.querySelector('.combat-actions').prepend(targetSelect);
 targetSelect.onchange=()=>{selectedEnemyId=targetSelect.value;};
-$('interact').onclick=action;$('save').onclick=save;$('load').onclick=load;
+
 $('new-game').onclick=newGame;
 $('export-save').onclick=exportSave;
 $('import-save').onclick=()=>$('import-save-file').click();
