@@ -25,11 +25,14 @@ test("equipping consumes one owned item and swapping returns old gear", () => {
   inventory = equipped.inventory;
   assert.equal(inventory.equipment.weapon, "bamboo_sword");
   assert.equal(inventory.items.bamboo_sword, 0);
-  inventory = addItem(inventory, "bamboo_sword");
-  const swapped = equipItem(inventory, "bamboo_sword");
+  const repeated = equipItem(inventory, "bamboo_sword");
+  assert.equal(repeated.ok, false);
+  assert.equal(repeated.inventory, inventory);
+  const swapped = equipItem(inventory, "iron_sword");
   assert.equal(swapped.ok, true);
-  assert.equal(swapped.inventory.items.bamboo_sword, 0);
-  assert.deepEqual(equipmentBonuses(swapped.inventory), { attack: 3, defense: 0 });
+  assert.equal(swapped.inventory.items.iron_sword, 0);
+  assert.equal(swapped.inventory.items.bamboo_sword, 1);
+  assert.deepEqual(equipmentBonuses(swapped.inventory), { attack: 5, defense: 0 });
 });
 
 test("equipping unavailable or wrong-slot items is rejected without mutation", () => {
