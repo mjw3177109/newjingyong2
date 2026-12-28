@@ -1,0 +1,23 @@
+name: HTML5 mainline slice
+on:
+  push:
+    branches: [main, "feature/mainline-html5-playable-slice-20261228"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "src/**"
+      - "tests/**"
+      - "package.json"
+      - ".github/workflows/html5-mainline.yml"
+permissions:
+  contents: read
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm run check
