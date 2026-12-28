@@ -58,3 +58,15 @@ GitHub compare 显示历史 E2E 分支与当前服药修复分支已分叉：
 ## 权利与发布边界
 
 所有可玩流程与 E2E fixture 均限定为原创演示内容。不得复用原 SWF 美术、音频或可直接识别素材；在改编和商业发行权利未确认前，不发布含第三方受保护剧情的商业成品。
+
+
+## 2026-12-28 后续复核（PR #166 自身 CI）
+
+- PR #166 当前状态：Open / Draft；GitHub 最新元数据返回 mergeable=true（此前初始不可合并状态已解除）。
+- PR Actions：[#52223455760](https://github.com/mjw3177109/newjingyong2/actions/runs/52223455760)，completed / success。
+- `html5-tests`：success，`npm run check` 实际执行成功。
+- `browser-smoke`：success，运行现有 headless Chromium smoke 与 NPC Canvas 点击/刷新测试；这仍不是多敌人服药 E2E。
+- `swf-inventory`：success，执行原始 SWF 结构、IF 6607 静态结构与脱敏证据交叉检查；不构成剧情语义证明。
+- `ffdec-java8-probe`：skipped；PR 事件没有实际执行 Java 8 + FFDec。
+
+本次复核未将 Skipped 记为通过，也未修改 main。下一步仍需把多敌人服药/失败浏览器测试适配当前 PR #165 基线，并用满足工作流触发条件的 push run 单独验收 FFDec。
