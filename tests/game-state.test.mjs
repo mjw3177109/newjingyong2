@@ -9,13 +9,19 @@ test("quest can only be accepted beside the original demo keeper", () => {
  const near={...initialState(),player:{x:6,y:2,hp:30}}; assert.equal(interact(near).quest,"active");
 });
 test("demo basket reward is one-time after quest acceptance", () => {
- let s={...initialState(),quest:"active",player:{x:8,y:4,hp:30}};
+ let s={...initialState(),quest:"active",metKeeper:true,player:{x:8,y:4,hp:30}};
  s=collectHerb(s); assert.equal(s.quest,"completed"); assert.equal(s.herbs,2); assert.equal(s.silver,17);
  assert.equal(collectHerb(s),s);
 });
 test("save round-trip validates and rejects malformed or out-of-range data", () => {
  const s=initialState(); assert.deepEqual(safeLoad(encodeSave(s)),s);
  assert.equal(safeLoad("{"),null);
- assert.equal(safeLoad(JSON.stringify({version:1,state:{...s,player:{x:99,y:0,hp:30}}})),null);
+ const bad=(patch)=>JSON.stringify({version:1,state:{...s,...patch}});
+ assert.equal(safeLoad(bad({player:{x:99,y:0,hp:30}})),null);
+ assert.equal(safeLoad(bad({player:{x:1,y:2,hp:31}})),null);
+ assert.equal(safeLoad(bad({player:{x:4,y:2,hp:30}})),null);
+ assert.equal(safeLoad(bad({metKeeper:"false"})),null);
+ assert.equal(safeLoad(bad({quest:"active"})),null);
+ assert.equal(safeLoad(bad({message:null})),null);
 });
 test("world dimensions are stable",()=>{assert.equal(WORLD.width,10);assert.equal(WORLD.height,6);});
