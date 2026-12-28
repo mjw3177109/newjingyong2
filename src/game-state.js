@@ -21,9 +21,19 @@ export function collectHerb(state) {
 }
 export function safeLoad(raw) {
   try {
-    const value = JSON.parse(raw);
-    if (value?.version !== 1 || !Number.isInteger(value.state?.player?.x) || !Number.isInteger(value.state?.player?.y) || value.state.player.x < 0 || value.state.player.x >= WORLD.width || value.state.player.y < 0 || value.state.player.y >= WORLD.height || !["unstarted", "active", "completed"].includes(value.state.quest) || !Number.isInteger(value.state.herbs) || value.state.herbs < 0 || !Number.isInteger(value.state.silver) || value.state.silver < 0) return null;
-    return value.state;
+    const value = JSON.parse(raw), s = value?.state, p = s?.player;
+    if (value?.version !== 1 || !s || !p ||
+      !Number.isInteger(p.x) || !Number.isInteger(p.y) ||
+      p.x < 0 || p.x >= WORLD.width || p.y < 0 || p.y >= WORLD.height ||
+      !Number.isInteger(p.hp) || p.hp < 0 || p.hp > 30 ||
+      WORLD.blocked.includes(`${p.x},${p.y}`) ||
+      !Number.isInteger(s.herbs) || s.herbs < 0 ||
+      !Number.isInteger(s.silver) || s.silver < 0 ||
+      typeof s.metKeeper !== "boolean" ||
+      !["unstarted", "active", "completed"].includes(s.quest) ||
+      (s.quest === "unstarted") !== (!s.metKeeper) ||
+      typeof s.message !== "string") return null;
+    return s;
   } catch { return null; }
 }
 export function encodeSave(state) { return JSON.stringify({ version: 1, state }); }
