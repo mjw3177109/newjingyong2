@@ -54,3 +54,19 @@ test("inventory validator rejects malformed counts and equipment slots", () => {
   assert.equal(validateInventory({ ...inventory, equipment: { weapon: "cloth_vest", armor: null } }), false);
   assert.equal(validateInventory({ ...inventory, items: { ...inventory.items, forged: 1 } }), false);
 });
+
+test("equipment swap fails closed when returning old gear would overflow its stack", () => {
+  const inventory = {
+    items: { herb: 1, bamboo_sword: 1, cloth_vest: 99 },
+    equipment: { weapon: "bamboo_sword", armor: null }
+  };
+  const result = equipItem(inventory, "bamboo_sword");
+  assert.equal(result.ok, false);
+  assert.equal(result.inventory, inventory);
+});
+
+test("prototype property names are not accepted as item identifiers", () => {
+  const inventory = emptyInventory();
+  assert.equal(addItem(inventory, "toString"), inventory);
+  assert.equal(equipItem(inventory, "constructor").ok, false);
+});
