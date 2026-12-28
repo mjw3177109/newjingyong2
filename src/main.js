@@ -172,7 +172,7 @@ canvas.addEventListener('click', event => {
  update(move(state,first.x-state.player.x,first.y-state.player.y));
 });
 document.addEventListener('keydown',e=>{
- const command=commandForKey(e,!!state.combat,!!state.dialog);
+ const command=commandForKey(e,!!state.combat||!!encounter,!!state.dialog);
  if(!command)return;
  // The independent region must not mutate the village state through shortcuts.
  if(bambooSession && !['move','interact','dismiss-dialog','route-step','npc-step'].includes(command.kind))return;
