@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { WORLD, initialState, move, interact, collectHerb, encodeSave, safeLoad } from "../src/game-state.js";
 test("movement is one legal tile and respects map bounds/obstacles", () => {
- const start=initialState(); assert.equal(move(start,-1,0),start); assert.equal(move(start,0,-1).player.y,1); assert.equal(move(start,1,0).player.x,2); assert.equal(move({...start,player:{x:3,y:2,hp:30}},1,0).player.x,3);
+ const start=initialState(); assert.equal(move(start,-2,0),start); assert.deepEqual(move(start,-1,0).player,{x:0,y:2,hp:30}); assert.equal(move(start,0,-1).player.y,1); assert.equal(move(start,1,0).player.x,2); assert.equal(move({...start,player:{x:3,y:2,hp:30}},1,0).player.x,3);
 });
 test("quest can only be accepted beside the original demo keeper", () => {
  const far=interact(initialState()); assert.equal(far.quest,"unstarted");
