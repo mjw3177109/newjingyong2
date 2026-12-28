@@ -18,7 +18,7 @@ test("equipment without an explicit stack field defaults to one owned item", () 
 
 test("equipped gear can be returned only when its default stack has room", () => {
   const inventory = {
-    items: { herb: 1, bamboo_sword: 1, iron_sword: 1, cloth_vest: 1 },
+    items: { herb: 1, bamboo_sword: 0, iron_sword: 1, cloth_vest: 1 },
     equipment: { weapon: "bamboo_sword", armor: null }
   };
   const result = equipItem(inventory, "iron_sword");
