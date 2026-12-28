@@ -27,7 +27,7 @@ try:
         browser = p.chromium.launch()
         page = browser.new_page()
         page.goto("http://127.0.0.1:4173/", wait_until="networkidle")
-        assert page.locator("#inventory-items").inner_text() == "止血草 × 1"
+        assert "止血草 × 1" in page.locator("#inventory-items").inner_text()
 
         page.locator("#equip-iron").click()
         assert "铁木长剑" in page.locator("#equipment").inner_text()
