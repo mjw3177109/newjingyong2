@@ -5,7 +5,7 @@ import { createMultiEnemyEncounter } from '../src/multi-enemy-battle.js';
 import {
   resolveMultiEnemyEngineAttack, resolveMultiEnemyEngineGuard,
   resolveMultiEnemyEngineDrink, resolveMultiEnemyEngineFlee,
-  createMultiEnemyEncounterForState
+  createMultiEnemyEncounterForState, canDrinkMultiEnemyPotion
 } from '../src/multi-enemy-engine-gateway.js';
 
 function state() {
@@ -42,6 +42,19 @@ test('gateway rejects forged enemy identity, invalid target, dialogue and wrong 
   assert.equal(resolveMultiEnemyEngineAttack(current, encounter(), 'missing'), null);
   assert.equal(resolveMultiEnemyEngineAttack({ ...current, dialog: 'busy' }, encounter(), 'raider_a'), null);
   assert.equal(resolveMultiEnemyEngineAttack({ ...current, player: { ...current.player, x: 5, y: 8 } }, encounter(), 'raider_a'), null);
+});
+
+test('multi-enemy potion availability matches valid gateway state and resources', () => {
+  const current = state();
+  const activeEncounter = encounter();
+  current.player.hp = 70;
+  current.inventory.push('回春散');
+  assert.equal(canDrinkMultiEnemyPotion(current, activeEncounter), true);
+  assert.equal(canDrinkMultiEnemyPotion(current, encounter()), true);
+  assert.equal(canDrinkMultiEnemyPotion({ ...current, player: { ...current.player, hp: 100 } }, activeEncounter), false);
+  assert.equal(canDrinkMultiEnemyPotion({ ...current, inventory: [] }, activeEncounter), false);
+  assert.equal(canDrinkMultiEnemyPotion({ ...current, dialog: 'busy' }, activeEncounter), false);
+  assert.equal(canDrinkMultiEnemyPotion({ ...current, player: { ...current.player, x: 5, y: 8 } }, activeEncounter), false);
 });
 
 test('drink uses engine-effect continuation, consumes exactly one potion and heals before retaliation', () => {
