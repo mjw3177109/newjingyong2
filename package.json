@@ -1,0 +1,8 @@
+{
+  "name": "jianghu-q-html5-mainline",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": { "dev": "python3 -m http.server 5173", "test": "node --test tests/*.test.mjs", "check": "node --check src/main.js && node --check src/game-state.js && npm test" },
+  "engines": { "node": ">=18" }
+}
