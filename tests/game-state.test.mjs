@@ -1,27 +1,11 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { WORLD, initialState, move, interact, collectHerb, encodeSave, safeLoad } from "../src/game-state.js";
-test("movement is one legal tile and respects map bounds/obstacles", () => {
- const start=initialState(); assert.equal(move(start,-2,0),start); assert.deepEqual(move(start,-1,0).player,{x:0,y:2,hp:30}); assert.equal(move(start,0,-1).player.y,1); assert.equal(move(start,1,0).player.x,2); assert.equal(move({...start,player:{x:3,y:2,hp:30}},1,0).player.x,3);
-});
-test("quest can only be accepted beside the original demo keeper", () => {
- const far=interact(initialState()); assert.equal(far.quest,"unstarted");
- const near={...initialState(),player:{x:6,y:2,hp:30}}; assert.equal(interact(near).quest,"active");
-});
-test("demo basket reward is one-time after quest acceptance", () => {
- let s={...initialState(),quest:"active",metKeeper:true,player:{x:8,y:4,hp:30}};
- s=collectHerb(s); assert.equal(s.quest,"completed"); assert.equal(s.herbs,2); assert.equal(s.silver,17);
- assert.equal(collectHerb(s),s);
-});
-test("save round-trip validates and rejects malformed or out-of-range data", () => {
- const s=initialState(); assert.deepEqual(safeLoad(encodeSave(s)),s);
- assert.equal(safeLoad("{"),null);
- const bad=(patch)=>JSON.stringify({version:1,state:{...s,...patch}});
- assert.equal(safeLoad(bad({player:{x:99,y:0,hp:30}})),null);
- assert.equal(safeLoad(bad({player:{x:1,y:2,hp:31}})),null);
- assert.equal(safeLoad(bad({player:{x:4,y:2,hp:30}})),null);
- assert.equal(safeLoad(bad({metKeeper:"false"})),null);
- assert.equal(safeLoad(bad({quest:"active"})),null);
- assert.equal(safeLoad(bad({message:null})),null);
-});
+import {WORLD,initialState,move,interact,collectHerb,encodeSave,safeLoad} from "../src/game-state.js";
+import {equipItem,useHerb,equipmentBonuses,validateInventory} from "../src/inventory-system.js";
+test("movement is one legal tile and respects map bounds/obstacles",()=>{const s=initialState();assert.equal(move(s,-2,0),s);assert.deepEqual(move(s,-1,0).player,{x:0,y:2,hp:30});assert.equal(move(s,0,-1).player.y,1);assert.equal(move(s,1,0).player.x,2);assert.equal(move({...s,player:{x:3,y:2,hp:30}},1,0).player.x,3);});
+test("quest can only be accepted beside the demo keeper",()=>{assert.equal(interact(initialState()).quest,"unstarted");assert.equal(interact({...initialState(),player:{x:6,y:2,hp:30}}).quest,"active");});
+test("demo basket reward enters inventory exactly once",()=>{let s={...initialState(),quest:"active",metKeeper:true,player:{x:8,y:4,hp:30}};s=collectHerb(s);assert.equal(s.quest,"completed");assert.equal(s.herbs,2);assert.equal(s.silver,17);assert.equal(s.inventory.items.herb,2);assert.equal(collectHerb(s),s);});
+test("equipment affects derived stats and consumable heals",()=>{const a=equipItem(initialState().inventory,"iron_sword");assert.equal(a.ok,true);assert.equal(a.inventory.equipment.weapon,"iron_sword");assert.deepEqual(equipmentBonuses(a.inventory),{attack:5,defense:0});const b=equipItem(a.inventory,"cloth_vest");assert.equal(b.ok,true);assert.deepEqual(equipmentBonuses(b.inventory),{attack:5,defense:2});const h=useHerb(b.inventory,20,30);assert.equal(h.ok,true);assert.equal(h.hp,30);assert.equal(h.inventory.items.herb,0);assert.equal(useHerb(h.inventory,30,30).ok,false);});
+test("v2 save persists inventory and v1 save migrates safely",()=>{let s=initialState();s={...s,inventory:equipItem(s.inventory,"iron_sword").inventory};assert.deepEqual(safeLoad(encodeSave(s)),s);const old={...initialState()};delete old.inventory;const migrated=safeLoad(JSON.stringify({version:1,state:old}));assert.ok(migrated);assert.equal(migrated.inventory.equipment.weapon,null);assert.equal(validateInventory(migrated.inventory),true);});
+test("save validation rejects malformed inventory and invalid world state",()=>{const s=initialState();assert.deepEqual(safeLoad(encodeSave(s)),s);assert.equal(safeLoad("{"),null);const bad=p=>JSON.stringify({version:2,state:{...s,...p}});assert.equal(safeLoad(bad({player:{x:99,y:0,hp:30}})),null);assert.equal(safeLoad(bad({player:{x:1,y:2,hp:31}})),null);assert.equal(safeLoad(bad({player:{x:4,y:2,hp:30}})),null);assert.equal(safeLoad(bad({metKeeper:"false"})),null);assert.equal(safeLoad(bad({quest:"active"})),null);assert.equal(safeLoad(bad({message:null})),null);assert.equal(safeLoad(bad({inventory:{items:{bamboo_sword:2},equipment:{weapon:null,armor:null}}})),null);});
 test("world dimensions are stable",()=>{assert.equal(WORLD.width,10);assert.equal(WORLD.height,6);});
