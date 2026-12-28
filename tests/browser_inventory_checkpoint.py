@@ -54,7 +54,7 @@ try:
         saved = page.evaluate("localStorage.getItem('jianghu-demo-v1')")
         assert saved and '"version":2' in saved
         page.reload(wait_until="networkidle")
-        page.locator("#load").click()
+        # A validated checkpoint must restore automatically at startup, without a manual load click.
         assert "铁木长剑" in page.locator("#equipment").inner_text()
         assert "粗布护衣" in page.locator("#equipment").inner_text()
         assert page.locator("#herbs").inner_text() == "2"
@@ -66,7 +66,6 @@ try:
           localStorage.setItem('jianghu-demo-v1', JSON.stringify(save));
         }""")
         page.reload(wait_until="networkidle")
-        page.locator("#load").click()
         assert page.locator("#use-herb").is_enabled()
         page.locator("#use-herb").click()
         assert page.locator("#hp").inner_text() == "25 / 30"
