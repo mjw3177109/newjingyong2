@@ -256,6 +256,31 @@ def main():
             assert restored_victory and "encounter" not in restored_victory
             assert restored_victory["game"]["flags"]["banditBeaten"] is True
 
+            # Re-enter and win the same original-demo trial once more. The
+            # engine must retain the milestone without granting the first-win
+            # reward path again; the journal distinguishes repeat victory.
+            inventory_after_first_win = list(restored_victory["game"]["inventory"])
+            page.keyboard.press("e")
+            assert page.locator("#combat").is_visible()
+            repeat_attempts = 0
+            while page.locator("#combat").is_visible() and repeat_attempts < 24:
+                page.locator("#attack").click()
+                repeat_attempts += 1
+            assert page.locator("#combat").is_hidden(), "repeat victory did not terminate"
+            repeated = read_checkpoint(page)
+            assert repeated and "encounter" not in repeated
+            assert repeated["game"]["flags"]["banditBeaten"] is True
+            assert repeated["game"]["inventory"] == inventory_after_first_win, (
+                "repeat victory changed inventory; first-clear reward must not be granted twice"
+            )
+            assert repeated["game"]["journal"][0].startswith("再次试炼胜利，不重复发放任务奖励")
+            assert repeat_attempts < 24
+            page.reload(wait_until="networkidle")
+            repeated_restored = read_checkpoint(page)
+            assert repeated_restored and "encounter" not in repeated_restored
+            assert repeated_restored["game"]["flags"]["banditBeaten"] is True
+            assert repeated_restored["game"]["inventory"] == inventory_after_first_win
+
             assert not errors, f"browser JavaScript errors: {errors}"
 
             context.close()
