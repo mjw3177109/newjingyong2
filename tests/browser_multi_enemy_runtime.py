@@ -193,13 +193,76 @@ def main():
                 "retreated encounter reappeared after browser refresh"
             )
             assert page.locator("#combat").is_hidden()
+
+            # Defeat is also terminal: seed a valid world checkpoint at 1 HP,
+            # enter the approved original-demo encounter, and let Guard resolve
+            # the enemy phase. The engine must return the player to the village
+            # and persist a normal world checkpoint with no battle envelope.
+            page.evaluate("""(key) => {
+              const raw = localStorage.getItem(key);
+              if (!raw) throw new Error('missing checkpoint before defeat fixture');
+            }""", WORLD_KEY)
+            page.evaluate("""async (key) => {
+              const [{initialState}, {encodeWorldCheckpoint}] = await Promise.all([
+                import('/src/engine.js'), import('/src/world-checkpoint.js')
+              ]);
+              const game = initialState();
+              game.player.x = 18; game.player.y = 7; game.player.hp = 1;
+              game.quest = 'active';
+              const raw = encodeWorldCheckpoint({game, eventHistory:{}, bambooSession:null});
+              if (!raw) throw new Error('could not encode defeat fixture');
+              localStorage.setItem(key, raw);
+            }""", WORLD_KEY)
+            page.reload(wait_until="networkidle")
+            page.keyboard.press("e")
+            assert page.locator("#combat").is_visible()
+            page.locator("#guard").click()
+            assert "试炼失败，已返回村口" in page.locator("#toast").inner_text()
+            defeated = read_checkpoint(page)
+            assert defeated and "encounter" not in defeated
+            assert defeated["game"]["player"]["hp"] == 50
+            assert (defeated["game"]["player"]["x"], defeated["game"]["player"]["y"]) == (5, 8)
+            assert defeated["game"]["journal"][0].startswith("多敌人试炼失败")
+
+            # Victory must clear the encounter exactly once and preserve the
+            # demo milestone in the canonical world checkpoint.
+            page.evaluate("""async (key) => {
+              const [{initialState}, {encodeWorldCheckpoint}] = await Promise.all([
+                import('/src/engine.js'), import('/src/world-checkpoint.js')
+              ]);
+              const game = initialState();
+              game.player.x = 18; game.player.y = 7; game.player.hp = 100;
+              game.quest = 'active';
+              const raw = encodeWorldCheckpoint({game, eventHistory:{}, bambooSession:null});
+              if (!raw) throw new Error('could not encode victory fixture');
+              localStorage.setItem(key, raw);
+            }""", WORLD_KEY)
+            page.reload(wait_until="networkidle")
+            page.keyboard.press("e")
+            assert page.locator("#combat").is_visible()
+            attempts = 0
+            while page.locator("#combat").is_visible() and attempts < 24:
+                page.locator("#attack").click()
+                attempts += 1
+            assert page.locator("#combat").is_hidden(), "victory did not terminate the encounter"
+            assert "试炼胜利，战斗检查点已结算" in page.locator("#toast").inner_text()
+            victorious = read_checkpoint(page)
+            assert victorious and "encounter" not in victorious
+            assert victorious["game"]["flags"]["banditBeaten"] is True
+            assert victorious["game"]["journal"][0].startswith("多敌人试炼胜利")
+            assert attempts < 24, "victory loop exceeded the safety bound"
+            page.reload(wait_until="networkidle")
+            restored_victory = read_checkpoint(page)
+            assert restored_victory and "encounter" not in restored_victory
+            assert restored_victory["game"]["flags"]["banditBeaten"] is True
+
             assert not errors, f"browser JavaScript errors: {errors}"
 
             context.close()
             browser.close()
             print(
                 "PASS: current-runtime multi-enemy target selection, attack, guard, "
-                "potion rollback/commit, refresh restore, and terminal retreat"
+                "potion rollback/commit, refresh restore, terminal retreat, defeat and victory settlement"
             )
     finally:
         server.shutdown()
