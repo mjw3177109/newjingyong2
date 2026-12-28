@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#243b32">
+  <title>江湖小记 · 原创 HTML5 武侠试玩</title>
+  <link rel="stylesheet" href="./src/style.css">
+</head>
+<body>
+  <main class="shell">
+    <header><div><p class="eyebrow">原创 Q 版国风 · HTML5 原型</p><h1>江湖小记</h1><p class="sub">青篁村 · 初入江湖</p></div><div class="status" id="status" aria-live="polite">探索中</div></header>
+    <section class="game" aria-label="游戏区域">
+      <canvas id="world" width="640" height="400" aria-label="青篁村地图"></canvas>
+      <aside><h2>行囊与见闻</h2><p id="objective">与村口的守村人交谈。</p><dl><div><dt>气血</dt><dd id="hp">30 / 30</dd></div><div><dt>银两</dt><dd id="silver">12</dd></div><div><dt>药草</dt><dd id="herbs">1</dd></div></dl><div class="actions"><button id="talk">交谈 / 互动 (E)</button><button id="save">保存进度</button><button id="load">读取进度</button><button id="reset" class="quiet">重新开始</button></div><p class="help">方向键 / WASD 移动 · E 与人物交谈 · 点击地图移动</p><p id="message" role="status">欢迎来到青篁村。</p></aside>
+    </section>
+    <footer>本原型仅含原创演示人物、地图、对白与数值；不代表已解析原作剧情。所有图形由 Canvas 程序绘制。</footer>
+  </main>
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>
