@@ -66,3 +66,20 @@
   https://github.com/mjw3177109/newjingyong2/blob/docs/round11-repeat-victory-and-swf-evidence-20261228/docs/reports/ROUND_20261228_REPEAT_VICTORY_AND_SWF_EVIDENCE.md
 - 当前 main 原始文件：  
   https://github.com/mjw3177109/newjingyong2/blob/main/jin.swf
+
+
+## 8. main 基线与自动化验收现状（2026-12-28）
+
+本轮通过 GitHub Repository/Contents API 对 main 重新盘点：
+
+- main HEAD：`f960b9a7405faca04ca313606ab1b236d85ed4bf`。
+- main 根目录目前仅列出 `FFDec/` 与 `jin.swf`；尚无 `src/`、`tests/`、`index.html`、`package.json` 或 `.github/workflows/`。
+- main 的 `docs/story-audit/README.md` 在本次读取时返回 404；本台账仅存在于本 PR 分支，尚未进入 main。
+- 本 PR head：`98cb550c399cc5c5e7247915fdfa989a1ddcb8fa`；相对 main 为 1 commit ahead、0 behind，变更仅新增本文件 68 行。
+- 本 PR 分支未发现 `.github/workflows/validate.yml`，且按该分支 head 查询 Actions runs 返回空列表。因此本 PR 当前没有可报告的 Node/Chromium/SWF/FFDec CI 结果；不得把“无运行”写成通过或跳过。
+
+### 整合约束
+
+HTML5 可玩工程目前存在于 `feature/html5-qstyle-foundation` 等开发分支，而非 main。该分支的根目录和 `src/`、`tests/` 已有实际文件，但不能把其整条历史直接并入 main。后续应基于文件依赖和入口引用，按最小可运行闭包迁移原创 HTML5 文件，并在迁移 PR 中一并加入可执行的 Node/Chromium CI；SWF/FFDec 审计工作流须明确配置触发条件。每批迁移均以 main 为 base，逐批验证，避免一次性引入历史分支提交。
+
+本节是仓库元数据和目录清单记录，不构成对 HTML5 功能、FFDec 本轮执行或原作剧情语义的验收。
