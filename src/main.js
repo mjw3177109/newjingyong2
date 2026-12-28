@@ -16,7 +16,7 @@ import {saveWorldCheckpoint,saveMultiEnemyWorldCheckpoint,loadWorldCheckpoint} f
 import {encodeMultiEnemyWorldCheckpoint,decodeMultiEnemyWorldCheckpoint} from './multi-enemy-world-checkpoint.js';
 import {persistRuntimeCheckpoint} from './multi-enemy-runtime-checkpoint.js';
 import {commitMultiEnemyRuntimeAction} from './multi-enemy-runtime-action-commit.js';
-import {createMultiEnemyEncounterForState} from './multi-enemy-engine-gateway.js';
+import {createMultiEnemyEncounterForState,canDrinkMultiEnemyPotion} from './multi-enemy-engine-gateway.js';
 import {encodeWorldCheckpoint,decodeWorldCheckpoint} from './world-checkpoint.js';
 // One startup authority: do not independently restore legacy Bamboo sidecars.
 const worldStorage=typeof localStorage==='undefined'?null:localStorage;
@@ -127,7 +127,6 @@ function commitEncounterAction(command){
 function combatAction(command){
  if(encounter){commitEncounterAction(command);return;}
  if(bambooSession)return;
- if(bambooSession)return;
  const previous=state;
  const next=battle(previous,command);
  if(previous.combat && !previous.flags.banditBeaten && next.flags.banditBeaten && !next.combat){
@@ -173,7 +172,7 @@ canvas.addEventListener('click', event => {
  update(move(state,first.x-state.player.x,first.y-state.player.y));
 });
 document.addEventListener('keydown',e=>{
- const command=commandForKey(e,!!state.combat,!!state.dialog);
+ const command=commandForKey(e,!!state.combat||!!encounter,!!state.dialog);
  if(!command)return;
  // The independent region must not mutate the village state through shortcuts.
  if(bambooSession && !['move','interact','dismiss-dialog','route-step','npc-step'].includes(command.kind))return;
@@ -185,7 +184,7 @@ document.addEventListener('keydown',e=>{
  else if(command.kind==='rest')update(restAtVillage(state));
  else if(command.kind==='route-step')stepRoute();
  else if(command.kind==='npc-step' && bambooSession)stepTowardKeeper();
- else if(command.kind==='combat' && (command.action!=='drink' || canDrinkPotion(state))) combatAction(command.action);
+ else if(command.kind==='combat' && (command.action!=='drink' || (encounter?canDrinkMultiEnemyPotion(state,encounter):canDrinkPotion(state)))) combatAction(command.action);
  else if(command.kind==='inventory')toast(`背包：${state.inventory.join('、')||'空空如也'}`);
  else if(command.kind==='quest')toast(questStatus(state).progress);
 });
@@ -373,19 +372,19 @@ function paint(){
  // Combat consumable availability and the 3 shortcut share one rule.
  const combatPotion=$('drink');
  const combatPotionCount=state.inventory.filter(item=>item==='回春散').length;
- combatPotion.disabled=!canDrinkPotion(state);
+ combatPotion.disabled=encounter?!canDrinkMultiEnemyPotion(state,encounter):!canDrinkPotion(state);
  combatPotion.textContent=`服药（3） · ${combatPotionCount} 包`;
- $('sell-potion').disabled=!!state.combat||!!state.dialog||!state.inventory.includes('回春散')||state.player.silver>999999998||Math.abs(state.player.x-ACTORS.merchant.x)+Math.abs(state.player.y-ACTORS.merchant.y)>1;
- $('discard-potion').disabled=!state.inventory.includes('回春散')||!!state.combat||!!state.dialog;
- $('use-potion').disabled=!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp||!!state.combat||!!state.dialog;
- const equip=$('equip-weapon');equip.disabled=!state.inventory.includes(DEMO_SWORD)||!!state.combat||!!state.dialog;
+ $('sell-potion').disabled=!!state.combat||!!encounter||!!state.dialog||!state.inventory.includes('回春散')||state.player.silver>999999998||Math.abs(state.player.x-ACTORS.merchant.x)+Math.abs(state.player.y-ACTORS.merchant.y)>1;
+ $('discard-potion').disabled=!state.inventory.includes('回春散')||!!state.combat||!!encounter||!!state.dialog;
+ $('use-potion').disabled=!state.inventory.includes('回春散')||state.player.hp>=state.player.maxHp||!!state.combat||!!encounter||!!state.dialog;
+ const equip=$('equip-weapon');equip.disabled=!state.inventory.includes(DEMO_SWORD)||!!state.combat||!!encounter||!!state.dialog;
  equip.textContent=state.equipment.weapon===DEMO_SWORD?'卸下竹纹短剑':'装备竹纹短剑（攻击 +4）';
  $('hp-num').textContent=`${state.player.hp} / 100`;$('hp-bar').style.width=state.player.hp+'%';$('silver').textContent=state.player.silver;
  const q=questStatus(state);
- $('step-route').disabled=!!state.dialog||!!state.combat||!route?.length;
- $('rematch').disabled=!canRematch(state);
+ $('step-route').disabled=!!state.dialog||!!state.combat||!!encounter||!route?.length;
+ $('rematch').disabled=!canRematch(state)||!!encounter;
  const restButton=$('rest-village');
- const restAllowed=canRestAtVillage(state);
+ const restAllowed=canRestAtVillage(state)&&!encounter;
  restButton.disabled=!restAllowed;
  restButton.textContent=restAllowed
   ? `竹下调息（R · 恢复 ${Math.min(20,state.player.maxHp-state.player.hp)} 气血）`
