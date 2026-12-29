@@ -1,0 +1,31 @@
+name: Inventory combat turn input
+on:
+  push:
+    branches:
+      - "feat/inventory-combat-turn-input-v1"
+    paths:
+      - "src/inventory-combat-projection.js"
+      - "src/inventory-system.js"
+      - "src/inventory-combat-turn-input.js"
+      - "tests/inventory-combat-turn-input.test.mjs"
+      - ".github/workflows/inventory-combat-turn-input.yml"
+  pull_request:
+    branches:
+      - "fix/inventory-equipped-stack-integrity-v1"
+    paths:
+      - "src/inventory-combat-projection.js"
+      - "src/inventory-system.js"
+      - "src/inventory-combat-turn-input.js"
+      - "tests/inventory-combat-turn-input.test.mjs"
+      - ".github/workflows/inventory-combat-turn-input.yml"
+permissions:
+  contents: read
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run check
