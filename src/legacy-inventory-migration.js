@@ -30,11 +30,12 @@ export function migrateLegacyInventory(legacyItems, approvedMappings = {}) {
       continue;
     }
 
-    const itemId = approvedMappings[legacyName];
-    if (!itemId) {
+    // Never accept inherited Object.prototype properties as reviewed mappings.
+    if (!Object.hasOwn(approvedMappings, legacyName)) {
       quarantined.push({ index, reason: "unmapped", value: legacyName });
       continue;
     }
+    const itemId = approvedMappings[legacyName];
 
     const count = (inventory.items[itemId] ?? 0) + 1;
     const limit = ITEM_CATALOG[itemId].stack ?? 1;
