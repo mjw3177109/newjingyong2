@@ -1,0 +1,26 @@
+name: HTML5 Mainline Chromium Smoke
+on:
+  push:
+    branches: [test/mainline-html5-chromium-smoke-20261229]
+  pull_request:
+    branches: [main, feature/mainline-html5-playable-slice-20261228]
+    paths:
+      - "index.html"
+      - "src/**"
+      - "tests/browser-smoke.mjs"
+      - ".github/workflows/html5-mainline-chromium-smoke.yml"
+jobs:
+  chromium-smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.x"
+      - run: npm run check
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node tests/browser-smoke.mjs
