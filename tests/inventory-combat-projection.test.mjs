@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { emptyInventory, equipItem } from "../src/inventory-system.js";
+import { emptyInventory, equipItem, validateInventory } from "../src/inventory-system.js";
 import { projectInventoryCombatEquipment } from "../src/inventory-combat-projection.js";
 
 test("projection preserves catalog-derived weapon and armor bonuses without inventing damage formulas", () => {
@@ -38,6 +38,20 @@ test("projection rejects forged inventory rather than trusting caller-supplied s
     ...inventory,
     equipment: { weapon: "iron_sword", armor: null }
   }), null);
+});
+
+test("equipped gear counts toward its catalog ownership limit", () => {
+  const inventory = emptyInventory();
+  const duplicated = {
+    ...inventory,
+    equipment: { weapon: "iron_sword", armor: null }
+  };
+  assert.equal(validateInventory(duplicated), false);
+  assert.equal(projectInventoryCombatEquipment(duplicated), null);
+
+  const legitimatelyEquipped = equipItem(inventory, "iron_sword").inventory;
+  assert.equal(validateInventory(legitimatelyEquipped), true);
+  assert.equal(projectInventoryCombatEquipment(legitimatelyEquipped).attackBonus, 5);
 });
 
 test("projection is detached and immutable", () => {
