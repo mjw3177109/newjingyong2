@@ -1,7 +1,17 @@
 name: Inventory combat projection tests
 on:
   push:
-    branches: ["feat/inventory-combat-projection-v1"]
+    branches:
+      - "feat/inventory-combat-projection-v1"
+      - "fix/inventory-equipped-stack-integrity-v1"
+    paths:
+      - "src/inventory-combat-projection.js"
+      - "src/inventory-system.js"
+      - "tests/inventory-combat-projection.test.mjs"
+      - ".github/workflows/inventory-combat-projection.yml"
+  pull_request:
+    branches:
+      - "feat/inventory-combat-projection-v1"
     paths:
       - "src/inventory-combat-projection.js"
       - "src/inventory-system.js"
