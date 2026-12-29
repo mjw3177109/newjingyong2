@@ -28,6 +28,7 @@ test("forged inventory and invalid target identifiers fail closed", () => {
   };
   assert.equal(createInventoryCombatTurnInput(forged, "enemy-a"), null);
   assert.equal(createInventoryCombatTurnInput(emptyInventory(), ""), null);
+  assert.equal(createInventoryCombatTurnInput(emptyInventory(), "   "), null);
   assert.equal(createInventoryCombatTurnInput(emptyInventory(), "x".repeat(81)), null);
   assert.equal(createInventoryCombatTurnInput(emptyInventory(), null), null);
 });
