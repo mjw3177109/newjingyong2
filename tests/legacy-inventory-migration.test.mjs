@@ -70,3 +70,22 @@ test("migration is non-mutating and returns a deeply frozen result", () => {
   assert.throws(() => { result.inventory.items.herb = 99; }, TypeError);
   assert.throws(() => { result.quarantined[0].value = "改写"; }, TypeError);
 });
+
+test("inherited object property names are quarantined, never treated as approved mappings", () => {
+  const result = migrateLegacyInventory(["toString", "constructor", "__proto__"]);
+  assert.equal(result.complete, false);
+  assert.deepEqual(result.inventory.items, {});
+  assert.deepEqual(result.quarantined, [
+    { index: 0, reason: "unmapped", value: "toString" },
+    { index: 1, reason: "unmapped", value: "constructor" },
+    { index: 2, reason: "unmapped", value: "__proto__" }
+  ]);
+});
+
+test("null-prototype mapping dictionaries support explicitly approved names", () => {
+  const mappings = Object.create(null);
+  mappings["旧药"] = "herb";
+  const result = migrateLegacyInventory(["旧药"], mappings);
+  assert.equal(result.complete, true);
+  assert.deepEqual(result.inventory.items, { herb: 1 });
+});
