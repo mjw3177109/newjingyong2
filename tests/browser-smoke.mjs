@@ -46,11 +46,14 @@ try {
   await page.getByRole("button", { name: /重新开始/ }).click();
   assert.match(await page.locator("#message").innerText(), /存档清除失败/);
   assert.notEqual(await page.evaluate(() => localStorage.getItem("jianghu-demo-v1")), null);
+  // Once storage access is restored, the prior checkpoint must remain loadable.
   await page.evaluate(() => {
     Storage.prototype.removeItem = window.__nativeRemoveItem;
     delete window.__nativeRemoveItem;
-    localStorage.removeItem("jianghu-demo-v1");
   });
+  await page.getByRole("button", { name: /读取进度/ }).click();
+  assert.match(await page.locator("#message").innerText(), /石径前行/);
+  await page.evaluate(() => localStorage.removeItem("jianghu-demo-v1"));
   console.log("Chromium smoke passed: app boot, Canvas, keyboard movement, save/load, reset, no save resurrection, and blocked-storage warning.");
 } finally {
   if (browser) await browser.close();
