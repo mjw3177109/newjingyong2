@@ -34,7 +34,24 @@ try {
   assert.equal(await page.evaluate(() => localStorage.getItem("jianghu-demo-v1")), null);
   await page.reload({ waitUntil: "networkidle" });
   assert.match(await page.locator("#message").innerText(), /欢迎来到青篁村/);
-  console.log("Chromium smoke passed: app boot, Canvas, keyboard movement, save/load, reset and no save resurrection.");
+
+  // A blocked browser-storage removal must be visible rather than reported as success.
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: /保存进度/ }).click();
+  assert.notEqual(await page.evaluate(() => localStorage.getItem("jianghu-demo-v1")), null);
+  await page.evaluate(() => {
+    window.__nativeRemoveItem = Storage.prototype.removeItem;
+    Storage.prototype.removeItem = function () { throw new DOMException("blocked", "SecurityError"); };
+  });
+  await page.getByRole("button", { name: /重新开始/ }).click();
+  assert.match(await page.locator("#message").innerText(), /存档清除失败/);
+  assert.notEqual(await page.evaluate(() => localStorage.getItem("jianghu-demo-v1")), null);
+  await page.evaluate(() => {
+    Storage.prototype.removeItem = window.__nativeRemoveItem;
+    delete window.__nativeRemoveItem;
+    localStorage.removeItem("jianghu-demo-v1");
+  });
+  console.log("Chromium smoke passed: app boot, Canvas, keyboard movement, save/load, reset, no save resurrection, and blocked-storage warning.");
 } finally {
   if (browser) await browser.close();
   server.kill();
