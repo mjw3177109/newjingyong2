@@ -1,13 +1,24 @@
 name: Mainline inventory browser E2E
 on:
   push:
-    branches: ["feature/inventory-canvas-checkpoint-v1-20261228"]
-  pull_request:
-    branches: [main]
+    branches:
+      - "feature/inventory-canvas-checkpoint-v1-20261228"
+      - "feat/inventory-combat-projection-v1"
     paths:
       - "index.html"
+      - "package.json"
       - "src/**"
-      - "tests/browser_inventory_checkpoint.py"
+      - "tests/**"
+      - ".github/workflows/mainline-inventory-browser.yml"
+  pull_request:
+    branches:
+      - main
+      - "feature/inventory-canvas-checkpoint-v1-20261228"
+    paths:
+      - "index.html"
+      - "package.json"
+      - "src/**"
+      - "tests/**"
       - ".github/workflows/mainline-inventory-browser.yml"
 jobs:
   chromium-inventory-checkpoint:
@@ -18,9 +29,14 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
       - name: Install Playwright Chromium
         run: |
           python -m pip install playwright==1.55.0
           python -m playwright install --with-deps chromium
+      - name: Run Node regression suite
+        run: npm test
       - name: Exercise inventory, equipment, quest reward and save recovery
         run: python tests/browser_inventory_checkpoint.py
