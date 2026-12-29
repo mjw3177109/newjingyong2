@@ -1,0 +1,21 @@
+name: Inventory combat projection tests
+on:
+  push:
+    branches: ["feat/inventory-combat-projection-v1"]
+    paths:
+      - "src/inventory-combat-projection.js"
+      - "src/inventory-system.js"
+      - "tests/inventory-combat-projection.test.mjs"
+      - ".github/workflows/inventory-combat-projection.yml"
+jobs:
+  inventory-combat-projection:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Run projection regression tests
+        run: node --test tests/inventory-combat-projection.test.mjs
+      - name: Run complete Node suite
+        run: npm test
