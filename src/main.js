@@ -43,5 +43,11 @@ canvas.addEventListener("click", (event) => {
 $("talk").addEventListener("click", talk);
 $("save").addEventListener("click", () => { try { localStorage.setItem("jianghu-demo-v1", encodeSave(state)); state.message = "进度已保存到本机浏览器。"; } catch { state.message = "浏览器存储不可用，保存失败。"; } paint(); });
 $("load").addEventListener("click", () => { try { const raw = localStorage.getItem("jianghu-demo-v1"); const loaded = raw && safeLoad(raw); if (loaded) state = loaded; else state.message = "没有有效的演示存档。"; } catch { state.message = "浏览器存储不可用，读取失败。"; } paint(); });
-$("reset").addEventListener("click", () => { state = initialState(); paint(); });
+$("reset").addEventListener("click", () => {
+  let cleared = false;
+  try { localStorage.removeItem("jianghu-demo-v1"); cleared = true; } catch {}
+  state = initialState();
+  state.message = cleared ? "进度已重置，存档已清除。" : "游戏已重置，但浏览器存档清除失败。";
+  paint();
+});
 paint();
