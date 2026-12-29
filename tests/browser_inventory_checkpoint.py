@@ -70,6 +70,22 @@ try:
         page.locator("#use-herb").click()
         assert page.locator("#hp").inner_text() == "25 / 30"
         assert page.locator("#herbs").inner_text() == "1"
+
+        # Reset is a destructive action for this local demo slot: it must clear the
+        # persisted checkpoint as well as reset the in-memory UI state.
+        page.locator("#reset").click()
+        assert page.evaluate("localStorage.getItem('jianghu-demo-v1')") is None
+        assert "武器：无" in page.locator("#equipment").inner_text()
+        assert "防具：无" in page.locator("#equipment").inner_text()
+        assert page.locator("#herbs").inner_text() == "1"
+        assert "游戏已重置" in page.locator("#message").inner_text()
+
+        # A browser refresh must not resurrect the checkpoint that was just reset.
+        page.reload(wait_until="networkidle")
+        assert "武器：无" in page.locator("#equipment").inner_text()
+        assert "防具：无" in page.locator("#equipment").inner_text()
+        assert page.locator("#herbs").inner_text() == "1"
+        assert page.locator("#hp").inner_text() == "30 / 30"
         browser.close()
 finally:
     server.terminate()
