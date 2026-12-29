@@ -71,6 +71,24 @@ try:
         assert page.locator("#hp").inner_text() == "25 / 30"
         assert page.locator("#herbs").inner_text() == "1"
 
+        # If browser storage refuses removeItem, reset must not claim durable
+        # deletion. The old checkpoint remains and may be restored after refresh.
+        page.evaluate("""() => {
+          const original = Storage.prototype.removeItem;
+          Storage.prototype.removeItem = function(key) {
+            if (key === "jianghu-demo-v1") throw new DOMException("blocked", "SecurityError");
+            return original.call(this, key);
+          };
+        }""")
+        page.locator("#reset").click()
+        assert page.evaluate("localStorage.getItem('jianghu-demo-v1')") is not None
+        assert "浏览器禁止清除旧存档" in page.locator("#message").inner_text()
+        page.reload(wait_until="networkidle")
+        assert "铁木长剑" in page.locator("#equipment").inner_text()
+        assert "粗布护衣" in page.locator("#equipment").inner_text()
+        assert page.locator("#herbs").inner_text() == "1"
+        assert page.locator("#hp").inner_text() == "25 / 30"
+
         # Reset is a destructive action for this local demo slot: it must clear the
         # persisted checkpoint as well as reset the in-memory UI state.
         page.locator("#reset").click()
