@@ -50,3 +50,23 @@ test("non-string legacy entries are quarantined without retaining unsafe objects
     { index: 2, reason: "invalid-item", valueType: "object" }
   ]);
 });
+
+test("migration is non-mutating and returns a deeply frozen result", () => {
+  const legacyItems = ["旧药", "未知物品"];
+  const approvedMappings = { "旧药": "herb" };
+  const originalItems = [...legacyItems];
+  const originalMappings = { ...approvedMappings };
+
+  const result = migrateLegacyInventory(legacyItems, approvedMappings);
+
+  assert.deepEqual(legacyItems, originalItems);
+  assert.deepEqual(approvedMappings, originalMappings);
+  assert.equal(Object.isFrozen(result), true);
+  assert.equal(Object.isFrozen(result.inventory), true);
+  assert.equal(Object.isFrozen(result.inventory.items), true);
+  assert.equal(Object.isFrozen(result.inventory.equipment), true);
+  assert.equal(Object.isFrozen(result.quarantined), true);
+  assert.equal(Object.isFrozen(result.quarantined[0]), true);
+  assert.throws(() => { result.inventory.items.herb = 99; }, TypeError);
+  assert.throws(() => { result.quarantined[0].value = "改写"; }, TypeError);
+});
