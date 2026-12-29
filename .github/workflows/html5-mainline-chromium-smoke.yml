@@ -3,7 +3,7 @@ on:
   push:
     branches: [test/mainline-html5-chromium-smoke-20261229]
   pull_request:
-    branches: [main]
+    branches: [main, feature/mainline-html5-playable-slice-20261228]
     paths:
       - "index.html"
       - "src/**"
