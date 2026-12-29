@@ -28,7 +28,13 @@ try {
   assert.match(await page.locator("#message").innerText(), /石径前行/);
   await page.getByRole("button", { name: /读取进度/ }).click();
   assert.match(await page.locator("#message").innerText(), /石径前行/);
-  console.log("Chromium smoke passed: app boot, Canvas, keyboard movement, save and load.");
+
+  await page.getByRole("button", { name: /重新开始/ }).click();
+  assert.match(await page.locator("#message").innerText(), /存档已清除/);
+  assert.equal(await page.evaluate(() => localStorage.getItem("jianghu-demo-v1")), null);
+  await page.reload({ waitUntil: "networkidle" });
+  assert.match(await page.locator("#message").innerText(), /欢迎来到青篁村/);
+  console.log("Chromium smoke passed: app boot, Canvas, keyboard movement, save/load, reset and no save resurrection.");
 } finally {
   if (browser) await browser.close();
   server.kill();
