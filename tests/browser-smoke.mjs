@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { setTimeout as delay } from "node:timers/promises";
+import { chromium } from "playwright";
+
+const server = spawn("python3", ["-m", "http.server", "4173"], { stdio: "ignore" });
+let browser;
+try {
+  let ready = false;
+  for (let i = 0; i < 40; i++) {
+    try {
+      const response = await fetch("http://127.0.0.1:4173/");
+      if (response.ok) { ready = true; break; }
+    } catch {}
+    await delay(250);
+  }
+  assert.equal(ready, true, "static server did not become ready");
+  browser = await chromium.launch({ headless: true });
+  const page = await browser.newPage();
+  await page.goto("http://127.0.0.1:4173/", { waitUntil: "networkidle" });
+  assert.match(await page.title(), /江湖小记/);
+  assert.equal(await page.locator("#world").count(), 1);
+  assert.equal(await page.locator("#status").innerText(), "探索中");
+  await page.keyboard.press("ArrowDown");
+  await page.getByRole("button", { name: /保存进度/ }).click();
+  assert.match(await page.locator("#message").innerText(), /已保存/);
+  await page.keyboard.press("ArrowUp");
+  assert.match(await page.locator("#message").innerText(), /石径前行/);
+  await page.getByRole("button", { name: /读取进度/ }).click();
+  assert.match(await page.locator("#message").innerText(), /石径前行/);
+  console.log("Chromium smoke passed: app boot, Canvas, keyboard movement, save and load.");
+} finally {
+  if (browser) await browser.close();
+  server.kill();
+}
