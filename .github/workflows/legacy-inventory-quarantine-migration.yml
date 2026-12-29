@@ -3,6 +3,7 @@ on:
   push:
     branches:
       - "feat/legacy-inventory-quarantine-migration-v1-20261229"
+      - "fix/legacy-inventory-mapping-own-property-guard-v1"
     paths:
       - "src/inventory-system.js"
       - "src/legacy-inventory-migration.js"
