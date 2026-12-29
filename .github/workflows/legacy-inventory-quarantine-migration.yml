@@ -1,0 +1,30 @@
+name: Legacy inventory quarantine migration
+on:
+  push:
+    branches:
+      - "feat/legacy-inventory-quarantine-migration-v1-20261229"
+      - "fix/legacy-inventory-mapping-own-property-guard-v1"
+    paths:
+      - "src/inventory-system.js"
+      - "src/legacy-inventory-migration.js"
+      - "tests/legacy-inventory-migration.test.mjs"
+      - ".github/workflows/legacy-inventory-quarantine-migration.yml"
+  pull_request:
+    branches:
+      - "feature/inventory-canvas-checkpoint-v1-20261228"
+    paths:
+      - "src/inventory-system.js"
+      - "src/legacy-inventory-migration.js"
+      - "tests/legacy-inventory-migration.test.mjs"
+      - ".github/workflows/legacy-inventory-quarantine-migration.yml"
+permissions:
+  contents: read
+jobs:
+  node-tests:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run check
