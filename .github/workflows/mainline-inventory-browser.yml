@@ -1,0 +1,26 @@
+name: Mainline inventory browser E2E
+on:
+  push:
+    branches: ["feature/inventory-canvas-checkpoint-v1-20261228"]
+  pull_request:
+    branches: [main]
+    paths:
+      - "index.html"
+      - "src/**"
+      - "tests/browser_inventory_checkpoint.py"
+      - ".github/workflows/mainline-inventory-browser.yml"
+jobs:
+  chromium-inventory-checkpoint:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install Playwright Chromium
+        run: |
+          python -m pip install playwright==1.55.0
+          python -m playwright install --with-deps chromium
+      - name: Exercise inventory, equipment, quest reward and save recovery
+        run: python tests/browser_inventory_checkpoint.py
