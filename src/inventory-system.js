@@ -19,6 +19,8 @@ export function validateInventory(value) {
   for (const slot of ["weapon", "armor"]) {
     const id = value.equipment[slot];
     if (id !== null && (!Object.hasOwn(ITEM_CATALOG, id) || ITEM_CATALOG[id].slot !== slot)) return false;
+    // Equipped gear is part of the same ownership total, not an extra free copy.
+    if (id !== null && (value.items[id] ?? 0) + 1 > stackLimit(ITEM_CATALOG[id])) return false;
   }
   return Object.keys(value.equipment).length === 2 &&
     Object.hasOwn(value.equipment, "weapon") && Object.hasOwn(value.equipment, "armor");
