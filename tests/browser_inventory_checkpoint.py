@@ -70,6 +70,10 @@ try:
         page.locator("#use-herb").click()
         assert page.locator("#hp").inner_text() == "25 / 30"
         assert page.locator("#herbs").inner_text() == "1"
+        # Persist the post-consumption state before simulating a denied reset.
+        # A failed removeItem must preserve the latest saved checkpoint, not the
+        # earlier pre-consumption snapshot.
+        page.locator("#save").click()
 
         # If browser storage refuses removeItem, reset must not claim durable
         # deletion. The old checkpoint remains and may be restored after refresh.
