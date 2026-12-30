@@ -9,7 +9,8 @@ export function interactWorld(state, position) {
   if (!state || !position || !Number.isInteger(position.x) || !Number.isInteger(position.y)) {
     throw new TypeError("invalid interaction input");
   }
-  if (position.x === DEMO_NPC.x && position.y === DEMO_NPC.y) {
+  const nearNpc = Math.abs(position.x - DEMO_NPC.x) + Math.abs(position.y - DEMO_NPC.y) <= 1;
+  if (nearNpc) {
     if (state.quest === "not-started") {
       return Object.freeze({ quest: "accepted", message: "行脚客托你找回遗落的行囊。它落在村道东南侧。" });
     }
