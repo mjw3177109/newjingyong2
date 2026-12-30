@@ -1,7 +1,7 @@
 name: Inventory combat core
 on:
   push:
-    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1"]
+    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1"]
     paths:
       - "src/combat-system.js"
       - "tests/combat-system.test.mjs"
