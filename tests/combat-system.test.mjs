@@ -70,15 +70,22 @@ test("combat transitions do not mutate input state and freeze returned snapshots
   assert.equal(Object.isFrozen(result.combat.enemy), true);
 });
 
-test("combat status and enemy HP must describe the same terminal state", () => {
+test("combat terminal status must agree with both player and enemy HP", () => {
   const game = initialState();
   const active = createDemoCombatState();
   const impossibleStates = [
     { ...active, enemy: { ...active.enemy, hp: 0 }, status: "active" },
     { ...active, status: "victory" },
-    { ...active, enemy: { ...active.enemy, hp: 0 }, status: "defeat" }
+    { ...active, enemy: { ...active.enemy, hp: 0 }, status: "defeat" },
+    { ...active, status: "defeat" },
+    { ...active, status: "active" }
   ];
   for (const combat of impossibleStates) {
     assert.equal(resolveDemoCombatAction(game, combat, "attack"), null);
   }
+
+  const defeatedPlayer = { ...game, player: { ...game.player, hp: 0 } };
+  assert.equal(resolveDemoCombatAction(defeatedPlayer, active, "attack"), null);
+  const validDefeat = { ...active, status: "defeat" };
+  assert.equal(resolveDemoCombatAction(defeatedPlayer, validDefeat, "attack"), null);
 });
