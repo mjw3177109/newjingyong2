@@ -11,12 +11,17 @@ function validGameState(game) {
 }
 
 function validCombatState(combat) {
-  return Boolean(combat && combat.version === 1 &&
-    combat.enemy?.id === ENEMY.id &&
-    Number.isInteger(combat.enemy.hp) && combat.enemy.hp >= 0 && combat.enemy.hp <= ENEMY.maxHp &&
-    combat.enemy.maxHp === ENEMY.maxHp &&
-    ["active", "victory", "defeat"].includes(combat.status) &&
-    Number.isInteger(combat.turns) && combat.turns >= 0);
+  if (!combat || combat.version !== 1 || combat.enemy?.id !== ENEMY.id ||
+      !Number.isInteger(combat.enemy.hp) || combat.enemy.hp < 0 ||
+      combat.enemy.hp > ENEMY.maxHp || combat.enemy.maxHp !== ENEMY.maxHp ||
+      !["active", "victory", "defeat"].includes(combat.status) ||
+      !Number.isInteger(combat.turns) || combat.turns < 0) return false;
+
+  // Terminal status must agree with the enemy's HP; otherwise a forged or
+  // stale checkpoint could reopen a defeated encounter or hide a live enemy.
+  if (combat.status === "active") return combat.enemy.hp > 0;
+  if (combat.status === "victory") return combat.enemy.hp === 0;
+  return combat.enemy.hp > 0;
 }
 
 export function createDemoCombatState() {
