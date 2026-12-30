@@ -75,3 +75,24 @@ test("storage write failure does not claim a session checkpoint was committed", 
   const storage = { setItem() { throw new Error("quota"); } };
   assert.throws(() => persistSessionCheckpoint(storage, { x: 2, y: 2, steps: 1 }, { quest: "accepted" }), /quota/);
 });
+
+test("legacy-key cleanup failure keeps the unified checkpoint authoritative", () => {
+  const storage = memoryStorage({
+    "jianghu-demo-world-v1": JSON.stringify({ version: 1, x: 3, y: 2, steps: 5 }),
+    "jianghu-demo-quest-v1": JSON.stringify({ version: 1, quest: "accepted" })
+  });
+  storage.removeItem = () => { throw new Error("cleanup denied"); };
+
+  const migrated = restoreSessionCheckpoint(storage);
+  assert.deepEqual(migrated.world, { x: 3, y: 2, steps: 5 });
+  assert.equal(migrated.interaction.quest, "accepted");
+  assert.equal(storage.writes, 1);
+  assert.ok(storage.values.has(SESSION_CHECKPOINT_KEY));
+  assert.ok(storage.values.has("jianghu-demo-world-v1"));
+  assert.ok(storage.values.has("jianghu-demo-quest-v1"));
+
+  const restoredAgain = restoreSessionCheckpoint(storage);
+  assert.deepEqual(restoredAgain.world, { x: 3, y: 2, steps: 5 });
+  assert.equal(restoredAgain.interaction.quest, "accepted");
+  assert.equal(storage.writes, 1, "a valid unified checkpoint must prevent legacy re-migration");
+});
