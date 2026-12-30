@@ -10,18 +10,19 @@ function validGameState(game) {
     validateInventory(game.inventory));
 }
 
-function validCombatState(combat) {
+function validCombatState(game, combat) {
   if (!combat || combat.version !== 1 || combat.enemy?.id !== ENEMY.id ||
       !Number.isInteger(combat.enemy.hp) || combat.enemy.hp < 0 ||
       combat.enemy.hp > ENEMY.maxHp || combat.enemy.maxHp !== ENEMY.maxHp ||
       !["active", "victory", "defeat"].includes(combat.status) ||
       !Number.isInteger(combat.turns) || combat.turns < 0) return false;
 
-  // Terminal status must agree with the enemy's HP; otherwise a forged or
-  // stale checkpoint could reopen a defeated encounter or hide a live enemy.
-  if (combat.status === "active") return combat.enemy.hp > 0;
-  if (combat.status === "victory") return combat.enemy.hp === 0;
-  return combat.enemy.hp > 0;
+  // Both sides' HP must agree with the terminal status. A defeated player
+  // cannot resume an active turn, and a defeat snapshot must not leave the
+  // player alive. Victory is only possible while the player remains alive.
+  if (combat.status === "active") return combat.enemy.hp > 0 && game.player.hp > 0;
+  if (combat.status === "victory") return combat.enemy.hp === 0 && game.player.hp > 0;
+  return combat.enemy.hp > 0 && game.player.hp === 0;
 }
 
 export function createDemoCombatState() {
@@ -39,7 +40,7 @@ export function createDemoCombatState() {
  * This core is not yet wired to the Canvas UI or World Checkpoint.
  */
 export function resolveDemoCombatAction(game, combat, action) {
-  if (!validGameState(game) || !validCombatState(combat) ||
+  if (!validGameState(game) || !validCombatState(game, combat) ||
       combat.status !== "active" || game.player.hp <= 0 ||
       !["attack", "herb"].includes(action)) return null;
 
