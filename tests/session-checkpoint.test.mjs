@@ -14,6 +14,7 @@ function memoryStorage(seed = {}, failWrites = false) {
       if (failWrites) throw new Error("quota");
       values.set(key, value);
     },
+    removeItem(key) { values.delete(key); },
     get writes() { return writes; },
     values
   };
@@ -54,6 +55,8 @@ test("legacy demo checkpoints are migrated to one unified checkpoint", () => {
   const unified = JSON.parse(storage.values.get(SESSION_CHECKPOINT_KEY));
   assert.deepEqual(unified.world, { x: 3, y: 2, steps: 5 });
   assert.equal(unified.quest, "accepted");
+  assert.equal(storage.values.has("jianghu-demo-world-v1"), false);
+  assert.equal(storage.values.has("jianghu-demo-quest-v1"), false);
 });
 
 test("legacy state remains readable when one-time migration write fails", () => {
