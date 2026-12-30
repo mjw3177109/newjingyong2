@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = process.cwd();
 const mime = { ".html": "text/html", ".js": "text/javascript" };
 
-test("Chromium can explore, accept, collect, and turn in the original demo quest", async () => {
+test("Chromium can explore, accept, collect, reload, and turn in the original demo quest", async () => {
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
@@ -30,30 +30,30 @@ test("Chromium can explore, accept, collect, and turn in the original demo quest
     await page.goto(`http://127.0.0.1:${address.port}/`);
     const canvas = page.locator("#world");
     assert.equal(await canvas.count(), 1);
-    const pixels = await canvas.evaluate(node => {
-      const ctx = node.getContext("2d");
-      return ctx.getImageData(10, 10, 1, 1).data[3];
-    });
+    const pixels = await canvas.evaluate(node => node.getContext("2d").getImageData(10, 10, 1, 1).data[3]);
     assert.equal(pixels, 255, "Canvas should render an opaque scene");
 
-    // Start at (1,2), move to (6,1), adjacent to the demo NPC at (7,1).
     for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
     await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：寻找行囊"));
-    
-    // Move to the demo item at (4,4) and collect it.
+
     for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowLeft");
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：待交还"));
 
-    // Return adjacent to the NPC and complete the quest.
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：待交还"));
+
+    // Player position is not part of this quest-only checkpoint, so navigate from the fresh start.
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
     assert.match(await page.locator("#status").innerText(), /行囊已交还/);
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
