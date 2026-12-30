@@ -4,6 +4,7 @@ import { restoreQuestCheckpoint } from "./quest-checkpoint.js";
 import { restoreWorldCheckpoint } from "./world-checkpoint.js";
 
 export const SESSION_CHECKPOINT_KEY = "jianghu-demo-session-v1";
+const LEGACY_CHECKPOINT_KEYS = ["jianghu-demo-world-v1", "jianghu-demo-quest-v1"];
 const VALID_QUESTS = new Set(["not-started", "accepted", "item-found", "completed"]);
 
 function initialSession() {
@@ -28,6 +29,11 @@ export function restoreSessionCheckpoint(storage) {
       };
       try {
         persistSessionCheckpoint(storage, legacy.world, legacy.interaction);
+        // The unified checkpoint is now authoritative. Remove stale legacy keys
+        // so they cannot be resurrected if the unified key is later cleared.
+        for (const key of LEGACY_CHECKPOINT_KEYS) {
+          try { storage.removeItem?.(key); } catch { /* Cleanup is best-effort after commit. */ }
+        }
       } catch {
         // Keep the readable legacy state if storage rejects the migration write.
       }
