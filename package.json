@@ -1,0 +1,10 @@
+{
+  "name": "newjingyong2-html5",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/world.js && node --check src/main.js && node --test"
+  }
+}
