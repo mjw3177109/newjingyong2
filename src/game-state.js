@@ -72,3 +72,13 @@ export function safeLoad(raw) {
 export function encodeSave(state) {
   return JSON.stringify({ version: 2, state });
 }
+
+export function persistSave(storage, state, key = "jianghu-demo-v1") {
+  try {
+    if (!storage || typeof storage.setItem !== "function") return false;
+    storage.setItem(key, encodeSave(state));
+    return true;
+  } catch {
+    return false;
+  }
+}
