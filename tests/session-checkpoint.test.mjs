@@ -4,12 +4,16 @@ import { SESSION_CHECKPOINT_KEY, restoreSessionCheckpoint, persistSessionCheckpo
 import { createWorldState } from "../src/world.js";
 import { createInteractionState } from "../src/interaction.js";
 
-function memoryStorage(seed = {}) {
+function memoryStorage(seed = {}, failWrites = false) {
   const values = new Map(Object.entries(seed));
   let writes = 0;
   return {
     getItem: key => values.has(key) ? values.get(key) : null,
-    setItem(key, value) { writes++; values.set(key, value); },
+    setItem(key, value) {
+      writes++;
+      if (failWrites) throw new Error("quota");
+      values.set(key, value);
+    },
     get writes() { return writes; },
     values
   };
@@ -38,7 +42,7 @@ test("invalid unified session fails closed instead of mixing partial legacy stat
   });
 });
 
-test("legacy demo checkpoints remain readable before unified checkpoint exists", () => {
+test("legacy demo checkpoints are migrated to one unified checkpoint", () => {
   const storage = memoryStorage({
     "jianghu-demo-world-v1": JSON.stringify({ version: 1, x: 3, y: 2, steps: 5 }),
     "jianghu-demo-quest-v1": JSON.stringify({ version: 1, quest: "accepted" })
@@ -46,6 +50,22 @@ test("legacy demo checkpoints remain readable before unified checkpoint exists",
   const restored = restoreSessionCheckpoint(storage);
   assert.deepEqual(restored.world, { x: 3, y: 2, steps: 5 });
   assert.equal(restored.interaction.quest, "accepted");
+  assert.equal(storage.writes, 1);
+  const unified = JSON.parse(storage.values.get(SESSION_CHECKPOINT_KEY));
+  assert.deepEqual(unified.world, { x: 3, y: 2, steps: 5 });
+  assert.equal(unified.quest, "accepted");
+});
+
+test("legacy state remains readable when one-time migration write fails", () => {
+  const storage = memoryStorage({
+    "jianghu-demo-world-v1": JSON.stringify({ version: 1, x: 3, y: 2, steps: 5 }),
+    "jianghu-demo-quest-v1": JSON.stringify({ version: 1, quest: "accepted" })
+  }, true);
+  const restored = restoreSessionCheckpoint(storage);
+  assert.deepEqual(restored.world, { x: 3, y: 2, steps: 5 });
+  assert.equal(restored.interaction.quest, "accepted");
+  assert.equal(storage.writes, 1);
+  assert.equal(storage.values.has(SESSION_CHECKPOINT_KEY), false);
 });
 
 test("storage write failure does not claim a session checkpoint was committed", () => {
