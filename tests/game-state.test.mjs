@@ -90,4 +90,13 @@ test("active and victory demo combat snapshots survive v2 save/load; contradicto
 
   const invalid = { ...victory, combat: { ...victory.combat, status: "active" } };
   assert.equal(safeLoad(encodeSave(invalid)), null);
+
+  const fragile = { ...base, player: { ...base.player, hp: 1 } };
+  const defeatTurn = resolveDemoCombatAction(fragile, createDemoCombatState(), "attack");
+  assert.equal(defeatTurn.outcome, "defeat");
+  const defeat = { ...defeatTurn.game, combat: defeatTurn.combat };
+  assert.deepEqual(safeLoad(encodeSave(defeat)), defeat);
+
+  const invalidDefeat = { ...defeat, combat: { ...defeat.combat, status: "active" } };
+  assert.equal(safeLoad(encodeSave(invalidDefeat)), null);
 });
