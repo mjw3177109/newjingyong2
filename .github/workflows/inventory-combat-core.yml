@@ -1,16 +1,18 @@
 name: Inventory combat core
 on:
   push:
-    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1"]
+    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1", "feat/canvas-demo-combat-save-bridge-v1"]
     paths:
-      - "src/combat-system.js"
-      - "tests/combat-system.test.mjs"
+      - "src/**"
+      - "tests/**"
+      - "index.html"
       - ".github/workflows/inventory-combat-core.yml"
   pull_request:
     branches: ["feature/inventory-canvas-checkpoint-v1-20261228"]
     paths:
       - "src/**"
       - "tests/**"
+      - "index.html"
       - ".github/workflows/inventory-combat-core.yml"
 jobs:
   node-tests:
@@ -20,7 +22,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - name: Check combat core syntax
-        run: node --check src/combat-system.js
+      - name: Check browser entry and combat core syntax
+        run: node --check src/main.js && node --check src/game-state.js && node --check src/combat-system.js
       - name: Run complete HTML5 test suite
         run: npm run check
