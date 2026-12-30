@@ -1,6 +1,7 @@
 import { createWorldState, moveWorld, WORLD } from "./world.js";
 import { createInteractionState, interactWorld, DEMO_NPC, DEMO_ITEM } from "./interaction.js";
 import { restoreQuestCheckpoint, persistQuestCheckpoint } from "./quest-checkpoint.js";
+import { restoreWorldCheckpoint, persistWorldCheckpoint } from "./world-checkpoint.js";
 
 const canvas = document.querySelector("#world");
 const context = canvas?.getContext("2d");
@@ -9,7 +10,7 @@ const reset = document.querySelector("#reset");
 const interact = document.querySelector("#interact");
 let storage = null;
 try { storage = window.localStorage; } catch { /* Storage access can be denied by browser policy. */ }
-let state = createWorldState();
+let state = restoreWorldCheckpoint(storage);
 let interaction = restoreQuestCheckpoint(storage);
 
 function render() {
@@ -46,7 +47,15 @@ function render() {
 }
 
 function move(direction) {
-  state = moveWorld(state, direction);
+  const next = moveWorld(state, direction);
+  if (next.x === state.x && next.y === state.y) return;
+  try {
+    persistWorldCheckpoint(storage, next);
+  } catch {
+    if (status) status.textContent = "存档失败：位置未改变，请检查浏览器存储权限后重试。";
+    return;
+  }
+  state = next;
   render();
 }
 
@@ -77,13 +86,15 @@ document.querySelectorAll("[data-move]").forEach(button => {
 interact?.addEventListener("click", performInteraction);
 reset?.addEventListener("click", () => {
   const initial = createInteractionState();
+  const initialWorld = createWorldState();
   try {
+    persistWorldCheckpoint(storage, initialWorld);
     persistQuestCheckpoint(storage, initial);
   } catch {
-    if (status) status.textContent = "重置失败：无法写入任务存档。";
+    if (status) status.textContent = "重置失败：无法写入存档。";
     return;
   }
-  state = createWorldState();
+  state = initialWorld;
   interaction = initial;
   render();
 });
