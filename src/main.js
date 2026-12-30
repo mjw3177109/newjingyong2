@@ -1,10 +1,13 @@
 import { createWorldState, moveWorld, WORLD } from "./world.js";
+import { createInteractionState, interactWorld, DEMO_NPC, DEMO_ITEM } from "./interaction.js";
 
 const canvas = document.querySelector("#world");
 const context = canvas?.getContext("2d");
 const status = document.querySelector("#status");
 const reset = document.querySelector("#reset");
+const interact = document.querySelector("#interact");
 let state = createWorldState();
+let interaction = createInteractionState();
 
 function render() {
   if (!context) return;
@@ -21,7 +24,13 @@ function render() {
     context.beginPath(); context.moveTo(0, y * cellH); context.lineTo(canvas.width, y * cellH); context.stroke();
   }
   context.fillStyle = "#9b7650";
-  context.fillRect(cellW * 7.1, cellH * 1.1, cellW * 1.4, cellH * 1.2);
+  context.fillRect(cellW * (DEMO_NPC.x + .1), cellH * (DEMO_NPC.y + .1), cellW * .8, cellH * .8);
+  if (interaction.quest !== "item-found" && interaction.quest !== "completed") {
+    context.fillStyle = "#d8b45f";
+    context.beginPath();
+    context.arc((DEMO_ITEM.x + .5) * cellW, (DEMO_ITEM.y + .5) * cellH, Math.min(cellW, cellH) * .2, 0, Math.PI * 2);
+    context.fill();
+  }
   context.fillStyle = "#e9c77e";
   context.beginPath();
   context.arc((state.x + .5) * cellW, (state.y + .5) * cellH, Math.min(cellW, cellH) * .29, 0, Math.PI * 2);
@@ -29,11 +38,17 @@ function render() {
   context.fillStyle = "#17251e";
   context.font = "14px system-ui";
   context.fillText("原创村落演示", 14, 23);
-  if (status) status.textContent = `位置：(${state.x + 1}, ${state.y + 1}) · 行走步数：${state.steps}`;
+  const questLabel = { "not-started": "未接取", accepted: "寻找行囊", "item-found": "待交还", completed: "已完成" }[interaction.quest];
+  if (status) status.textContent = `位置：(${state.x + 1}, ${state.y + 1}) · 行走步数：${state.steps} · 任务：${questLabel}。 ${interaction.message}`;
 }
 
 function move(direction) {
   state = moveWorld(state, direction);
+  render();
+}
+
+function performInteraction() {
+  interaction = interactWorld(interaction, state);
   render();
 }
 
@@ -47,5 +62,10 @@ window.addEventListener("keydown", event => {
 document.querySelectorAll("[data-move]").forEach(button => {
   button.addEventListener("click", () => move(button.dataset.move));
 });
-reset?.addEventListener("click", () => { state = createWorldState(); render(); });
+interact?.addEventListener("click", performInteraction);
+reset?.addEventListener("click", () => {
+  state = createWorldState();
+  interaction = createInteractionState();
+  render();
+});
 render();
