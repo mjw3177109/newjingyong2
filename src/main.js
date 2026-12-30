@@ -1,7 +1,6 @@
 import { createWorldState, moveWorld, WORLD } from "./world.js";
 import { createInteractionState, interactWorld, DEMO_NPC, DEMO_ITEM } from "./interaction.js";
-import { restoreQuestCheckpoint, persistQuestCheckpoint } from "./quest-checkpoint.js";
-import { restoreWorldCheckpoint, persistWorldCheckpoint } from "./world-checkpoint.js";
+import { restoreSessionCheckpoint, persistSessionCheckpoint } from "./session-checkpoint.js";
 
 const canvas = document.querySelector("#world");
 const context = canvas?.getContext("2d");
@@ -10,8 +9,9 @@ const reset = document.querySelector("#reset");
 const interact = document.querySelector("#interact");
 let storage = null;
 try { storage = window.localStorage; } catch { /* Storage access can be denied by browser policy. */ }
-let state = restoreWorldCheckpoint(storage);
-let interaction = restoreQuestCheckpoint(storage);
+const restored = restoreSessionCheckpoint(storage);
+let state = restored.world;
+let interaction = restored.interaction;
 
 function render() {
   if (!context) return;
@@ -50,7 +50,7 @@ function move(direction) {
   const next = moveWorld(state, direction);
   if (next.x === state.x && next.y === state.y) return;
   try {
-    persistWorldCheckpoint(storage, next);
+    persistSessionCheckpoint(storage, next, interaction);
   } catch {
     if (status) status.textContent = "存档失败：位置未改变，请检查浏览器存储权限后重试。";
     return;
@@ -63,7 +63,7 @@ function performInteraction() {
   const next = interactWorld(interaction, state);
   if (next.quest !== interaction.quest) {
     try {
-      persistQuestCheckpoint(storage, next);
+      persistSessionCheckpoint(storage, state, next);
     } catch {
       if (status) status.textContent = "存档失败：任务状态未改变，请检查浏览器存储权限后重试。";
       return;
@@ -88,8 +88,7 @@ reset?.addEventListener("click", () => {
   const initial = createInteractionState();
   const initialWorld = createWorldState();
   try {
-    persistWorldCheckpoint(storage, initialWorld);
-    persistQuestCheckpoint(storage, initial);
+    persistSessionCheckpoint(storage, initialWorld, initial);
   } catch {
     if (status) status.textContent = "重置失败：无法写入存档。";
     return;
