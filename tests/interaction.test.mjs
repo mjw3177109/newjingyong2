@@ -2,10 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { createInteractionState, interactWorld, DEMO_NPC, DEMO_ITEM } from "../src/interaction.js";
 
-test("quest begins inactive and accepts only at the original demo NPC coordinate", () => {
+test("quest begins inactive and accepts only within one tile of the demo NPC", () => {
   const initial = createInteractionState();
   assert.equal(interactWorld(initial, { x: 1, y: 2 }).quest, "not-started");
-  assert.equal(interactWorld(initial, DEMO_NPC).quest, "accepted");
+  assert.equal(interactWorld(initial, { x: DEMO_NPC.x - 1, y: DEMO_NPC.y }).quest, "accepted");
 });
 
 test("quest item cannot be collected before accepting the task", () => {
