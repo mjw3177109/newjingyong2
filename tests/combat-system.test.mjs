@@ -77,8 +77,7 @@ test("combat terminal status must agree with both player and enemy HP", () => {
     { ...active, enemy: { ...active.enemy, hp: 0 }, status: "active" },
     { ...active, status: "victory" },
     { ...active, enemy: { ...active.enemy, hp: 0 }, status: "defeat" },
-    { ...active, status: "defeat" },
-    { ...active, status: "active" }
+    { ...active, status: "defeat" }
   ];
   for (const combat of impossibleStates) {
     assert.equal(resolveDemoCombatAction(game, combat, "attack"), null);
