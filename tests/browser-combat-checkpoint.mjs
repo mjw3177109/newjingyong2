@@ -42,6 +42,7 @@ test("combat turn persists across reload and failed storage writes leave UI/chec
     assert.equal(restored.combat.enemy.hp, firstSnapshot.combat.enemy.hp);
     assert.equal(restored.player.hp, firstSnapshot.player.hp);
 
+    await page.evaluate(() => { Storage.prototype.__combatOriginalSetItem = Storage.prototype.setItem; });
     for (const errorName of ["QuotaExceededError", "SecurityError"]) {
       await page.evaluate((name) => {
         Storage.prototype.setItem = function (key, value) {
