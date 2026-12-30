@@ -21,11 +21,17 @@ export function restoreSessionCheckpoint(storage) {
   try {
     const raw = storage.getItem(SESSION_CHECKPOINT_KEY);
     if (raw === null) {
-      // Read the two earlier demo keys only as a one-way compatibility fallback.
-      return {
+      // Read legacy demo keys, then migrate them with one atomic unified write.
+      const legacy = {
         world: restoreWorldCheckpoint(storage),
         interaction: restoreQuestCheckpoint(storage)
       };
+      try {
+        persistSessionCheckpoint(storage, legacy.world, legacy.interaction);
+      } catch {
+        // Keep the readable legacy state if storage rejects the migration write.
+      }
+      return legacy;
     }
     const value = JSON.parse(raw);
     if (value?.version !== 1 || !validWorld(value.world) || !VALID_QUESTS.has(value.quest)) {
