@@ -43,7 +43,8 @@ test("combat turn persists across reload and failed storage writes leave UI/chec
     assert.equal(restored.player.hp, firstSnapshot.player.hp);
 
     await page.evaluate(() => { Storage.prototype.__combatOriginalSetItem = Storage.prototype.setItem; });
-    // Both quota exhaustion and browser storage denial must preserve the last committed checkpoint.\n    for (const errorName of ["QuotaExceededError", "SecurityError"]) {
+    // Both quota exhaustion and browser storage denial must preserve the last committed checkpoint.
+    for (const errorName of ["QuotaExceededError", "SecurityError"]) {
       await page.evaluate((name) => {
         Storage.prototype.setItem = function (key, value) {
           if (key === "jianghu-demo-v1") throw new DOMException("blocked", name);
