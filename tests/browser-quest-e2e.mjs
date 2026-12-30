@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = process.cwd();
 const mime = { ".html": "text/html", ".js": "text/javascript" };
 
-test("Chromium can explore, accept, collect, reload, and turn in the original demo quest", async () => {
+test("Chromium restores player position and quest state across reloads", async () => {
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
@@ -42,18 +42,25 @@ test("Chromium can explore, accept, collect, reload, and turn in the original de
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：待交还"));
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("位置：(5, 5)"));
 
     await page.reload();
-    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：待交还"));
+    await page.waitForFunction(() =>
+      document.querySelector("#status").textContent.includes("任务：待交还") &&
+      document.querySelector("#status").textContent.includes("位置：(5, 5)")
+    );
 
-    // Player position is not part of this quest-only checkpoint, so navigate from the fresh start.
-    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowUp");
+    // Restored at (4,4); move three tiles right and three up to stand next to the NPC.
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
     assert.match(await page.locator("#status").innerText(), /行囊已交还/);
     await page.reload();
-    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
+    await page.waitForFunction(() =>
+      document.querySelector("#status").textContent.includes("任务：已完成") &&
+      document.querySelector("#status").textContent.includes("位置：(8, 2)")
+    );
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
