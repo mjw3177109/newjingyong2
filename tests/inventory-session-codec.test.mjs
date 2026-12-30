@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { initialState, move, equipItem } from "../src/game-state.js";
+import { initialState, move } from "../src/game-state.js";
+import { equipItem } from "../src/inventory-system.js";
 import {
   INVENTORY_SESSION_KEY,
   encodeInventorySession,
