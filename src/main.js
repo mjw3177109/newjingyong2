@@ -1,4 +1,4 @@
-import { WORLD, initialState, move, interact, collectHerb, encodeSave, safeLoad } from "./game-state.js";
+import { WORLD, initialState, move, interact, collectHerb, encodeSave, safeLoad, persistSave } from "./game-state.js";
 import { ITEM_CATALOG, equipItem, useHerb, equipmentBonuses } from "./inventory-system.js";
 import { createDemoCombatState, resolveDemoCombatAction } from "./combat-system.js";
 
@@ -69,22 +69,32 @@ function drinkHerb() {
   else state = { ...state, inventory: result.inventory, herbs: result.inventory.items.herb ?? 0, player: { ...state.player, hp: result.hp }, message: "使用止血草，气血恢复。" };
   paint();
 }
+function commitCombatCheckpoint(nextState, successMessage) {
+  let persisted = false;
+  try { persisted = persistSave(localStorage, nextState); }
+  catch { persisted = false; }
+  if (!persisted) {
+    state = { ...state, message: "战斗存档写入失败；本次操作未生效。" };
+    paint();
+    return false;
+  }
+  state = { ...nextState, message: successMessage };
+  paint();
+  return true;
+}
 function startCombat() {
   if (state.player.hp <= 0 || state.combat?.status === "active") return;
-  state = { ...state, combat: createDemoCombatState(), message: "遭遇原创演示山匪！选择攻击或使用止血草。" };
-  paint();
+  const nextState = { ...state, combat: createDemoCombatState() };
+  commitCombatCheckpoint(nextState, "遭遇原创演示山匪！选择攻击或使用止血草。");
 }
 function combatAction(action) {
   const result = resolveDemoCombatAction(state, state.combat, action);
   if (!result) { state.message = "战斗指令无效，状态未改变。"; paint(); return; }
-  state = {
-    ...result.game,
-    combat: result.combat,
-    message: action === "attack"
-      ? `造成 ${result.damageDealt} 点伤害；受到反击 ${result.damageTaken} 点。结果：${result.outcome}。`
-      : `使用止血草；受到反击 ${result.damageTaken} 点。结果：${result.outcome}。`
-  };
-  paint();
+  const nextState = { ...result.game, combat: result.combat };
+  const message = action === "attack"
+    ? `造成 ${result.damageDealt} 点伤害；受到反击 ${result.damageTaken} 点。结果：${result.outcome}。`
+    : `使用止血草；受到反击 ${result.damageTaken} 点。结果：${result.outcome}。`;
+  commitCombatCheckpoint(nextState, message);
 }
 
 document.addEventListener("keydown", event => {
