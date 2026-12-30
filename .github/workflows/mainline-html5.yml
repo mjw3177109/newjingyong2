@@ -1,0 +1,29 @@
+name: Mainline HTML5 slice
+on:
+  push:
+    branches:
+      - feat/mainline-canvas-playable-slice-v1
+  pull_request:
+    branches:
+      - main
+      - feat/mainline-canvas-playable-slice-v1
+jobs:
+  node-check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm run check
+
+  chromium-quest-e2e:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/browser-quest-e2e.mjs
