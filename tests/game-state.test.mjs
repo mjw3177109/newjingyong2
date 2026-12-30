@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { WORLD, initialState, move, interact, collectHerb, encodeSave, safeLoad } from "../src/game-state.js";
+import { WORLD, initialState, move, interact, collectHerb, encodeSave, safeLoad, persistSave } from "../src/game-state.js";
 import { equipItem, useHerb, equipmentBonuses, validateInventory } from "../src/inventory-system.js";
 import { createDemoCombatState, resolveDemoCombatAction } from "../src/combat-system.js";
 
@@ -99,4 +99,21 @@ test("active and victory demo combat snapshots survive v2 save/load; contradicto
 
   const invalidDefeat = { ...defeat, combat: { ...defeat.combat, status: "active" } };
   assert.equal(safeLoad(encodeSave(invalidDefeat)), null);
+});
+
+test("combat save persistence succeeds only when storage accepts the complete snapshot", () => {
+  const state = { ...initialState(), combat: createDemoCombatState() };
+  const storage = {
+    key: null,
+    value: null,
+    setItem(key, value) { this.key = key; this.value = value; }
+  };
+  assert.equal(persistSave(storage, state), true);
+  assert.equal(storage.key, "jianghu-demo-v1");
+  assert.deepEqual(safeLoad(storage.value), state);
+
+  const failingStorage = { setItem() { throw new Error("quota exceeded"); } };
+  assert.equal(persistSave(failingStorage, state), false);
+  assert.equal(persistSave(null, state), false);
+  assert.equal(persistSave({ get setItem() { throw new Error("blocked"); } }, state), false);
 });

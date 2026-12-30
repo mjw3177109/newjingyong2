@@ -1,14 +1,14 @@
 name: Inventory combat core
 on:
   push:
-    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1", "feat/canvas-demo-combat-save-bridge-v1"]
+    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1", "feat/canvas-demo-combat-save-bridge-v1", "fix/combat-action-checkpoint-atomic-save-v1"]
     paths:
       - "src/**"
       - "tests/**"
       - "index.html"
       - ".github/workflows/inventory-combat-core.yml"
   pull_request:
-    branches: ["feature/inventory-canvas-checkpoint-v1-20261228"]
+    branches: ["feature/inventory-canvas-checkpoint-v1-20261228", "feat/canvas-demo-combat-save-bridge-v1"]
     paths:
       - "src/**"
       - "tests/**"
