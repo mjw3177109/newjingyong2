@@ -4,7 +4,7 @@ import { spawn } from "node:child_process";
 import { setTimeout as delay } from "node:timers/promises";
 import { chromium } from "playwright";
 
-test("combat turn persists across reload and failed storage write leaves UI/checkpoint unchanged", async () => {
+test("combat turn persists across reload and failed storage writes leave UI/checkpoint unchanged", async () => {
   const server = spawn("python3", ["-m", "http.server", "5173", "--bind", "127.0.0.1"], {
     stdio: "ignore"
   });
@@ -42,26 +42,27 @@ test("combat turn persists across reload and failed storage write leaves UI/chec
     assert.equal(restored.combat.enemy.hp, firstSnapshot.combat.enemy.hp);
     assert.equal(restored.player.hp, firstSnapshot.player.hp);
 
-    await page.evaluate(() => {
-      const original = Storage.prototype.setItem;
-      Storage.prototype.setItem = function (key, value) {
-        if (key === "jianghu-demo-v1") throw new DOMException("blocked", "QuotaExceededError");
-        return original.call(this, key, value);
-      };
-    });
-    await page.getByRole("button", { name: "攻击" }).click();
-    await page.getByText("战斗存档写入失败；本次操作未生效。").waitFor();
+    for (const errorName of ["QuotaExceededError", "SecurityError"]) {
+      await page.evaluate((name) => {
+        Storage.prototype.setItem = function (key, value) {
+          if (key === "jianghu-demo-v1") throw new DOMException("blocked", name);
+          return Storage.prototype.__combatOriginalSetItem.call(this, key, value);
+        };
+      }, errorName);
+      await page.getByRole("button", { name: "攻击" }).click();
+      await page.getByText("战斗存档写入失败；本次操作未生效。").waitFor();
 
-    const afterFailure = await page.evaluate(() => ({
-      raw: localStorage.getItem("jianghu-demo-v1"),
-      hp: document.querySelector("#hp").textContent,
-      enemy: document.querySelector("#combat-enemy-hp").textContent,
-      status: document.querySelector("#combat-status").textContent
-    }));
-    assert.equal(afterFailure.raw, JSON.stringify({ version: 2, state: firstSnapshot }));
-    assert.equal(afterFailure.hp, `${firstSnapshot.player.hp} / 30`);
-    assert.equal(afterFailure.enemy, `${firstSnapshot.combat.enemy.hp} / ${firstSnapshot.combat.enemy.maxHp}`);
-    assert.equal(afterFailure.status, "交手中 · 第 2 回合");
+      const afterFailure = await page.evaluate(() => ({
+        raw: localStorage.getItem("jianghu-demo-v1"),
+        hp: document.querySelector("#hp").textContent,
+        enemy: document.querySelector("#combat-enemy-hp").textContent,
+        status: document.querySelector("#combat-status").textContent
+      }));
+      assert.equal(afterFailure.raw, JSON.stringify({ version: 2, state: firstSnapshot }));
+      assert.equal(afterFailure.hp, `${firstSnapshot.player.hp} / 30`);
+      assert.equal(afterFailure.enemy, `${firstSnapshot.combat.enemy.hp} / ${firstSnapshot.combat.enemy.maxHp}`);
+      assert.equal(afterFailure.status, "交手中 · 第 2 回合");
+    }
   } finally {
     if (browser) await browser.close();
     server.kill("SIGTERM");
