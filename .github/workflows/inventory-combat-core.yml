@@ -1,7 +1,7 @@
 name: Inventory combat core
 on:
   push:
-    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1", "feat/canvas-demo-combat-save-bridge-v1", "fix/combat-action-checkpoint-atomic-save-v1", "test/browser-combat-checkpoint-e2e-v1"]
+    branches: ["feat/inventory-combat-core-v1-20261229", "fix/demo-combat-terminal-state-invariants-v1", "fix/combat-player-terminal-state-invariants-v1", "feat/canvas-demo-combat-save-bridge-v1", "fix/combat-action-checkpoint-atomic-save-v1", "test/browser-combat-checkpoint-e2e-v1", "test/browser-combat-storage-securityerror-e2e-v1"]
     paths:
       - "src/**"
       - "tests/**"
