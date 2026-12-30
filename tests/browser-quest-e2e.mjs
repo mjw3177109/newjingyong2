@@ -50,15 +50,16 @@ test("Chromium restores player position and quest state across reloads", async (
       document.querySelector("#status").textContent.includes("位置：(5, 5)")
     );
 
-    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
-    await page.keyboard.press("ArrowUp");
+    // Restored at (4,4); move three tiles right and three up to stand next to the NPC.
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
+    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
     assert.match(await page.locator("#status").innerText(), /行囊已交还/);
     await page.reload();
     await page.waitForFunction(() =>
       document.querySelector("#status").textContent.includes("任务：已完成") &&
-      document.querySelector("#status").textContent.includes("位置：(7, 2)")
+      document.querySelector("#status").textContent.includes("位置：(8, 2)")
     );
   } finally {
     await browser.close();
