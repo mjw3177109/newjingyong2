@@ -46,8 +46,9 @@ test("Chromium can explore, accept, collect, reload, and turn in the original de
     await page.reload();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：待交还"));
 
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowRight");
-    for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
+    // Player position is not part of this quest-only checkpoint, so navigate from the fresh start.
+    for (let i = 0; i < 5; i++) await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
     assert.match(await page.locator("#status").innerText(), /行囊已交还/);
