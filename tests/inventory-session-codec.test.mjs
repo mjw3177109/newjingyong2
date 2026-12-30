@@ -24,7 +24,13 @@ function storage(seed = {}) {
 test("inventory session codec round-trips player, quest, inventory and equipment", () => {
   let state = move(initialState(), 1, 0);
   const equipped = equipItem(state.inventory, "iron_sword");
-  state = { ...state, inventory: equipped.inventory, quest: "active", player: { ...state.player, hp: 19 } };
+  state = {
+    ...state,
+    inventory: equipped.inventory,
+    metKeeper: true,
+    quest: "active",
+    player: { ...state.player, hp: 19 }
+  };
   const decoded = decodeInventorySession(encodeInventorySession(state));
   assert.deepEqual(decoded, state);
 });
@@ -44,7 +50,7 @@ test("persist writes the complete inventory session with one storage operation",
 });
 
 test("legacy V2 save migrates once and retires its old key after commit", () => {
-  const state = { ...initialState(), quest: "active" };
+  const state = { ...initialState(), metKeeper: true, quest: "active" };
   const store = storage({ "jianghu-demo-v1": JSON.stringify({ version: 2, state }) });
   const restored = restoreInventorySession(store, initialState());
   assert.deepEqual(restored, state);
