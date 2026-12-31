@@ -56,7 +56,12 @@ function paint() {
     combat.status === "active" ? `交手中 · 第 ${combat.turns} 回合` :
     combat.status === "victory" ? "胜利 · 战斗已结束" : "落败 · 战斗已结束";
   $("combat-enemy").textContent = combat ? `山道匪徒：${combat.enemy.hp} / ${combat.enemy.maxHp} 气血` : "山道匪徒：未遭遇";
-  $("combat-start").disabled = combat?.status === "active";
+  const inCombat = combat?.status === "active";
+  $("talk").disabled = inCombat;
+  $("equip-bamboo").disabled = inCombat;
+  $("equip-iron").disabled = inCombat;
+  $("equip-armor").disabled = inCombat;
+  $("combat-start").disabled = inCombat;
   $("combat-attack").disabled = combat?.status !== "active";
   $("combat-herb").disabled = combat?.status !== "active" || (state.inventory.items.herb ?? 0) < 1 || state.player.hp >= 30;
 }
@@ -72,16 +77,19 @@ function commit(next, failureMessage = "存档失败：本次操作未生效，�
   }
 }
 function step(dx, dy) {
+  if (state.combat?.status === "active") { state = { ...state, message: "战斗中无法移动，必须先结束当前遭遇。" }; paint(); return; }
   const next = collectHerb(move(state, dx, dy));
   if (next !== state) commit(next);
   paint();
 }
 function talk() {
+  if (state.combat?.status === "active") { state = { ...state, message: "战斗中无法交谈。" }; paint(); return; }
   const next = interact(state);
   if (next !== state) commit(next);
   paint();
 }
 function equip(id) {
+  if (state.combat?.status === "active") { state = { ...state, message: "战斗中无法更换装备。" }; paint(); return; }
   const result = equipItem(state.inventory, id);
   if (!result.ok) state = { ...state, message: "无法装备：请检查行囊数量或装备槽。" };
   else commit({ ...state, inventory: result.inventory, message: `已装备${ITEM_CATALOG[id].name}。` });
