@@ -64,6 +64,10 @@ try:
   page.locator("#combat-attack").click()
   assert "战斗已结束" in page.locator("#combat-status").inner_text()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：0 / 24 气血"
+  assert "获得 8 两银子" in page.locator("#message").inner_text()
+  victory_saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
+  assert victory_saved["state"]["state"]["combat"]["rewardClaimed"] is True
+  assert victory_saved["state"]["state"]["silver"]==combat_saved["state"]["state"]["silver"]+8
   page.reload(wait_until="networkidle")
   assert "战斗已结束" in page.locator("#combat-status").inner_text()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：0 / 24 气血"
