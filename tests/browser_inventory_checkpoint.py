@@ -39,6 +39,11 @@ try:
   page.reload(wait_until="networkidle");assert page.locator("#hp").inner_text()=="25 / 30" and page.locator("#herbs").inner_text()=="1"
   page.locator("#combat-start").click()
   assert "交手中" in page.locator("#combat-status").inner_text()
+  before_move=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1')).state.state.player")
+  page.keyboard.press("ArrowRight")
+  after_move=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1')).state.state.player")
+  assert (before_move["x"],before_move["y"])==(after_move["x"],after_move["y"])
+  assert "战斗中无法移动" in page.locator("#message").inner_text()
   page.locator("#combat-attack").click()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
   assert page.locator("#hp").inner_text()=="20 / 30"
