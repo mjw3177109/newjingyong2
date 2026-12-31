@@ -7,11 +7,11 @@ const world = (overrides = {}) => ({
   interaction: { quest: "accepted", message: "demo", ...(overrides.interaction || {}) }
 });
 const inventory = (overrides = {}) => ({
+  ...overrides,
   player: { x: 3, y: 2, hp: 21, ...(overrides.player || {}) },
-  quest: "active",
-  silver: 12,
-  inventory: { items: { herb: 2 }, equipment: { weapon: null, armor: null } },
-  ...overrides
+  quest: overrides.quest ?? "active",
+  silver: overrides.silver ?? 12,
+  inventory: overrides.inventory ?? { items: { herb: 2 }, equipment: { weapon: null, armor: null } }
 });
 const identityMap = ({ x, y }) => ({ x, y });
 
