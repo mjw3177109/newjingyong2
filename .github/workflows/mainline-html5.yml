@@ -3,10 +3,12 @@ on:
   push:
     branches:
       - feat/mainline-canvas-playable-slice-v1
+      - feat/mainline-world-session-autosave-v1
   pull_request:
     branches:
       - main
       - feat/mainline-canvas-playable-slice-v1
+      - feat/mainline-world-session-autosave-v1
 jobs:
   node-check:
     runs-on: ubuntu-latest
@@ -16,7 +18,6 @@ jobs:
         with:
           node-version: 22
       - run: npm run check
-
   chromium-quest-e2e:
     runs-on: ubuntu-latest
     steps:
@@ -26,4 +27,4 @@ jobs:
           node-version: 22
       - run: npm install --no-save playwright
       - run: npx playwright install --with-deps chromium
-      - run: node --test tests/browser-quest-e2e.mjs
+      - run: node --test tests/browser-quest-e2e.mjs tests/browser-world-session-e2e.mjs
