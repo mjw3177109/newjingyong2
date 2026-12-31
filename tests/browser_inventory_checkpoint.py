@@ -47,6 +47,7 @@ try:
   page.locator("#combat-attack").click()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
   assert page.locator("#hp").inner_text()=="20 / 30"
+  assert page.locator("#use-herb").is_disabled()
   combat_saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
   assert combat_saved["state"]["state"]["combat"]["turns"]==1
   assert combat_saved["state"]["state"]["combat"]["enemy"]["hp"]==7
