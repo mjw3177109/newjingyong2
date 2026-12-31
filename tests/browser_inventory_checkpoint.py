@@ -37,6 +37,27 @@ try:
   healed=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
   assert healed["state"]["state"]["player"]["hp"]==25 and healed["state"]["state"]["inventory"]["items"]["herb"]==1
   page.reload(wait_until="networkidle");assert page.locator("#hp").inner_text()=="25 / 30" and page.locator("#herbs").inner_text()=="1"
+
+  # A failed automatic checkpoint must reject the action and preserve the last committed snapshot.
+  before=page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")
+  page.evaluate("""() => {
+    window.__originalStorageSetItem = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "jianghu-demo-inventory-session-v1") {
+        throw new DOMException("simulated quota exhaustion", "QuotaExceededError");
+      }
+      return window.__originalStorageSetItem.call(this, key, value);
+    };
+  }""")
+  page.keyboard.press("ArrowUp")
+  assert "存档失败" in page.locator("#message").inner_text()
+  after=page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")
+  assert after==before, "failed autosave must not replace the last committed snapshot"
+  page.evaluate("""() => { Storage.prototype.setItem = function(key, value) { return window.__originalStorageSetItem.call(this, key, value); }; }""")
+  page.reload(wait_until="networkidle")
+  restored=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
+  assert restored["state"]["state"]["player"]["x"]==8 and restored["state"]["state"]["player"]["y"]==4
+  assert page.locator("#hp").inner_text()=="25 / 30" and page.locator("#herbs").inner_text()=="1"
   browser.close()
 finally:
  server.terminate();server.wait(timeout=5)
