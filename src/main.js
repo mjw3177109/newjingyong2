@@ -47,7 +47,8 @@ function paint() {
   $("inventory-items").textContent = Object.entries(state.inventory.items).filter(([, n]) => n > 0).map(([id, n]) => `${ITEM_CATALOG[id].name} × ${n}`).join("、") || "空";
   $("equipment").textContent = `武器：${state.inventory.equipment.weapon ? ITEM_CATALOG[state.inventory.equipment.weapon].name : "无"}；防具：${state.inventory.equipment.armor ? ITEM_CATALOG[state.inventory.equipment.armor].name : "无"}`;
   $("bonuses").textContent = `攻击 +${bonus.attack} · 防御 +${bonus.defense}`;
-  $("use-herb").disabled = (state.inventory.items.herb ?? 0) < 1 || state.player.hp >= 30;
+  const inCombat = state.combat?.status === "active";
+  $("use-herb").disabled = inCombat || (state.inventory.items.herb ?? 0) < 1 || state.player.hp >= 30;
   $("message").textContent = state.message;
   $("status").textContent = state.quest === "completed" ? "委托完成" : state.quest === "active" ? "委托进行中" : "探索中";
 
@@ -96,6 +97,7 @@ function equip(id) {
   paint();
 }
 function drinkHerb() {
+  if (state.combat?.status === "active") { state = { ...state, message: "交手中请使用战斗用药行动。" }; paint(); return; }
   const result = useHerb(state.inventory, state.player.hp, 30);
   if (!result.ok) state = { ...state, message: "当前无法使用止血草。" };
   else commit({ ...state, inventory: result.inventory, herbs: result.inventory.items.herb ?? 0, player: { ...state.player, hp: result.hp }, message: "使用止血草，气血恢复。" });
