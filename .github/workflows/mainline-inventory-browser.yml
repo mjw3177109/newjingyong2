@@ -1,9 +1,9 @@
 name: Mainline inventory browser E2E
 on:
   push:
-    branches: ["feature/inventory-canvas-checkpoint-v1-20261228"]
+    branches: ["feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1"]
   pull_request:
-    branches: [main]
+    branches: [main, "feature/inventory-canvas-checkpoint-v1-20261228"]
     paths:
       - "index.html"
       - "src/**"
