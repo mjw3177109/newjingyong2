@@ -53,7 +53,7 @@ try:
   assert "存档失败" in page.locator("#message").inner_text()
   after=page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")
   assert after==before, "failed autosave must not replace the last committed snapshot"
-  page.evaluate("Storage.prototype.setItem = window.__originalStorageSetItem")
+  page.evaluate("""() => { Storage.prototype.setItem = function(key, value) { return window.__originalStorageSetItem.call(this, key, value); }; }""")
   page.reload(wait_until="networkidle")
   restored=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
   assert restored["state"]["state"]["player"]["x"]==8 and restored["state"]["state"]["player"]["y"]==4
