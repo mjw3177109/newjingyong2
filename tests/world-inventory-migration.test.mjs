@@ -1,0 +1,70 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { reconcileWorldInventorySnapshots } from "../src/world-inventory-migration.js";
+
+const world = (overrides = {}) => ({
+  world: { x: 3, y: 2, steps: 17, ...(overrides.world || {}) },
+  interaction: { quest: "accepted", message: "demo", ...(overrides.interaction || {}) }
+});
+const inventory = (overrides = {}) => ({
+  ...overrides,
+  player: { x: 3, y: 2, hp: 21, ...(overrides.player || {}) },
+  quest: overrides.quest ?? "active",
+  silver: overrides.silver ?? 12,
+  inventory: overrides.inventory ?? { items: { herb: 2 }, equipment: { weapon: null, armor: null } }
+});
+const identityMap = ({ x, y }) => ({ x, y });
+
+test("matching snapshots reconcile without mutating either source", () => {
+  const w = world();
+  const i = inventory();
+  const result = reconcileWorldInventorySnapshots({
+    worldSnapshot: w,
+    inventoryState: i,
+    mapWorldCoordinates: identityMap
+  });
+  assert.equal(result.status, "ready");
+  assert.equal(result.state, i);
+  assert.deepEqual(result.worldProgress, { steps: 17, message: "demo" });
+  assert.equal(w.interaction.quest, "accepted");
+});
+
+test("coordinate mapping must be explicit and coordinate conflicts fail closed", () => {
+  assert.equal(reconcileWorldInventorySnapshots({
+    worldSnapshot: world(), inventoryState: inventory()
+  }).status, "coordinate-map-required");
+  assert.equal(reconcileWorldInventorySnapshots({
+    worldSnapshot: world(),
+    inventoryState: inventory({ player: { x: 4 } }),
+    mapWorldCoordinates: identityMap
+  }).status, "coordinate-conflict");
+});
+
+test("item-found is preserved as an unsupported state, never folded into active", () => {
+  const result = reconcileWorldInventorySnapshots({
+    worldSnapshot: world({ interaction: { quest: "item-found" } }),
+    inventoryState: inventory(),
+    mapWorldCoordinates: identityMap
+  });
+  assert.deepEqual(result, { status: "unsupported-world-quest", quest: "item-found" });
+});
+
+test("quest conflicts and invalid snapshots are rejected", () => {
+  assert.equal(reconcileWorldInventorySnapshots({
+    worldSnapshot: world({ interaction: { quest: "completed" } }),
+    inventoryState: inventory(),
+    mapWorldCoordinates: identityMap
+  }).status, "quest-conflict");
+  assert.equal(reconcileWorldInventorySnapshots({
+    worldSnapshot: world({ world: { steps: -1 } }),
+    inventoryState: inventory(),
+    mapWorldCoordinates: identityMap
+  }).status, "invalid-world");
+});
+
+test("single-source and missing-source states are explicit and read-only", () => {
+  const i = inventory();
+  assert.equal(reconcileWorldInventorySnapshots().status, "missing-both");
+  assert.equal(reconcileWorldInventorySnapshots({ inventoryState: i }).status, "inventory-only");
+  assert.equal(reconcileWorldInventorySnapshots({ worldSnapshot: world() }).status, "world-only");
+});
