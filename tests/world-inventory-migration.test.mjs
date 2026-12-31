@@ -25,7 +25,9 @@ test("matching snapshots reconcile without mutating either source", () => {
   });
   assert.equal(result.status, "ready");
   assert.equal(result.state, i);
-  assert.deepEqual(result.worldProgress, { steps: 17, message: "demo" });
+  assert.deepEqual(result.worldProgress, {
+    steps: 17, message: "demo", questStage: "accepted"
+  });
   assert.equal(w.interaction.quest, "accepted");
 });
 
@@ -40,13 +42,24 @@ test("coordinate mapping must be explicit and coordinate conflicts fail closed",
   }).status, "coordinate-conflict");
 });
 
-test("item-found is preserved as an unsupported state, never folded into active", () => {
+test("item-found remains an exact world milestone in the sidecar", () => {
   const result = reconcileWorldInventorySnapshots({
     worldSnapshot: world({ interaction: { quest: "item-found" } }),
     inventoryState: inventory(),
     mapWorldCoordinates: identityMap
   });
-  assert.deepEqual(result, { status: "unsupported-world-quest", quest: "item-found" });
+  assert.equal(result.status, "ready");
+  assert.equal(result.state.quest, "active");
+  assert.equal(result.worldProgress.questStage, "item-found");
+});
+
+test("item-found cannot reconcile against a completed inventory quest", () => {
+  const result = reconcileWorldInventorySnapshots({
+    worldSnapshot: world({ interaction: { quest: "item-found" } }),
+    inventoryState: inventory({ quest: "completed" }),
+    mapWorldCoordinates: identityMap
+  });
+  assert.equal(result.status, "quest-conflict");
 });
 
 test("quest conflicts and invalid snapshots are rejected", () => {
