@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { initialState } from "../src/game-state.js";
 import { equipItem } from "../src/inventory-system.js";
 import { INVENTORY_SESSION_KEY, decodeInventorySession } from "../src/inventory-session-codec.js";
-import { startCombatSession, applyCombatSessionAction, restoreCombatSession } from "../src/combat-session-bridge.js";
+import { DEMO_COMBAT_VICTORY_SILVER, startCombatSession, applyCombatSessionAction, restoreCombatSession } from "../src/combat-session-bridge.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -48,7 +48,47 @@ test("failed unified-session write leaves the last committed combat state unchan
   assert.equal(storage.getItem(INVENTORY_SESSION_KEY), before);
 });
 
-test("invalid and repeated terminal actions are rejected without a new checkpoint", () => {
+test("victory reward is granted once in the same checkpoint and cannot be farmed by restarting", () => {
+  const storage = memoryStorage();
+  const equipped = equipItem(initialState().inventory, "iron_sword");
+  const beforeSilver = initialState().silver;
+  const started = startCombatSession(storage, { ...initialState(), inventory: equipped.inventory });
+  const first = applyCombatSessionAction(storage, started.state, "attack");
+  assert.equal(first.ok, true);
+  assert.equal(first.state.combat.enemy.hp, 7);
+  const victory = applyCombatSessionAction(storage, first.state, "attack");
+  assert.equal(victory.ok, true);
+  assert.equal(victory.outcome, "victory");
+  assert.equal(victory.rewardSilver, DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(victory.state.silver, beforeSilver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(victory.state.combat.rewardClaimed, true);
+
+  const persisted = decodeInventorySession(storage.getItem(INVENTORY_SESSION_KEY));
+  assert.equal(persisted.silver, beforeSilver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(persisted.combat.rewardClaimed, true);
+  const restored = restoreCombatSession(storage, initialState());
+  assert.equal(restored.silver, beforeSilver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(startCombatSession(storage, restored).ok, false);
+  const replay = applyCombatSessionAction(storage, restored, "attack");
+  assert.equal(replay.ok, false);
+  assert.equal(replay.state.silver, beforeSilver + DEMO_COMBAT_VICTORY_SILVER);
+});
+
+test("failed victory reward checkpoint leaves combat active and silver unchanged", () => {
+  const storage = memoryStorage();
+  const equipped = equipItem(initialState().inventory, "iron_sword");
+  const started = startCombatSession(storage, { ...initialState(), inventory: equipped.inventory });
+  const first = applyCombatSessionAction(storage, started.state, "attack");
+  const before = storage.getItem(INVENTORY_SESSION_KEY);
+  const failing = { getItem: storage.getItem, setItem() { throw new DOMException("quota", "QuotaExceededError"); } };
+  const result = applyCombatSessionAction(failing, first.state, "attack");
+  assert.equal(result.ok, false);
+  assert.equal(result.state, first.state);
+  assert.equal(result.state.silver, initialState().silver);
+  assert.equal(storage.getItem(INVENTORY_SESSION_KEY), before);
+});
+
+test("invalid actions and repeated encounter starts are rejected without a new checkpoint", () => {
   const storage = memoryStorage();
   const started = startCombatSession(storage, { ...initialState(), combat: null });
   const noAction = applyCombatSessionAction(storage, started.state, "cast-unknown");
