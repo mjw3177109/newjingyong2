@@ -70,3 +70,33 @@ test("failed migration leaves the legacy save available", () => {
   assert.ok(store.values.has("jianghu-demo-v1"));
   assert.equal(store.values.has(INVENTORY_SESSION_KEY), false);
 });
+
+
+test("unified session remains authoritative when legacy-key cleanup throws", () => {
+  const state = { ...initialState(), silver: 41 };
+  const store = storage({ "jianghu-demo-v1": JSON.stringify({ version: 2, state }) });
+  store.removeItem = () => { throw new Error("storage cleanup denied"); };
+
+  const restored = restoreInventorySession(store, initialState());
+  assert.deepEqual(restored, state);
+  assert.equal(store.writes, 1);
+  assert.ok(store.values.has(INVENTORY_SESSION_KEY));
+  assert.ok(store.values.has("jianghu-demo-v1"));
+
+  const staleLegacy = { ...initialState(), silver: 3 };
+  store.values.set("jianghu-demo-v1", JSON.stringify({ version: 2, state: staleLegacy }));
+  const again = restoreInventorySession(store, initialState());
+  assert.deepEqual(again, state);
+  assert.equal(store.writes, 1);
+});
+
+test("invalid unified session does not silently resurrect a stale legacy save", () => {
+  const staleLegacy = { ...initialState(), silver: 3 };
+  const store = storage({
+    [INVENTORY_SESSION_KEY]: "{invalid-unified-json",
+    "jianghu-demo-v1": JSON.stringify({ version: 2, state: staleLegacy })
+  });
+
+  assert.equal(restoreInventorySession(store, initialState()), null);
+  assert.equal(store.writes, 0);
+});
