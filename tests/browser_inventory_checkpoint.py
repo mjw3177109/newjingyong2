@@ -37,6 +37,30 @@ try:
   healed=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
   assert healed["state"]["state"]["player"]["hp"]==25 and healed["state"]["state"]["inventory"]["items"]["herb"]==1
   page.reload(wait_until="networkidle");assert page.locator("#hp").inner_text()=="25 / 30" and page.locator("#herbs").inner_text()=="1"
+  page.locator("#combat-start").click()
+  assert "交手中" in page.locator("#combat-status").inner_text()
+  page.locator("#combat-attack").click()
+  assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
+  assert page.locator("#hp").inner_text()=="20 / 30"
+  combat_saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
+  assert combat_saved["state"]["state"]["combat"]["turns"]==1
+  assert combat_saved["state"]["state"]["combat"]["enemy"]["hp"]==7
+  page.reload(wait_until="networkidle")
+  assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
+  before=page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")
+  page.evaluate("""() => {window.__originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='jianghu-demo-inventory-session-v1')throw new DOMException('quota','QuotaExceededError');return window.__originalSetItem.call(this,key,value);};}""")
+  page.locator("#combat-attack").click()
+  assert "本回合未生效" in page.locator("#message").inner_text()
+  assert page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")==before
+  page.evaluate("""() => {Storage.prototype.setItem=function(key,value){return window.__originalSetItem.call(this,key,value);};}""")
+  page.reload(wait_until="networkidle")
+  assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
+  page.locator("#combat-attack").click()
+  assert "战斗已结束" in page.locator("#combat-status").inner_text()
+  assert page.locator("#combat-enemy").inner_text()=="山道匪徒：0 / 24 气血"
+  page.reload(wait_until="networkidle")
+  assert "战斗已结束" in page.locator("#combat-status").inner_text()
+  assert page.locator("#combat-enemy").inner_text()=="山道匪徒：0 / 24 气血"
   browser.close()
 finally:
  server.terminate();server.wait(timeout=5)
