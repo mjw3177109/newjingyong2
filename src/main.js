@@ -57,7 +57,6 @@ function paint() {
     combat.status === "active" ? `交手中 · 第 ${combat.turns} 回合` :
     combat.status === "victory" ? "胜利 · 战斗已结束" : "落败 · 战斗已结束";
   $("combat-enemy").textContent = combat ? `山道匪徒：${combat.enemy.hp} / ${combat.enemy.maxHp} 气血` : "山道匪徒：未遭遇";
-  const inCombat = combat?.status === "active";
   $("talk").disabled = inCombat;
   $("equip-bamboo").disabled = inCombat;
   $("equip-iron").disabled = inCombat;
