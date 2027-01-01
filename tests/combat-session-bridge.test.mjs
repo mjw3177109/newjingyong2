@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import { initialState } from "../src/game-state.js";
 import { equipItem } from "../src/inventory-system.js";
 import { INVENTORY_SESSION_KEY, decodeInventorySession } from "../src/inventory-session-codec.js";
-import { startCombatSession, applyCombatSessionAction, restoreCombatSession } from "../src/combat-session-bridge.js";
+import { DEMO_COMBAT_VICTORY_SILVER, startCombatSession, applyCombatSessionAction, restoreCombatSession } from "../src/combat-session-bridge.js";
+import { createCanvasUnifiedSession } from "../src/canvas-unified-session.js";
+import { UNIFIED_SESSION_KEY, restoreUnifiedSession } from "../src/unified-session-store.js";
 
 function memoryStorage() {
   const values = new Map();
@@ -55,4 +57,47 @@ test("invalid and repeated terminal actions are rejected without a new checkpoin
   assert.equal(noAction.ok, false);
   assert.equal(noAction.state, started.state);
   assert.equal(startCombatSession(storage, started.state).ok, false);
+});
+
+test("victory reward is committed once with the unified session and cannot be farmed after reload", () => {
+  const storage = memoryStorage();
+  const initial = initialState();
+  const session = createCanvasUnifiedSession(storage, initial);
+  const restored = session.restore();
+  const started = startCombatSession(storage, restored, session.persist);
+  assert.equal(started.ok, true);
+  const first = applyCombatSessionAction(storage, started.state, "attack", session.persist);
+  assert.equal(first.ok, true);
+  const victory = applyCombatSessionAction(storage, first.state, "attack", session.persist);
+  assert.equal(victory.ok, true);
+  assert.equal(victory.outcome, "victory");
+  assert.equal(victory.rewardSilver, DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(victory.state.silver, initial.silver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(victory.state.combat.rewardClaimed, true);
+  const saved = restoreUnifiedSession(storage);
+  assert.equal(saved.inventoryState.silver, initial.silver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(saved.inventoryState.combat.rewardClaimed, true);
+  assert.ok(storage.getItem(UNIFIED_SESSION_KEY));
+  const afterReload = createCanvasUnifiedSession(storage, initial).restore();
+  assert.equal(afterReload.silver, initial.silver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.equal(startCombatSession(storage, afterReload).ok, false);
+  const replay = applyCombatSessionAction(storage, afterReload, "attack");
+  assert.equal(replay.ok, false);
+  assert.equal(replay.state.silver, initial.silver + DEMO_COMBAT_VICTORY_SILVER);
+});
+
+test("failed unified-session victory write does not grant silver or mark reward claimed", () => {
+  const storage = memoryStorage();
+  const initial = initialState();
+  const session = createCanvasUnifiedSession(storage, initial);
+  const started = startCombatSession(storage, session.restore(), session.persist);
+  const first = applyCombatSessionAction(storage, started.state, "attack", session.persist);
+  const before = storage.getItem(UNIFIED_SESSION_KEY);
+  const failingPersist = () => { throw new DOMException("quota", "QuotaExceededError"); };
+  const result = applyCombatSessionAction(storage, first.state, "attack", failingPersist);
+  assert.equal(result.ok, false);
+  assert.equal(result.reason, "storage");
+  assert.equal(result.state, first.state);
+  assert.equal(result.state.silver, initial.silver);
+  assert.equal(storage.getItem(UNIFIED_SESSION_KEY), before);
 });
