@@ -1,7 +1,7 @@
 name: Mainline inventory browser E2E
 on:
   push:
-    branches: ["feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1", "feat/unified-combat-session-validation-v1"]
+    branches: ["feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1", "feat/unified-combat-session-validation-v1", "fix/enable-canvas-unified-session-pr-ci-v1"]
   pull_request:
     branches: [main, "feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1", "feat/unified-combat-session-validation-v1", "feat/canvas-unified-session-runtime-v1"]
     paths:
