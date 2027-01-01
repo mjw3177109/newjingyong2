@@ -84,3 +84,23 @@ export function reconcileWorldInventorySnapshots({
     })
   };
 }
+
+/**
+ * Build a serializable candidate envelope after reconciliation.
+ * This deliberately does not write storage or replace either legacy key.
+ */
+export function createUnifiedSessionCandidate(input = {}) {
+  const reconciled = reconcileWorldInventorySnapshots(input);
+  if (reconciled.status !== "ready") return reconciled;
+  try {
+    const envelope = {
+      schemaVersion: 1,
+      kind: "jianghu-session-candidate",
+      inventoryState: JSON.parse(JSON.stringify(reconciled.state)),
+      worldProgress: JSON.parse(JSON.stringify(reconciled.worldProgress))
+    };
+    return { status: "candidate-ready", envelope };
+  } catch {
+    return { status: "non-serializable-state" };
+  }
+}
