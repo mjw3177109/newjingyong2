@@ -1,6 +1,9 @@
 const WORLD_QUEST_TO_INVENTORY = Object.freeze({
   "not-started": "unstarted",
   accepted: "active",
+  // item-found is an active quest milestone. Preserve the exact milestone in
+  // worldProgress.questStage instead of collapsing it into the inventory enum.
+  "item-found": "active",
   completed: "completed"
 });
 
@@ -22,7 +25,7 @@ function validInventoryState(state) {
 /**
  * Reconcile two independently persisted demo snapshots without writing storage.
  * A caller must supply an explicit coordinate mapper after proving both runtimes
- * use compatible world definitions. Unsupported quest states fail closed.
+ * use compatible world definitions. Quest milestones remain in worldProgress.
  */
 export function reconcileWorldInventorySnapshots({
   worldSnapshot,
@@ -76,7 +79,28 @@ export function reconcileWorldInventorySnapshots({
     state: inventoryState,
     worldProgress: Object.freeze({
       steps: worldSnapshot.world.steps,
-      message: worldSnapshot.interaction.message
+      message: worldSnapshot.interaction.message,
+      questStage: worldSnapshot.interaction.quest
     })
   };
+}
+
+/**
+ * Build a serializable candidate envelope after reconciliation.
+ * This deliberately does not write storage or replace either legacy key.
+ */
+export function createUnifiedSessionCandidate(input = {}) {
+  const reconciled = reconcileWorldInventorySnapshots(input);
+  if (reconciled.status !== "ready") return reconciled;
+  try {
+    const envelope = {
+      schemaVersion: 1,
+      kind: "jianghu-session-candidate",
+      inventoryState: JSON.parse(JSON.stringify(reconciled.state)),
+      worldProgress: JSON.parse(JSON.stringify(reconciled.worldProgress))
+    };
+    return { status: "candidate-ready", envelope };
+  } catch {
+    return { status: "non-serializable-state" };
+  }
 }
