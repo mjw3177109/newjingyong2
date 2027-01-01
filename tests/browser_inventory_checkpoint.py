@@ -64,9 +64,16 @@ try:
   page.locator("#combat-attack").click()
   assert "战斗已结束" in page.locator("#combat-status").inner_text()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：0 / 24 气血"
+  assert "获得 8 两银子" in page.locator("#message").inner_text()
+  victory_saved=page.evaluate("""() => JSON.parse(localStorage.getItem('jianghu-unified-session-v1'))""")
+  assert victory_saved["inventoryState"]["combat"]["rewardClaimed"] is True
+  assert victory_saved["inventoryState"]["silver"]==combat_saved["inventoryState"]["silver"]+8
+  assert page.locator("#combat-start").is_disabled()
   page.reload(wait_until="networkidle")
   assert "战斗已结束" in page.locator("#combat-status").inner_text()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：0 / 24 气血"
+  assert page.locator("#combat-start").is_disabled()
+  assert "获得 8 两银子" in page.locator("#message").inner_text()
   browser.close()
 finally:
  server.terminate();server.wait(timeout=5)
