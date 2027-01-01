@@ -1,16 +1,26 @@
+import { safeLoad } from "./game-state.js";
+
 export const UNIFIED_SESSION_KEY = "jianghu-unified-session-v1";
 
 const QUEST_STAGES = new Set(["not-started", "accepted", "item-found", "completed"]);
 
 function validEnvelope(value) {
-  return Boolean(value && value.schemaVersion === 1 &&
-    value.kind === "jianghu-session-candidate" &&
-    value.inventoryState && typeof value.inventoryState === "object" &&
-    !Array.isArray(value.inventoryState) &&
-    value.worldProgress && typeof value.worldProgress === "object" &&
-    Number.isSafeInteger(value.worldProgress.steps) && value.worldProgress.steps >= 0 &&
-    typeof value.worldProgress.message === "string" &&
-    QUEST_STAGES.has(value.worldProgress.questStage));
+  if (!value || value.schemaVersion !== 1 ||
+      value.kind !== "jianghu-session-candidate" ||
+      !value.inventoryState || typeof value.inventoryState !== "object" ||
+      Array.isArray(value.inventoryState) ||
+      !value.worldProgress || typeof value.worldProgress !== "object" ||
+      !Number.isSafeInteger(value.worldProgress.steps) || value.worldProgress.steps < 0 ||
+      typeof value.worldProgress.message !== "string" ||
+      !QUEST_STAGES.has(value.worldProgress.questStage)) return false;
+
+  // Reuse the game's authoritative V2 state validator. A shallow object check
+  // would accept incomplete player/inventory payloads and restore an unusable run.
+  try {
+    return safeLoad(JSON.stringify({ version: 2, state: value.inventoryState })) !== null;
+  } catch {
+    return false;
+  }
 }
 
 export function encodeUnifiedSession(envelope) {
