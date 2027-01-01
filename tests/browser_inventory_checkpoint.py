@@ -17,47 +17,47 @@ try:
   assert "止血草 × 1" in page.locator("#inventory-items").inner_text()
   page.locator("#equip-iron").click();assert "铁木长剑" in page.locator("#equipment").inner_text();assert "攻击 +5" in page.locator("#bonuses").inner_text()
   page.locator("#equip-armor").click();assert "粗布护衣" in page.locator("#equipment").inner_text();assert "防御 +2" in page.locator("#bonuses").inner_text()
-  saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
-  assert saved["version"]==1 and saved["kind"]=="inventory-world-session" and saved["state"]["version"]==2
-  assert saved["state"]["state"]["inventory"]["equipment"]["weapon"]=="iron_sword"
-  assert saved["state"]["state"]["inventory"]["equipment"]["armor"]=="cloth_vest"
+  saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-unified-session-v1'))")
+  assert saved["schemaVersion"]==1 and saved["kind"]=="jianghu-session-candidate"
+  assert saved["inventoryState"]["inventory"]["equipment"]["weapon"]=="iron_sword"
+  assert saved["inventoryState"]["inventory"]["equipment"]["armor"]=="cloth_vest"
   for key in ["ArrowUp","ArrowRight","ArrowRight","ArrowUp","ArrowRight","ArrowRight","ArrowRight","ArrowRight","ArrowDown","e"]: page.keyboard.press(key)
   assert "原创演示委托" in page.locator("#message").inner_text()
   for key in ["ArrowRight","ArrowDown","ArrowDown","ArrowDown"]: page.keyboard.press(key)
   assert "委托完成" in page.locator("#status").inner_text() and page.locator("#herbs").inner_text()=="2"
-  saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
-  assert saved["state"]["state"]["player"]["x"]==8 and saved["state"]["state"]["player"]["y"]==4
-  assert saved["state"]["state"]["quest"]=="completed"
+  saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-unified-session-v1'))")
+  assert saved["inventoryState"]["player"]["x"]==8 and saved["inventoryState"]["player"]["y"]==4
+  assert saved["inventoryState"]["quest"]=="completed" and saved["worldProgress"]["questStage"]=="completed"
   page.reload(wait_until="networkidle")
   assert "铁木长剑" in page.locator("#equipment").inner_text() and "粗布护衣" in page.locator("#equipment").inner_text()
   assert page.locator("#herbs").inner_text()=="2" and "委托完成" in page.locator("#status").inner_text()
-  page.evaluate("""() => {const e=JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'));e.state.state.player.hp=15;localStorage.setItem('jianghu-demo-inventory-session-v1',JSON.stringify(e));}""")
+  page.evaluate("""() => {const e=JSON.parse(localStorage.getItem('jianghu-unified-session-v1'));e.inventoryState.player.hp=15;localStorage.setItem('jianghu-unified-session-v1',JSON.stringify(e));}""")
   page.reload(wait_until="networkidle");assert page.locator("#use-herb").is_enabled();page.locator("#use-herb").click()
   assert page.locator("#hp").inner_text()=="25 / 30" and page.locator("#herbs").inner_text()=="1"
-  healed=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
-  assert healed["state"]["state"]["player"]["hp"]==25 and healed["state"]["state"]["inventory"]["items"]["herb"]==1
+  healed=page.evaluate("JSON.parse(localStorage.getItem('jianghu-unified-session-v1'))")
+  assert healed["inventoryState"]["player"]["hp"]==25 and healed["inventoryState"]["inventory"]["items"]["herb"]==1
   page.reload(wait_until="networkidle");assert page.locator("#hp").inner_text()=="25 / 30" and page.locator("#herbs").inner_text()=="1"
   page.locator("#combat-start").click()
   assert "交手中" in page.locator("#combat-status").inner_text()
-  before_move=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1')).state.state.player")
+  before_move=page.evaluate("JSON.parse(localStorage.getItem('jianghu-unified-session-v1')).inventoryState.player")
   page.keyboard.press("ArrowRight")
-  after_move=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1')).state.state.player")
+  after_move=page.evaluate("JSON.parse(localStorage.getItem('jianghu-unified-session-v1')).inventoryState.player")
   assert (before_move["x"],before_move["y"])==(after_move["x"],after_move["y"])
   assert "战斗中无法移动" in page.locator("#message").inner_text()
   page.locator("#combat-attack").click()
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
   assert page.locator("#hp").inner_text()=="20 / 30"
   assert page.locator("#use-herb").is_disabled()
-  combat_saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-demo-inventory-session-v1'))")
-  assert combat_saved["state"]["state"]["combat"]["turns"]==1
-  assert combat_saved["state"]["state"]["combat"]["enemy"]["hp"]==7
+  combat_saved=page.evaluate("JSON.parse(localStorage.getItem('jianghu-unified-session-v1'))")
+  assert combat_saved["inventoryState"]["combat"]["turns"]==1
+  assert combat_saved["inventoryState"]["combat"]["enemy"]["hp"]==7
   page.reload(wait_until="networkidle")
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
-  before=page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")
-  page.evaluate("""() => {window.__originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='jianghu-demo-inventory-session-v1')throw new DOMException('quota','QuotaExceededError');return window.__originalSetItem.call(this,key,value);};}""")
+  before=page.evaluate("localStorage.getItem('jianghu-unified-session-v1')")
+  page.evaluate("""() => {window.__originalSetItem=Storage.prototype.setItem;Storage.prototype.setItem=function(key,value){if(key==='jianghu-unified-session-v1')throw new DOMException('quota','QuotaExceededError');return window.__originalSetItem.call(this,key,value);};}""")
   page.locator("#combat-attack").click()
   assert "本回合未生效" in page.locator("#message").inner_text()
-  assert page.evaluate("localStorage.getItem('jianghu-demo-inventory-session-v1')")==before
+  assert page.evaluate("localStorage.getItem('jianghu-unified-session-v1')")==before
   page.evaluate("""() => {Storage.prototype.setItem=function(key,value){return window.__originalSetItem.call(this,key,value);};}""")
   page.reload(wait_until="networkidle")
   assert page.locator("#combat-enemy").inner_text()=="山道匪徒：7 / 24 气血"
