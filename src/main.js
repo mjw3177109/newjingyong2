@@ -60,7 +60,7 @@ function paint() {
   $("equip-bamboo").disabled = inCombat;
   $("equip-iron").disabled = inCombat;
   $("equip-armor").disabled = inCombat;
-  $("combat-start").disabled = inCombat;
+  $("combat-start").disabled = combat != null;
   $("combat-attack").disabled = combat?.status !== "active";
   $("combat-herb").disabled = combat?.status !== "active" || (state.inventory.items.herb ?? 0) < 1 || state.player.hp >= 30;
 }
@@ -113,7 +113,7 @@ function combatAction(action) {
     state = { ...state, message: result.reason === "storage" ? "战斗存档失败：本回合未生效，已保留上次成功状态。" : "当前无法执行该战斗行动。" };
   } else {
     state = { ...result.state, message: result.outcome === "victory"
-      ? "匪徒败退！本次原创演示战斗结束，奖励结算尚未接入。"
+      ? `匪徒败退！获得 ${result.rewardSilver} 两银子，奖励已与胜利状态一并保存。`
       : result.outcome === "defeat" ? "你已力竭，战斗结束。"
       : action === "attack" ? `你造成 ${result.damageDealt} 点伤害，受到 ${result.damageTaken} 点反击。`
       : `你使用止血草，受到 ${result.damageTaken} 点反击。` };
