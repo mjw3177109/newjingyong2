@@ -48,7 +48,8 @@ export function createCanvasUnifiedSession(storage, fallbackState) {
     questStage: QUEST_TO_STAGE[fallbackState.quest]
   };
 
-  function persist(nextState) {
+  function persist(nextStateOrStorage, maybeNextState) {
+    const nextState = maybeNextState ?? nextStateOrStorage;
     const moved = currentState &&
       (currentState.player.x !== nextState.player.x ||
        currentState.player.y !== nextState.player.y);
