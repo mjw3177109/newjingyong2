@@ -21,6 +21,8 @@ function validCombatState(combat) {
 
 export function isValidDemoCombatSnapshot(game, combat) {
   if (!validGameState(game) || !validCombatState(combat)) return false;
+  // A terminal result can only exist after at least one resolved combat turn.
+  if (combat.status !== "active" && combat.turns < 1) return false;
   // A terminal label must agree with both sides' HP. Otherwise a forged or
   // partially-written snapshot could restore a dead enemy as active combat,
   // or report victory/defeat while the corresponding HP contradicts it.
