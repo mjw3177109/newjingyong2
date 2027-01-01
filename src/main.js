@@ -1,20 +1,19 @@
 import { WORLD, initialState, move, interact, collectHerb } from "./game-state.js";
 import { ITEM_CATALOG, equipItem, useHerb, equipmentBonuses } from "./inventory-system.js";
-import { persistInventorySession } from "./inventory-session-codec.js";
-import { startCombatSession, applyCombatSessionAction, restoreCombatSession } from "./combat-session-bridge.js";
+import { createCanvasUnifiedSession } from "./canvas-unified-session.js";
+import { startCombatSession, applyCombatSessionAction } from "./combat-session-bridge.js";
 
 const canvas = document.querySelector("#world");
 const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
 let storage = null;
 try { storage = window.localStorage; } catch { /* Browser policy may deny storage access. */ }
+const session = createCanvasUnifiedSession(storage, initialState());
 let state = initialState();
 try {
-  const restored = restoreCombatSession(storage, state);
-  if (restored) state = restored;
-  else state = { ...state, message: "存档无效，已使用新的演示状态。" };
+  state = session.restore();
 } catch {
-  state = { ...state, message: "存档读取失败，已使用新的演示状态。" };
+  state = { ...state, message: "统一存档读取失败，已保留安全的初始演示状态。" };
 }
 
 const tile = 64;
@@ -68,7 +67,7 @@ function paint() {
 
 function commit(next, failureMessage = "存档失败：本次操作未生效，请检查浏览器存储权限。") {
   try {
-    persistInventorySession(storage, next);
+    session.persist(next);
     state = next;
     return true;
   } catch {
@@ -103,13 +102,13 @@ function drinkHerb() {
   paint();
 }
 function beginCombat() {
-  const result = startCombatSession(storage, state);
+  const result = startCombatSession(storage, state, session.persist);
   if (result.ok) state = { ...result.state, message: "山道匪徒拦住去路！战斗状态已自动保存。" };
   else state = { ...state, message: result.reason === "storage" ? "战斗存档失败：遭遇未开始，请检查浏览器存储。" : "当前无法开始新的遭遇。" };
   paint();
 }
 function combatAction(action) {
-  const result = applyCombatSessionAction(storage, state, action);
+  const result = applyCombatSessionAction(storage, state, action, session.persist);
   if (!result.ok) {
     state = { ...state, message: result.reason === "storage" ? "战斗存档失败：本回合未生效，已保留上次成功状态。" : "当前无法执行该战斗行动。" };
   } else {
@@ -146,7 +145,7 @@ $("combat-herb").addEventListener("click", () => combatAction("herb"));
 $("save").addEventListener("click", () => { commit({ ...state, message: "进度已保存到本机浏览器。" }, "浏览器存储不可用，保存失败。"); paint(); });
 $("load").addEventListener("click", () => {
   try {
-    const loaded = restoreCombatSession(storage, null);
+    const loaded = session.restore();
     if (loaded) state = loaded;
     else state = { ...state, message: "没有有效的演示存档。" };
   } catch { state = { ...state, message: "浏览器存储不可用，读取失败。" }; }
