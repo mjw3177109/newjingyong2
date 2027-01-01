@@ -17,7 +17,10 @@ function validEnvelope(value) {
   // Reuse the game's authoritative V2 state validator. A shallow object check
   // would accept incomplete player/inventory payloads and restore an unusable run.
   try {
-    return safeLoad(JSON.stringify({ version: 2, state: value.inventoryState })) !== null;
+    const canonical = safeLoad(JSON.stringify({ version: 2, state: value.inventoryState }));
+    // safeLoad normalizes the legacy herbs counter from inventory.items.herb;
+    // reject envelopes whose duplicated counter would silently change on restore.
+    return canonical !== null && canonical.herbs === value.inventoryState.herbs;
   } catch {
     return false;
   }
