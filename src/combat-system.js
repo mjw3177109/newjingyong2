@@ -20,8 +20,17 @@ function validCombatState(combat) {
 }
 
 export function isValidDemoCombatSnapshot(game, combat) {
-  return validGameState(game) && validCombatState(combat) &&
-    (combat.status !== "active" || game.player.hp > 0);
+  if (!validGameState(game) || !validCombatState(combat)) return false;
+  // A terminal label must agree with both sides' HP. Otherwise a forged or
+  // partially-written snapshot could restore a dead enemy as active combat,
+  // or report victory/defeat while the corresponding HP contradicts it.
+  if (combat.status === "active") {
+    return game.player.hp > 0 && combat.enemy.hp > 0;
+  }
+  if (combat.status === "victory") {
+    return game.player.hp > 0 && combat.enemy.hp === 0;
+  }
+  return game.player.hp === 0 && combat.enemy.hp > 0;
 }
 
 export function createDemoCombatState() {

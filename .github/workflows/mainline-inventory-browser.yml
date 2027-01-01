@@ -1,13 +1,15 @@
 name: Mainline inventory browser E2E
 on:
   push:
-    branches: ["feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1", "feat/unified-combat-session-validation-v1"]
+    branches: ["feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1", "feat/unified-combat-session-validation-v1", "fix/combat-terminal-snapshot-invariants-v1"]
   pull_request:
-    branches: [main, "feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1"]
+    branches: [main, "feature/inventory-canvas-checkpoint-v1-20261228", "feat/inventory-session-codec-contract-v1", "feat/inventory-autosave-session-v1", "feat/inventory-combat-session-bridge-v1", "feat/canvas-combat-session-ui-v1", "feat/unified-combat-session-validation-v1"]
     paths:
       - "index.html"
       - "src/**"
       - "tests/browser_inventory_checkpoint.py"
+      - "tests/unified-session-store.test.mjs"
+      - "tests/combat-snapshot-invariants.test.mjs"
       - ".github/workflows/mainline-inventory-browser.yml"
 jobs:
   chromium-inventory-checkpoint:
