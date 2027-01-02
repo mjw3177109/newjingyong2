@@ -90,3 +90,26 @@ test("Chromium visibly warns when browser storage writes fail", async () => {
     await new Promise(resolve => server.close(resolve));
   }
 });
+
+
+test("Chromium warns when clearing a save is blocked by browser storage", async () => {
+  const { server, url } = await startServer();
+  const browser = await chromium.launch({ headless: true });
+  try {
+    const page = await browser.newPage();
+    await page.addInitScript(() => {
+      const original = Storage.prototype.removeItem;
+      Storage.prototype.removeItem = function (key) {
+        if (key === "jianghu-html5-exploration-session-v1") throw new DOMException("blocked", "SecurityError");
+        return original.call(this, key);
+      };
+    });
+    await page.goto(url);
+    await page.getByRole("button", { name: "重置位置" }).click();
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("重置仅作用于当前页面"));
+    assert.match(await page.locator("#status").innerText(), /浏览器存储不可用/);
+  } finally {
+    await browser.close();
+    await new Promise(resolve => server.close(resolve));
+  }
+});
