@@ -8,7 +8,7 @@ import { chromium } from "playwright";
 const root = process.cwd();
 const mime = { ".html": "text/html", ".js": "text/javascript" };
 
-test("Chromium can explore, accept, collect, and turn in the original demo quest", async () => {
+test("Chromium can explore, accept, collect, turn in, and restore the original demo quest", async () => {
   const server = createServer(async (request, response) => {
     try {
       const pathname = decodeURIComponent(new URL(request.url, "http://127.0.0.1").pathname);
@@ -41,7 +41,7 @@ test("Chromium can explore, accept, collect, and turn in the original demo quest
     await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：寻找行囊"));
-    
+
     // Move to the demo item at (4,4) and collect it.
     for (let i = 0; i < 2; i++) await page.keyboard.press("ArrowLeft");
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowDown");
@@ -53,7 +53,12 @@ test("Chromium can explore, accept, collect, and turn in the original demo quest
     for (let i = 0; i < 3; i++) await page.keyboard.press("ArrowUp");
     await page.getByRole("button", { name: "交互" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
-    assert.match(await page.locator("#status").innerText(), /行囊已交还/);
+    const beforeRefresh = await page.locator("#status").innerText();
+    assert.match(beforeRefresh, /行囊已交还/);
+
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
+    assert.equal(await page.locator("#status").innerText(), beforeRefresh, "position, steps and quest message should survive refresh");
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
