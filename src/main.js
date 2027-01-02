@@ -1,6 +1,8 @@
 import { createWorldState, moveWorld, WORLD } from "./world.js";
 import { createInteractionState, interactWorld, DEMO_NPC, DEMO_ITEM } from "./interaction.js";
+import { encodeExplorationSession, decodeExplorationSession } from "./session.js";
 
+const SESSION_KEY = "jianghu-html5-exploration-session-v1";
 const canvas = document.querySelector("#world");
 const context = canvas?.getContext("2d");
 const status = document.querySelector("#status");
@@ -8,6 +10,36 @@ const reset = document.querySelector("#reset");
 const interact = document.querySelector("#interact");
 let state = createWorldState();
 let interaction = createInteractionState();
+let sessionWritable = true;
+
+try {
+  const raw = window.localStorage.getItem(SESSION_KEY);
+  if (raw !== null) {
+    const restored = decodeExplorationSession(raw);
+    if (restored) {
+      state = { ...restored.world };
+      interaction = { ...restored.interaction };
+    } else {
+      sessionWritable = false;
+    }
+  }
+} catch {
+  sessionWritable = false;
+}
+
+function persistSession() {
+  if (!sessionWritable) return;
+  const encoded = encodeExplorationSession(state, interaction);
+  if (!encoded) {
+    sessionWritable = false;
+    return;
+  }
+  try {
+    window.localStorage.setItem(SESSION_KEY, encoded);
+  } catch {
+    sessionWritable = false;
+  }
+}
 
 function render() {
   if (!context) return;
@@ -44,11 +76,13 @@ function render() {
 
 function move(direction) {
   state = moveWorld(state, direction);
+  persistSession();
   render();
 }
 
 function performInteraction() {
   interaction = interactWorld(interaction, state);
+  persistSession();
   render();
 }
 
@@ -66,6 +100,13 @@ interact?.addEventListener("click", performInteraction);
 reset?.addEventListener("click", () => {
   state = createWorldState();
   interaction = createInteractionState();
+  try {
+    window.localStorage.removeItem(SESSION_KEY);
+    sessionWritable = true;
+  } catch {
+    sessionWritable = false;
+  }
+  persistSession();
   render();
 });
 render();
