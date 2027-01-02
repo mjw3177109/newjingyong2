@@ -3,10 +3,13 @@ on:
   push:
     branches:
       - feat/mainline-canvas-playable-slice-v1
+      - feat/mainline-exploration-session-save-v1
+      - fix/exploration-storage-warning-v1
   pull_request:
     branches:
       - main
       - feat/mainline-canvas-playable-slice-v1
+      - feat/mainline-exploration-session-save-v1
 jobs:
   node-check:
     runs-on: ubuntu-latest
