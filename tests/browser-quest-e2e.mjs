@@ -91,12 +91,21 @@ test("Chromium visibly warns when browser storage writes fail", async () => {
   }
 });
 
-
-test("Chromium warns when clearing a save is blocked by browser storage", async () => {
+test("Chromium warns when clearing a save is blocked and preserves the prior persisted save", async () => {
   const { server, url } = await startServer();
   const browser = await chromium.launch({ headless: true });
   try {
     const page = await browser.newPage();
+    await page.goto(url);
+    const priorSave = JSON.stringify({
+      version: 1,
+      world: { x: 6, y: 1, steps: 9 },
+      interaction: { quest: "completed", message: "行囊已交还。" }
+    });
+    await page.evaluate(value => localStorage.setItem("jianghu-html5-exploration-session-v1", value), priorSave);
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
+
     await page.addInitScript(() => {
       const original = Storage.prototype.removeItem;
       Storage.prototype.removeItem = function (key) {
@@ -104,10 +113,15 @@ test("Chromium warns when clearing a save is blocked by browser storage", async 
         return original.call(this, key);
       };
     });
-    await page.goto(url);
+    await page.reload();
     await page.getByRole("button", { name: "重置位置" }).click();
     await page.waitForFunction(() => document.querySelector("#status").textContent.includes("重置仅作用于当前页面"));
     assert.match(await page.locator("#status").innerText(), /浏览器存储不可用/);
+    assert.match(await page.locator("#status").innerText(), /任务：未接取/);
+
+    await page.reload();
+    await page.waitForFunction(() => document.querySelector("#status").textContent.includes("任务：已完成"));
+    assert.match(await page.locator("#status").innerText(), /行囊已交还/);
   } finally {
     await browser.close();
     await new Promise(resolve => server.close(resolve));
