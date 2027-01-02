@@ -24,21 +24,27 @@ export function applyCombatSessionAction(storage, state, action, persistState = 
   if (!state?.combat) return { ok: false, reason: "no-combat", state };
   const result = resolveDemoCombatAction(state, state.combat, action);
   if (!result) return { ok: false, reason: "invalid-action", state };
-  // Commit the reward marker and silver in the same unified-session write as the final turn.
+  // Commit combat outcome, reward and its user-facing checkpoint in one write.
   const combat = result.outcome === "victory"
     ? { ...result.combat, rewardClaimed: true }
     : result.combat;
+  const rewardSilver = result.outcome === "victory" ? DEMO_COMBAT_VICTORY_SILVER : 0;
+  const message = result.outcome === "victory"
+    ? `匪徒败退！获得 ${rewardSilver} 两银子，奖励已与胜利状态一并保存。`
+    : result.outcome === "defeat" ? "你已力竭，战斗结束。"
+    : action === "attack" ? `你造成 ${result.damageDealt} 点伤害，受到 ${result.damageTaken} 点反击。`
+    : `你使用止血草，受到 ${result.damageTaken} 点反击。`;
   const nextState = {
     ...result.game,
     combat,
+    message,
     silver: result.outcome === "victory"
-      ? result.game.silver + DEMO_COMBAT_VICTORY_SILVER
+      ? result.game.silver + rewardSilver
       : result.game.silver
   };
   if (!persist(storage, nextState, persistState)) return { ok: false, reason: "storage", state };
   return { ok: true, state: nextState, damageDealt: result.damageDealt,
-    damageTaken: result.damageTaken, outcome: result.outcome,
-    rewardSilver: result.outcome === "victory" ? DEMO_COMBAT_VICTORY_SILVER : 0 };
+    damageTaken: result.damageTaken, outcome: result.outcome, rewardSilver };
 }
 
 export function restoreCombatSession(storage, fallbackState) {

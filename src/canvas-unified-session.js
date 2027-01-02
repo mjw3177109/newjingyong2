@@ -78,7 +78,9 @@ export function createCanvasUnifiedSession(storage, fallbackState) {
       if (!envelope) return fallbackState;
       const quest = STAGE_TO_QUEST[envelope.worldProgress.questStage];
       if (!quest || quest !== envelope.inventoryState.quest) return fallbackState;
-      currentState = envelope.inventoryState;
+      // worldProgress.message is the validated presentation checkpoint; the
+      // canonical inventory decoder may omit this UI-only field from inventoryState.
+      currentState = { ...envelope.inventoryState, message: envelope.worldProgress.message };
       worldProgress = envelope.worldProgress;
       return currentState;
     }
