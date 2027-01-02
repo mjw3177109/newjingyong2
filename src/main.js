@@ -11,6 +11,7 @@ const interact = document.querySelector("#interact");
 let state = createWorldState();
 let interaction = createInteractionState();
 let sessionWritable = true;
+let sessionNotice = "";
 
 try {
   const raw = window.localStorage.getItem(SESSION_KEY);
@@ -21,23 +22,30 @@ try {
       interaction = { ...restored.interaction };
     } else {
       sessionWritable = false;
+      sessionNotice = "存档无效，已停止覆盖；请重置演示进度。";
     }
   }
 } catch {
   sessionWritable = false;
+  sessionNotice = "浏览器存储不可用，本次进度无法持久保存。";
 }
 
 function persistSession() {
-  if (!sessionWritable) return;
+  if (!sessionWritable) return false;
   const encoded = encodeExplorationSession(state, interaction);
   if (!encoded) {
     sessionWritable = false;
-    return;
+    sessionNotice = "存档校验失败，已停止写入。";
+    return false;
   }
   try {
     window.localStorage.setItem(SESSION_KEY, encoded);
+    sessionNotice = "";
+    return true;
   } catch {
     sessionWritable = false;
+    sessionNotice = "浏览器存储写入失败；当前进度仅保留在本页，刷新后可能丢失。";
+    return false;
   }
 }
 
@@ -71,7 +79,7 @@ function render() {
   context.font = "14px system-ui";
   context.fillText("原创村落演示", 14, 23);
   const questLabel = { "not-started": "未接取", accepted: "寻找行囊", "item-found": "待交还", completed: "已完成" }[interaction.quest];
-  if (status) status.textContent = `位置：(${state.x + 1}, ${state.y + 1}) · 行走步数：${state.steps} · 任务：${questLabel}。 ${interaction.message}`;
+  if (status) status.textContent = `位置：(${state.x + 1}, ${state.y + 1}) · 行走步数：${state.steps} · 任务：${questLabel}。 ${interaction.message} ${sessionNotice}`.trim();
 }
 
 function move(direction) {
@@ -103,8 +111,10 @@ reset?.addEventListener("click", () => {
   try {
     window.localStorage.removeItem(SESSION_KEY);
     sessionWritable = true;
+    sessionNotice = "";
   } catch {
     sessionWritable = false;
+    sessionNotice = "浏览器存储不可用；重置仅作用于当前页面。";
   }
   persistSession();
   render();
