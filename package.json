@@ -5,6 +5,6 @@
   "type": "module",
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/world.js && node --check src/interaction.js && node --check src/main.js && node --test"
+    "check": "node --check src/world.js && node --check src/interaction.js && node --check src/session.js && node --check src/main.js && node --test"
   }
 }
