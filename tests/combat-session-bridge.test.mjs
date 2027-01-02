@@ -80,6 +80,7 @@ test("victory reward is committed once with the unified session and cannot be fa
   assert.ok(storage.getItem(UNIFIED_SESSION_KEY));
   const afterReload = createCanvasUnifiedSession(storage, initial).restore();
   assert.equal(afterReload.silver, initial.silver + DEMO_COMBAT_VICTORY_SILVER);
+  assert.match(afterReload.message, /获得 8 两银子/);
   assert.equal(startCombatSession(storage, afterReload).ok, false);
   const replay = applyCombatSessionAction(storage, afterReload, "attack");
   assert.equal(replay.ok, false);
